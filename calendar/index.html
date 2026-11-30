@@ -243,13 +243,13 @@ html.dark .import-hint code{background:#334155}
 .readbtn:hover{filter:brightness(1.08)}
 html.dark .tbtn.readbtn{background:var(--accent);border-color:var(--accent);color:#0b1220}
 html.dark .tbtn.readbtn:hover{background:var(--accent);border-color:var(--accent);color:#0b1220;filter:brightness(1.06)}
-.autojump{display:flex;align-items:center;gap:5px;margin:0;font-size:12px;color:#6b7280;cursor:pointer;user-select:none;width:auto}
+.autojump,.notehide{display:flex;align-items:center;gap:5px;margin:0;font-size:12px;color:#6b7280;cursor:pointer;user-select:none;width:auto}
 .starclear-btn{font-size:11px;padding:2px 7px;color:#92400e;border-color:#fcd34d;background:#fffbeb}
 .starclear-btn:hover:not(:disabled){background:#fef3c7}
 .starclear-btn:disabled{opacity:.45;cursor:default}
 html.dark .tbtn.starclear-btn{background:#332b14;border-color:#6b5514;color:#fcd34d}
 html.dark .tbtn.starclear-btn:hover:not(:disabled){background:#3d3418;color:#fcd34d}
-.autojump input{width:13px;height:13px;margin:0;accent-color:var(--accent);cursor:pointer}
+.autojump input,.notehide input{width:13px;height:13px;margin:0;accent-color:var(--accent);cursor:pointer}
 .sideempty{font-size:12px;color:#94a3b8;text-align:center;padding:14px 4px}
 .sidelist{flex:1 1 auto;min-height:80px;overflow-y:auto;overscroll-behavior:contain;border-radius:8px;padding:2px;transition:background .12s}
 .sidelist.drop-target{background:#fef3c7;outline:2px dashed #f59e0b;outline-offset:-2px}
@@ -361,7 +361,7 @@ html.dark body.mobile .drawerClose{background:#334155;border-color:#475569;color
 html.dark body.mobile.sideOpen .drawerArrow{background:rgba(30,41,59,.95);color:#cbd5e1}
 html.dark body.mobile .mobileSideBtn{background:#1e293b;border-color:#475569;color:#cbd5e1}
 html.dark .sidecount{background:#334155;color:#cbd5e1}
-html.dark .autojump{color:#94a3b8}
+html.dark .autojump,html.dark .notehide{color:#94a3b8}
 html.dark .msbtn{background:#0f172a;border-color:#475569;color:#e2e8f0}
 html.dark .msbtn:hover{background:#1e293b}
 html.dark .mspanel{background:#1e293b;border-color:#334155}
@@ -471,6 +471,7 @@ html.dark .de-color-auto{background:#0f172a;border-color:#475569;color:#cbd5e1}
 /* 清单里的备注小字 + 小图标 */
 .pnote{display:block;font-size:11px;line-height:1.45;color:var(--note-fg,#6b7280);margin-top:2px;opacity:.9}
 .pnote i{font-style:normal;opacity:.7;margin-right:3px}
+body.hide-note .pnote{display:none}
 .done-band .pnote{color:#15803d}
 html.dark .pnote{color:#94a3b8}
 html.dark .done-band .pnote{color:#86efac}
@@ -742,7 +743,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
           <div class="mspanel" id="fTypePanel" hidden></div>
         </div>
       </div>
-      <div class="autojumprow"><label class="autojump" title="勾选后，点击画饼清单里的活动会滚动到对应日期"><input type="checkbox" id="autoJumpChk"> 自动定位</label><button class="tbtn starclear-btn" id="starClearBtn" title="清除所有活动的标星，活动本身不会删除；可用撤回恢复">清空所有星标</button></div>
+      <div class="autojumprow"><label class="autojump" title="勾选后，点击画饼清单里的活动会滚动到对应日期"><input type="checkbox" id="autoJumpChk"> 自动定位</label><label class="notehide" title="勾选后隐藏清单里每条活动的备注小字；电脑端悬停卡片不受影响"><input type="checkbox" id="hideNoteChk"> 隐藏备注</label><button class="tbtn starclear-btn" id="starClearBtn" title="清除所有活动的标星，活动本身不会删除；可用撤回恢复">清空所有星标</button></div>
       <div class="searchrow">
         <input type="text" id="sideSearch" class="side-search" maxlength="40" placeholder="搜索活动名称…" autocomplete="off">
         <button class="tbtn search-clear" id="sideSearchClear" type="button" title="清空搜索" hidden>×</button>
@@ -1341,9 +1342,9 @@ function loadUi(){
   try{
     const s=JSON.parse(localStorage.getItem(UI_KEY));
     if(s&&typeof s.w==="number"&&s.w>=240&&s.w<=2400)
-      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null};
+      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null};
   }catch(e){}
-  return {w:360,h:null,sortMode:"time",autoJump:true,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fMonths:[],fTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null};
+  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fMonths:[],fTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null};
 }
 let ui=loadUi();
 // 日间配色统一为樱花粉：本机保存过的旧浅色主题一律迁移（夜间深色主题不受影响）
@@ -1455,6 +1456,8 @@ document.getElementById("themeResetBtn").addEventListener("click",()=>{ ui.theme
 const sidePanel=document.getElementById("sidePanel");
 function applyUi(){
   if(!sidePanel) return;
+  document.body.classList.toggle("hide-note",!!ui.hideNote);
+  const hnc=document.getElementById("hideNoteChk"); if(hnc) hnc.checked=!!ui.hideNote;
   const wide=window.innerWidth>=1040;
   if(wide) sidePanel.style.width=ui.w+"px"; else sidePanel.style.removeProperty("width");
   if(wide&&ui.h){ sidePanel.style.height=ui.h+"px"; sidePanel.style.maxHeight="none"; }
@@ -3625,6 +3628,10 @@ document.addEventListener("click",e=>{
 const autoJumpChk=document.getElementById("autoJumpChk");
 autoJumpChk.checked=!!ui.autoJump;
 autoJumpChk.addEventListener("change",()=>{ ui.autoJump=autoJumpChk.checked; saveUi(); });
+// 隐藏备注开关：只隐藏清单备注小字，不影响电脑端悬停卡片
+const hideNoteChk=document.getElementById("hideNoteChk");
+hideNoteChk.checked=!!ui.hideNote;
+hideNoteChk.addEventListener("change",()=>{ ui.hideNote=hideNoteChk.checked; saveUi(); applyUi(); });
 // 记住滚动位置（页面滚动 + 清单内部滚动），刷新或载入存档后回到原位
 let scrollSaveTimer=null;
 function scheduleScrollSave(){

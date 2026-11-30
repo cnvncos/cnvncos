@@ -464,6 +464,16 @@ html.dark .de-star-btn.on{color:#fcd34d}
 html.dark .de-colors-label{color:#94a3b8}
 html.dark .de-color-auto{background:#0f172a;border-color:#475569;color:#cbd5e1}
 .qa-in:focus{border-color:var(--accent)}
+/* 备注：编辑框 + 计数 */
+.de-note-wrap{position:relative;margin-top:8px}
+.de-note{resize:vertical;min-height:44px;line-height:1.5;padding-bottom:18px}
+.de-note-count{position:absolute;right:8px;bottom:5px;font-size:11px;color:#94a3b8;pointer-events:none}
+/* 清单里的备注小字 + 小图标 */
+.pnote{display:block;font-size:11px;line-height:1.45;color:var(--note-fg,#6b7280);margin-top:2px;opacity:.9}
+.pnote i{font-style:normal;opacity:.7;margin-right:3px}
+.done-band .pnote{color:#15803d}
+html.dark .pnote{color:#94a3b8}
+html.dark .done-band .pnote{color:#86efac}
 .qa-row{display:flex;align-items:center;gap:8px;margin-top:8px}
 .qa-label{flex:0 0 34px;color:#64748b;font-size:12px;line-height:22px;white-space:nowrap}
 .qa-date-row{gap:4px}
@@ -790,6 +800,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
 <div class="quick-add" id="doneEdit" hidden>
   <div class="qa-title"><span id="deTitle">编辑活动</span><button class="de-star-btn" id="deStarBtn" type="button" title="标星" aria-pressed="false">☆</button></div>
   <input type="text" class="qa-in" id="deName" placeholder="活动名称" maxlength="40">
+  <div class="de-note-wrap"><textarea class="qa-in de-note" id="deNote" placeholder="备注（选填，最多 200 字）" maxlength="200" rows="2"></textarea><span class="de-note-count" id="deNoteCount">0/200</span></div>
   <div class="de-colors" id="deColors">
     <span class="de-colors-label">颜色</span>
     <div class="de-color-list" id="deColorList"></div>
@@ -1152,7 +1163,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
       <button class="tbtn" id="expJsonBtn">下载 .json 备份<small>存到电脑，最稳妥</small></button>
       <button class="tbtn" id="expTxtBtn">下载 .txt 备份<small>同样是可恢复的备份，方便传到手机</small></button>
       <button class="tbtn" id="expCopyBtn">复制备份文本<small>复制计划到粘贴板，发给别人导入可直接用</small></button>
-      <button class="tbtn" id="expReadBtn">一键转为可读文本<small>人话列表，可粘贴回导入；不含颜色星标存档</small></button>
+      <button class="tbtn" id="expReadBtn">一键转为可读文本<small>人话列表，可粘贴回导入；不含颜色星标存档备注</small></button>
     </div>
   </div>
 </div>
@@ -1905,6 +1916,7 @@ function normalize(s){
   s.baseName = s.baseName || {};
   s.baseColor = s.baseColor || {};
   s.baseStar = s.baseStar || {};
+  s.baseNote = s.baseNote || {};
   if(!s.range || !Array.isArray(s.range.from) || !Array.isArray(s.range.to)) s.range={from:[2026,12], to:[2027,5]};
   if(!Array.isArray(s.items)) s.items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
   // 兼容 v6：months 字段 → period
@@ -2138,8 +2150,10 @@ function activityToPending(d){
     const ev=(BASE_EVENTS[d.a]||[])[d.b];
     if(!ev) return false;
     pushHistory();
+    const bnote=state.baseNote&&state.baseNote[`${d.a}#${d.b}`];
     state.deletedBase[`${d.a}#${d.b}`]=true;
-    state.items.push({text:state.baseName[`${d.a}#${d.b}`]||cleanText(ev[2]), period:null});
+    if(state.baseNote) delete state.baseNote[`${d.a}#${d.b}`];
+    state.items.push(Object.assign({text:state.baseName[`${d.a}#${d.b}`]||cleanText(ev[2]), period:null},bnote?{note:bnote}:{}));
     return true;
   }
   if(d.type==="moved"){
@@ -2149,7 +2163,7 @@ function activityToPending(d){
     const it=arr[d.b];
     removeMovedGroupAll(it);
     if(it.orig) state.deletedBase[it.orig]=true;
-    state.items.push({text:cleanText(it.text), period:null});
+    state.items.push(Object.assign({text:cleanText(it.text), period:null},it.note?{note:it.note}:{}));
     return true;
   }
   return false;
@@ -2166,7 +2180,7 @@ function itemBand(it,i,cls){
   const starBtn=inSide&&!batchMode?`<button class="star-p${it.star?" on":""}" data-star-p="${i}" title="${it.star?"取消标星":"标星"}">${it.star?"★":"☆"}</button>`:"";
   const out=inSide&&itemOutRange(it);
   const outTag=out?'<span class="out-tag">范围外</span>':'';
-  return `<div class="pband ${p?"span-band":""} ${cls||""}${it.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="pending:${i}" data-pidx="${i}" title="${p?"时段 "+esc(p.label):"所有月份"}">${box}${starBtn}${tag}<span class="ptext">${esc(it.text)}</span>${outTag}${ops}<span class="handle">⠿</span></div>`;
+  return `<div class="pband ${p?"span-band":""} ${cls||""}${it.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="pending:${i}" data-pidx="${i}" title="${p?"时段 "+esc(p.label):"所有月份"}">${box}${starBtn}${tag}<span class="ptext">${esc(it.text)}${noteTag(it.note)}</span>${outTag}${ops}<span class="handle">⠿</span></div>`;
 }
 function _dayVal(dk){const p=dk.split("-").map(Number);return Date.UTC(p[0],p[1]-1,p[2])/86400000;}
 function _dkMonth(dk){const p=String(dk).split("-");return (+p[0])+"-"+p[1];}
@@ -2267,16 +2281,42 @@ function doneBand(g){
   const ops=batchMode?"":`<button class="edit-p" data-edit-done="${esc(g.key)}" title="修改名称">✎</button><button class="del-p" data-del-done="${esc(g.key)}" title="删除这个活动">×</button>`;
   const starBtn=batchMode?"":`<button class="star-p${g.star?" on":""}" data-star-d="${esc(g.key)}" title="${g.star?"取消标星":"标星"}">${g.star?"★":"☆"}</button>`;
   const out=groupOutRange(g);
-  return `<div class="done-band${g.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="done:${esc(g.key)}" data-donekey="${esc(g.key)}" title="${esc(g.text)} · ${esc(g.range)}">${box}${starBtn}<span class="ddate">${esc(g.range)}</span><span class="ptext">${esc(g.text)}</span>${out?'<span class="out-tag">范围外</span>':''}${ops}<span class="handle">⠿</span></div>`;
+  return `<div class="done-band${g.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="done:${esc(g.key)}" data-donekey="${esc(g.key)}" title="${esc(g.text)} · ${esc(g.range)}">${box}${starBtn}<span class="ddate">${esc(g.range)}</span><span class="ptext">${esc(g.text)}${noteTag(groupNote(g))}</span>${out?'<span class="out-tag">范围外</span>':''}${ops}<span class="handle">⠿</span></div>`;
+}
+// ===== 备注：清单条目按「同名+相邻日期」合并成组，备注在组内聚合读写 =====
+const NOTE_MAX=200;
+function noteShort(s){ s=String(s||""); return s.length>40?s.slice(0,40)+"…":s; }
+function noteTag(note){
+  if(!note) return "";
+  return '<span class="pnote" title="'+esc(note)+'"><i>✎</i>'+esc(noteShort(note))+'</span>';
+}
+// 取组内备注：优先用户活动(moved)的 note，其次内置节日的 baseNote
+function groupNote(g){
+  const ids=new Set(g.ids||[]);
+  for(const dk of Object.keys(state.moved)){
+    for(const it of (state.moved[dk]||[])) if(ids.has(it.id)&&it.note) return it.note;
+  }
+  for(const bk of (g.baseKeys||[])) if(state.baseNote&&state.baseNote[bk]) return state.baseNote[bk];
+  return "";
+}
+// 把备注写到组内所有成员（改名/改期重构组后也要调用）
+function setGroupNote(g,note){
+  note=String(note||"").trim().slice(0,NOTE_MAX);
+  const ids=new Set(g.ids||[]);
+  Object.keys(state.moved).forEach(dk=>(state.moved[dk]||[]).forEach(it=>{
+    if(ids.has(it.id)){ if(note) it.note=note; else delete it.note; }
+  }));
+  (g.baseKeys||[]).forEach(bk=>{ if(note) state.baseNote[bk]=note; else delete state.baseNote[bk]; });
 }
 function findDoneGroup(key){ return collectDoneGroups().find(g=>g.key===key)||null; }
 function moveDoneTo(dk,key){
   const g=findDoneGroup(key); if(!g) return;
-  const gc=groupColorOf(g);
+  const gc=groupColorOf(g), gn=groupNote(g);
   pushHistory();
-  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; });
+  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; });
   g.ids.forEach(id=>removeMoveById(id));
   placeMove(dk,g.text,"moved",Math.max(1,g.dks.length),null,(gc&&gc!=="auto")?gc:null);
+  if(gn){ const gg=collectDoneGroups().find(x=>x.text===g.text&&x.dks.indexOf(dk)>=0); if(gg) setGroupNote(gg,gn); }
   save(); render();
 }
 let deCtx=null;
@@ -2375,11 +2415,15 @@ function setEvMode(m){
   if(sr) sr.hidden=(m!=="date"||!deCtx||deCtx.src!=="done");
   document.getElementById("deErr").textContent="";
 }
+function noteCount(){ const el=document.getElementById("deNoteCount"); if(el) el.textContent=(document.getElementById("deNote").value.length)+"/"+NOTE_MAX; }
+function setNote(v){ const el=document.getElementById("deNote"); if(el){ el.value=String(v||""); noteCount(); } }
+document.getElementById("deNote").addEventListener("input",noteCount);
 function openDoneEdit(key, el){
   const g=findDoneGroup(key); if(!g) return;
   deCtx={src:"done", key:key};
   document.getElementById("deTitle").textContent="编辑已定活动";
   document.getElementById("deName").value=g.text;
+  setNote(groupNote(g));
   document.getElementById("deDays").value=g.dks.length;
   fillDeDate(g.dks[0]);
   setDeColor(groupColorOf(g));
@@ -2393,6 +2437,7 @@ function openEvEditPend(i, el){
   deCtx={src:"pend", idx:i};
   document.getElementById("deTitle").textContent="编辑待定活动";
   document.getElementById("deName").value=it.text;
+  setNote(it.note||"");
   const now=new Date();
   const startDk=(it.period&&it.period.months&&it.period.months[0])?(it.period.months[0]+"-1"):dkey(now.getFullYear(),now.getMonth()+1,now.getDate());
   fillDeDate(startDk);
@@ -2405,7 +2450,7 @@ function openEvEditPend(i, el){
 function evRemoveSource(c){
   if(c.src==="pend"){ state.items.splice(c.idx,1); return; }
   const g=findDoneGroup(c.key); if(!g) return;
-  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; });
+  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; });
   g.ids.forEach(id=>removeMoveById(id));
 }
 function confirmDoneEdit(){
@@ -2413,14 +2458,16 @@ function confirmDoneEdit(){
   const name=document.getElementById("deName").value.trim();
   if(!name){ document.getElementById("deErr").textContent="请填活动名称"; return; }
   const c=deCtx, err=document.getElementById("deErr");
+  const note=String(document.getElementById("deNote").value||"").trim().slice(0,NOTE_MAX);
+  const writePendNote=it=>{ if(it){ if(note) it.note=note; else delete it.note; } };
   if(evMode==="none"){
     pushHistory();
     if(c.src==="pend"){
       const it=state.items[c.idx];
-      if(it){ it.text=name; it.period=null; }
+      if(it){ it.text=name; it.period=null; writePendNote(it); }
     }else{
       evRemoveSource(c);
-      state.items.push({text:name,period:null});
+      state.items.push(Object.assign({text:name,period:null},note?{note:note}:{}));
     }
   }else if(evMode==="month"){
     const r=readPeriodPick("de");
@@ -2428,10 +2475,10 @@ function confirmDoneEdit(){
     pushHistory();
     if(c.src==="pend"){
       const it=state.items[c.idx];
-      if(it){ it.text=name; it.period=r.period; }
+      if(it){ it.text=name; it.period=r.period; writePendNote(it); }
     }else{
       evRemoveSource(c);
-      state.items.push({text:name,period:r.period});
+      state.items.push(Object.assign({text:name,period:r.period},note?{note:note}:{}));
     }
   }else{
     const y=+document.getElementById("deY").value, m=+document.getElementById("deM").value;
@@ -2454,16 +2501,17 @@ function confirmDoneEdit(){
           renameMovedIds(g.ids,name);
           applyGroupColor(g,deColor);
         }else{
-          g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; });
+          g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; });
           g.ids.forEach(id=>removeMoveById(id));
           placeMove(dk,name,"moved",days,null,(deColor==="auto"?null:deColor));
         }
       }
     }
-    // 编辑已定活动时，星标随「确定」一起生效（改期后按新日期+名称重新定位该组）
-    if(c.src==="done"){
-      const gg=collectDoneGroups().find(x=>x.text===name&&x.dks.indexOf(dk)>=0);
-      if(gg) setGroupStar(gg,deStarOn());
+    // 编辑已定活动时，星标与备注随「确定」一起生效（改名/改期后按新日期+名称重新定位该组）
+    const gg=collectDoneGroups().find(x=>x.text===name&&x.dks.indexOf(dk)>=0);
+    if(gg){
+      if(c.src==="done") setGroupStar(gg,deStarOn());
+      setGroupNote(gg,note);
     }
   }
   save(); render(); closeDoneEdit();
@@ -2497,7 +2545,7 @@ function delDoneGroup(key){
   if(!g.ids.length&&!g.baseKeys.length) return;
   pushHistory();
   g.ids.forEach(id=>removeMoveById(id));
-  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; });
+  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; });
   save(); render();
 }
 function monthCard(y,m){
@@ -2521,10 +2569,12 @@ function monthCard(y,m){
         const bkey=`base:${mk}:${idx}`;
         const col=state.baseColor[`${mk}#${idx}`]||c;
         const starred=!!state.baseStar[`${mk}#${idx}`];
+        const bnote=state.baseNote&&state.baseNote[`${mk}#${idx}`];
+        const btip=esc(full)+(bnote?"\n备注："+esc(bnote):"");
         const box=batchMode?`<input class="bsel" type="checkbox" data-bsel="${esc(bkey)}" ${batchSel.has(bkey)?"checked":""}>`:"";
         const selCls=batchMode&&batchSel.has(bkey)?" selected":"";
         const starBtn=batchMode?"":`<button class="star-chip${starred?" on":""}" data-star-base="${mk}#${idx}" title="${starred?"取消标星":"标星"}">${starred?"★":"☆"}</button>`;
-        labels+=`<span class="chip ${col}${starred?" starred":""}${selCls}" draggable="${batchMode?"false":"true"}" title="${esc(full)}" data-drag="${bkey}">${box}${starBtn}${shown}${batchMode?"":`<button class="del-chip" data-del="${bkey}" title="删除活动">×</button>`}</span>`;
+        labels+=`<span class="chip ${col}${starred?" starred":""}${selCls}" draggable="${batchMode?"false":"true"}" title="${btip}" data-drag="${bkey}">${box}${starBtn}${shown}${batchMode?"":`<button class="del-chip" data-del="${bkey}" title="删除活动">×</button>`}</span>`;
       }
     });
     (state.moved[dk]||[]).forEach((it,idx)=>{
@@ -2533,7 +2583,8 @@ function monthCard(y,m){
       const box=batchMode?`<input class="bsel" type="checkbox" data-bsel="${esc(mkey)}" ${batchSel.has(mkey)?"checked":""}>`:"";
       const selCls=batchMode&&batchSel.has(mkey)?" selected":"";
       const starBtn=batchMode?"":`<button class="star-chip${it.star?" on":""}" data-star-id="${esc(it.id)}" title="${it.star?"取消标星":"标星"}">${it.star?"★":"☆"}</button>`;
-      labels+=`<span class="chip ${col} moved${it.star?" starred":""}${selCls}" draggable="${batchMode?"false":"true"}" title="${esc(it.text)}" data-drag="${mkey}">${box}${starBtn}${esc(it.text)}${batchMode?"":`<button class="del-chip" data-del="${mkey}" title="删除活动">×</button>`}</span>`;
+      const mtip=esc(it.text)+(it.note?"\n备注："+esc(it.note):"");
+      labels+=`<span class="chip ${col} moved${it.star?" starred":""}${selCls}" draggable="${batchMode?"false":"true"}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${esc(it.text)}${batchMode?"":`<button class="del-chip" data-del="${mkey}" title="删除活动">×</button>`}</span>`;
     });
     const we=(new Date(y,m-1,d).getDay()===0||new Date(y,m-1,d).getDay()===6);
     const ftxt=festMap[d]?`<span class="fest">${esc(festMap[d])}</span>`:"";
@@ -2634,9 +2685,9 @@ function render(){
   buildFilterUI(allActiveMonths());
   const doneGroups=collectDoneGroups();
   const searchQ=pendSearch.trim().toLowerCase();
-  const matchSearch=t=>!searchQ||String(t||"").toLowerCase().indexOf(searchQ)>=0;
+  const matchSearch=(t,note)=>!searchQ||String(t||"").toLowerCase().indexOf(searchQ)>=0||String(note||"").toLowerCase().indexOf(searchQ)>=0;
   const filtered=state.items.map((it,i)=>({it,i})).filter(o=>
-    filterTypeMatchPending(o.it)&&filterMonthMatchPeriod(o.it)&&matchSearch(o.it.text)
+    filterTypeMatchPending(o.it)&&filterMonthMatchPeriod(o.it)&&matchSearch(o.it.text,o.it.note)
   );
   // 待定排序：有时段的按起始时间从早到晚，未定时段的排最后；同起点保持原顺序
   filtered.sort((a,b)=>{
@@ -2645,7 +2696,7 @@ function render(){
     if(av===1){ const d=periodStartVal(a.it.period)-periodStartVal(b.it.period); if(d) return d; }
     return a.i-b.i;
   });
-  const shownDone=doneGroups.filter(g=>filterTypeMatchDone(g)&&filterMonthMatchDays(g.dks)&&matchSearch(g.text));
+  const shownDone=doneGroups.filter(g=>filterTypeMatchDone(g)&&filterMonthMatchDays(g.dks)&&matchSearch(g.text,groupNote(g)));
   const totalAll=state.items.length+doneGroups.length;
   const shownN=filtered.length+shownDone.length;
   // 两种排序都按时间混排：已定用首日、待定用时段起点，未定时段的排最后；
@@ -2766,14 +2817,18 @@ function performDrop(z,d){
         pushHistory();
         const it=state.items.splice(idx,1)[0];
         placeMove(dk, it.text, "moved", 1, null);
+        if(it.note){ const gg=collectDoneGroups().find(x=>x.text===it.text&&x.dks.indexOf(dk)>=0); if(gg) setGroupNote(gg,it.note); }
       }
     }else if(d.type==="base"){
       const ev=(BASE_EVENTS[d.a]||[])[d.b];
       if(ev){
         pushHistory();
         const [s,e2,t,col]=ev;
+        const bnote=state.baseNote&&state.baseNote[`${d.a}#${d.b}`];
         state.deletedBase[`${d.a}#${d.b}`]=true;
+        if(state.baseNote) delete state.baseNote[`${d.a}#${d.b}`];
         placeMove(dk, t, col, e2-s+1, `${d.a}#${d.b}`);
+        if(bnote){ const gg=collectDoneGroups().find(x=>x.text===t&&x.dks.indexOf(dk)>=0); if(gg) setGroupNote(gg,bnote); }
       }
     }else if(d.type==="moved"){
       const arr=state.moved[d.a];
@@ -2783,9 +2838,11 @@ function performDrop(z,d){
         const [ty,tm,td]=parseDk(dk);
         if(!(sy===ty&&sm===tm&&sd===td)){
           pushHistory();
+          const mnote=it.note;
           removeMovedGroupAll(it);
           if(it.orig) state.deletedBase[it.orig]=true;
           placeMove(dk, it.text, it.color, it.span||1, it.orig, it.fixedColor, it.gid);
+          if(mnote){ const gg=collectDoneGroups().find(x=>x.text===it.text&&x.dks.indexOf(dk)>=0); if(gg) setGroupNote(gg,mnote); }
         }
       }
     }else if(d.type==="done"){
@@ -3253,7 +3310,7 @@ function confirmBatchDelete(){
       if(it) delPends.add(it);
     }else{
       const g=doneMap.get(key);
-      if(g){ g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; }); g.ids.forEach(id=>delDoneIds.add(id)); }
+      if(g){ g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; }); g.ids.forEach(id=>delDoneIds.add(id)); }
     }
   });
   if(delDoneIds.size){
@@ -3651,7 +3708,8 @@ function autoCore(st){
     deleted:_autoSortObj(st&&st.deletedBase),
     baseName:(st&&st.baseName)||"",
     baseColor:_autoSortObj(st&&st.baseColor),
-    baseStar:_autoSortObj(st&&st.baseStar)
+    baseStar:_autoSortObj(st&&st.baseStar),
+    baseNote:_autoSortObj(st&&st.baseNote)
   });
 }
 let autoFullTipAt=0;
@@ -3977,6 +4035,7 @@ function copyText(text,okTxt){
     ta.value=text;
     document.getElementById("copyMask").hidden=false;
     setTimeout(()=>{ ta.focus(); ta.select(); },0);
+    showExportToast(okTxt);
   };
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(()=>showExportToast(okTxt)).catch(fallback);
@@ -4629,8 +4688,8 @@ document.getElementById("exportMask").addEventListener("click",e=>{ if(e.target.
 document.getElementById("expJsonBtn").addEventListener("click",()=>{ closeExportModal(); downloadBackup("json","application/json"); });
 document.getElementById("expTxtBtn").addEventListener("click",()=>{ closeExportModal(); downloadBackup("txt","text/plain"); });
 document.getElementById("expCopyBtn").addEventListener("click",()=>{ closeExportModal(); copyText(JSON.stringify(buildBackupPayload(),null,2),"✓ 已复制备份"); });
-document.getElementById("expReadBtn").addEventListener("click",()=>{ closeExportModal(); copyText(readableText(),"✓ 已复制清单"); });
-document.getElementById("sideReadBtn").addEventListener("click",()=>{ copyText(readableText(),"✓ 已复制清单"); });
+document.getElementById("expReadBtn").addEventListener("click",()=>{ closeExportModal(); copyText(readableText(),"✓ 已复制清单（不含备注，导入仅追加活动）"); });
+document.getElementById("sideReadBtn").addEventListener("click",()=>{ copyText(readableText(),"✓ 已复制清单（不含备注，导入仅追加活动）"); });
 document.getElementById("copyCloseBtn").addEventListener("click",closeCopyModal);
 document.getElementById("copyMask").addEventListener("click",e=>{ if(e.target.id==="copyMask") closeCopyModal(); });
 document.getElementById("importBtn").addEventListener("click",openImportModal);
@@ -5578,7 +5637,7 @@ async function afterLogin(){
 // 只比较活动与存档，忽略各设备不同的界面布局和浏览位置
 // 比较前统一补齐默认字段并排序，避免旧数据缺字段、数组顺序不同造成“看起来一样却报不同”
 function _normPeriod(p){ return p?{label:p.label||"",months:(p.months||[]).slice().sort()}:null; }
-function _normItem(it){ return {id:it.id||"",text:it.text||"",star:!!it.star,color:it.color||"",period:_normPeriod(it.period)}; }
+function _normItem(it){ return {id:it.id||"",text:it.text||"",star:!!it.star,color:it.color||"",note:String(it.note||""),period:_normPeriod(it.period)}; }
 function _sortItems(a){ return a.sort(function(x,y){ return (x.id+x.text).localeCompare(y.id+y.text); }); }
 function _sortObj(o){
   const r={};
@@ -5590,7 +5649,7 @@ function _normState(st){
   const items=_sortItems((st.items||[]).map(_normItem));
   const moved={};
   Object.keys(st.moved||{}).sort().forEach(function(dk){ moved[dk]=_sortItems((st.moved[dk]||[]).map(_normItem)); });
-  return {items:items,moved:moved,deleted:_sortObj(st.deletedBase),baseName:_sortObj(st.baseName),baseColor:_sortObj(st.baseColor),baseStar:_sortObj(st.baseStar)};
+  return {items:items,moved:moved,deleted:_sortObj(st.deletedBase),baseName:_sortObj(st.baseName),baseColor:_sortObj(st.baseColor),baseStar:_sortObj(st.baseStar),baseNote:_sortObj(st.baseNote)};
 }
 function _normSaves(saves){
   return (Array.isArray(saves)?saves:[]).map(function(s){ return {name:s.name||"",time:s.time||"",locked:!!s.locked,auto:!!s.auto,state:_normState(s.state)}; })
@@ -5720,7 +5779,7 @@ let lastDataSig=null;
 function dataCoreSig(){
   return JSON.stringify({
     items:state.items||[], moved:state.moved||{}, deleted:state.deletedBase||{},
-    baseName:state.baseName||"", baseColor:state.baseColor||{}, baseStar:state.baseStar||{}
+    baseName:state.baseName||"", baseColor:state.baseColor||{}, baseStar:state.baseStar||{}, baseNote:state.baseNote||{}
   });
 }
 (function wrapWriters(){

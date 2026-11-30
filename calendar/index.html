@@ -474,6 +474,13 @@ html.dark .de-color-auto{background:#0f172a;border-color:#475569;color:#cbd5e1}
 .done-band .pnote{color:#15803d}
 html.dark .pnote{color:#94a3b8}
 html.dark .done-band .pnote{color:#86efac}
+/* 悬停备注卡片：活动名 + 完整备注（仅电脑端，JS 动态创建 .note-hover-card） */
+.note-hover-card{position:fixed;z-index:90;pointer-events:none;max-width:min(360px,calc(100vw - 24px));min-width:120px;background:var(--card-bg,#fff);color:var(--text-main,#1f2937);border:1px solid #dfe5ee;border-radius:8px;box-shadow:0 8px 24px rgba(30,50,90,.18);padding:8px 11px;font-size:13px;line-height:1.6}
+.note-hover-card[hidden]{display:none}
+.note-hover-card .nh-name{font-weight:600;display:block;word-break:break-word}
+.note-hover-card .nh-note{display:block;color:var(--note-fg,#6b7280);margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+html.dark .note-hover-card{border-color:#334155}
+html.dark .note-hover-card .nh-note{color:#94a3b8}
 .qa-row{display:flex;align-items:center;gap:8px;margin-top:8px}
 .qa-label{flex:0 0 34px;color:#64748b;font-size:12px;line-height:22px;white-space:nowrap}
 .qa-date-row{gap:4px}
@@ -2055,6 +2062,64 @@ function updateUndoBtn(){
 function undo(){ if(!undoStack.length) return; if(batchMode) exitBatchMode(); redoStack.push(histEntry()); const h=undoStack.pop(); applyHistUi(h); state=(h&&h.st)?h.st:h; syncRangeSelects(); save(); render(); }
 function redo(){ if(!redoStack.length) return; if(batchMode) exitBatchMode(); undoStack.push(histEntry()); const h=redoStack.pop(); applyHistUi(h); state=(h&&h.st)?h.st:h; syncRangeSelects(); save(); render(); }
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
+// ===== 悬停备注卡片（仅电脑端，显示活动名 + 完整备注）=====
+let nhCard=null,nhEl=null;
+function nhEnsure(){
+  if(nhCard) return nhCard;
+  nhCard=document.createElement("div");
+  nhCard.className="note-hover-card";
+  nhCard.hidden=true;
+  document.body.appendChild(nhCard);
+  return nhCard;
+}
+function nhEnabled(){
+  return !document.body.classList.contains("mobile") && !!(window.matchMedia&&window.matchMedia("(hover:hover) and (pointer:fine)").matches);
+}
+function nhHide(){
+  if(nhCard) nhCard.hidden=true;
+  if(nhEl){
+    if(nhEl.hasAttribute("data-title-bak")){ nhEl.setAttribute("title",nhEl.getAttribute("data-title-bak")); nhEl.removeAttribute("data-title-bak"); }
+    nhEl=null;
+  }
+}
+function nhMove(e){
+  if(!nhCard||nhCard.hidden) return;
+  const pad=14,w=nhCard.offsetWidth,h=nhCard.offsetHeight,vw=window.innerWidth,vh=window.innerHeight;
+  let x=e.clientX+pad,y=e.clientY+pad;
+  if(x+w>vw-8) x=Math.max(8,e.clientX-w-pad);
+  if(y+h>vh-8) y=Math.max(8,e.clientY-h-pad);
+  nhCard.style.left=x+"px";
+  nhCard.style.top=y+"px";
+}
+function nhShow(el,e){
+  const note=el.getAttribute("data-hover-note")||"";
+  if(!note) return;
+  const name=el.getAttribute("data-hover-name")||"";
+  const c=nhEnsure();
+  c.innerHTML='<span class="nh-name">'+esc(name)+'</span><span class="nh-note">'+esc(note)+'</span>';
+  c.hidden=false;
+  // 临时屏蔽原生 title，避免灰框与本卡片叠加；移出后由 nhHide 恢复
+  if(el.hasAttribute("title")){ el.setAttribute("data-title-bak",el.getAttribute("title")); el.removeAttribute("title"); }
+  nhEl=el;
+  nhMove(e);
+}
+document.addEventListener("mouseover",e=>{
+  if(!nhEnabled()) return;
+  if(e.target.closest&&e.target.closest("button,input")){ nhHide(); return; }
+  const el=e.target.closest&&e.target.closest("[data-hover-note]");
+  if(!el) return;
+  if(el===nhEl){ nhMove(e); return; }
+  nhHide();
+  nhShow(el,e);
+});
+document.addEventListener("mousemove",e=>{ if(nhEl) nhMove(e); });
+document.addEventListener("mouseout",e=>{
+  if(!nhEl) return;
+  const to=e.relatedTarget;
+  if(to&&nhEl.contains&&nhEl.contains(to)) return;
+  nhHide();
+});
+window.addEventListener("blur",nhHide);
 const shownInMonth = (it,mk)=>!!it.period && it.period.months.indexOf(mk)>=0;
 
 // ===== 活动配色：同名同色、相邻不同名不同色、其余按序轮换 =====
@@ -2180,7 +2245,7 @@ function itemBand(it,i,cls){
   const starBtn=inSide&&!batchMode?`<button class="star-p${it.star?" on":""}" data-star-p="${i}" title="${it.star?"取消标星":"标星"}">${it.star?"★":"☆"}</button>`:"";
   const out=inSide&&itemOutRange(it);
   const outTag=out?'<span class="out-tag">范围外</span>':'';
-  return `<div class="pband ${p?"span-band":""} ${cls||""}${it.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="pending:${i}" data-pidx="${i}" title="${p?"时段 "+esc(p.label):"所有月份"}">${box}${starBtn}${tag}<span class="ptext">${esc(it.text)}${noteTag(it.note)}</span>${outTag}${ops}<span class="handle">⠿</span></div>`;
+  return `<div class="pband ${p?"span-band":""} ${cls||""}${it.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="pending:${i}" data-pidx="${i}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" title="${p?"时段 "+esc(p.label):"所有月份"}">${box}${starBtn}${tag}<span class="ptext">${esc(it.text)}${noteTag(it.note)}</span>${outTag}${ops}<span class="handle">⠿</span></div>`;
 }
 function _dayVal(dk){const p=dk.split("-").map(Number);return Date.UTC(p[0],p[1]-1,p[2])/86400000;}
 function _dkMonth(dk){const p=String(dk).split("-");return (+p[0])+"-"+p[1];}
@@ -2281,7 +2346,7 @@ function doneBand(g){
   const ops=batchMode?"":`<button class="edit-p" data-edit-done="${esc(g.key)}" title="修改名称">✎</button><button class="del-p" data-del-done="${esc(g.key)}" title="删除这个活动">×</button>`;
   const starBtn=batchMode?"":`<button class="star-p${g.star?" on":""}" data-star-d="${esc(g.key)}" title="${g.star?"取消标星":"标星"}">${g.star?"★":"☆"}</button>`;
   const out=groupOutRange(g);
-  return `<div class="done-band${g.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="done:${esc(g.key)}" data-donekey="${esc(g.key)}" title="${esc(g.text)} · ${esc(g.range)}">${box}${starBtn}<span class="ddate">${esc(g.range)}</span><span class="ptext">${esc(g.text)}${noteTag(groupNote(g))}</span>${out?'<span class="out-tag">范围外</span>':''}${ops}<span class="handle">⠿</span></div>`;
+  return `<div class="done-band${g.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="done:${esc(g.key)}" data-donekey="${esc(g.key)}" data-hover-name="${esc(g.text)}" data-hover-note="${esc(groupNote(g)||"")}" title="${esc(g.text)} · ${esc(g.range)}">${box}${starBtn}<span class="ddate">${esc(g.range)}</span><span class="ptext">${esc(g.text)}${noteTag(groupNote(g))}</span>${out?'<span class="out-tag">范围外</span>':''}${ops}<span class="handle">⠿</span></div>`;
 }
 // ===== 备注：清单条目按「同名+相邻日期」合并成组，备注在组内聚合读写 =====
 const NOTE_MAX=200;
@@ -2574,7 +2639,7 @@ function monthCard(y,m){
         const box=batchMode?`<input class="bsel" type="checkbox" data-bsel="${esc(bkey)}" ${batchSel.has(bkey)?"checked":""}>`:"";
         const selCls=batchMode&&batchSel.has(bkey)?" selected":"";
         const starBtn=batchMode?"":`<button class="star-chip${starred?" on":""}" data-star-base="${mk}#${idx}" title="${starred?"取消标星":"标星"}">${starred?"★":"☆"}</button>`;
-        labels+=`<span class="chip ${col}${starred?" starred":""}${selCls}" draggable="${batchMode?"false":"true"}" title="${btip}" data-drag="${bkey}">${box}${starBtn}${shown}${batchMode?"":`<button class="del-chip" data-del="${bkey}" title="删除活动">×</button>`}</span>`;
+        labels+=`<span class="chip ${col}${starred?" starred":""}${selCls}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(full)}" data-hover-note="${esc(bnote||"")}" title="${btip}" data-drag="${bkey}">${box}${starBtn}${shown}${batchMode?"":`<button class="del-chip" data-del="${bkey}" title="删除活动">×</button>`}</span>`;
       }
     });
     (state.moved[dk]||[]).forEach((it,idx)=>{
@@ -2584,7 +2649,7 @@ function monthCard(y,m){
       const selCls=batchMode&&batchSel.has(mkey)?" selected":"";
       const starBtn=batchMode?"":`<button class="star-chip${it.star?" on":""}" data-star-id="${esc(it.id)}" title="${it.star?"取消标星":"标星"}">${it.star?"★":"☆"}</button>`;
       const mtip=esc(it.text)+(it.note?"\n备注："+esc(it.note):"");
-      labels+=`<span class="chip ${col} moved${it.star?" starred":""}${selCls}" draggable="${batchMode?"false":"true"}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${esc(it.text)}${batchMode?"":`<button class="del-chip" data-del="${mkey}" title="删除活动">×</button>`}</span>`;
+      labels+=`<span class="chip ${col} moved${it.star?" starred":""}${selCls}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${esc(it.text)}${batchMode?"":`<button class="del-chip" data-del="${mkey}" title="删除活动">×</button>`}</span>`;
     });
     const we=(new Date(y,m-1,d).getDay()===0||new Date(y,m-1,d).getDay()===6);
     const ftxt=festMap[d]?`<span class="fest">${esc(festMap[d])}</span>`:"";
@@ -2674,6 +2739,7 @@ function toggleFilterPanel(which){
 }
 let pendSearch=""; // 清单搜索词，只影响显示，不写存储
 function render(){
+  nhHide(); // 重绘前收起悬停卡片，避免旧节点残留
   computeColors();
   const months=getMonths();
   const cols=ui.calCols===2?2:1;
@@ -2768,6 +2834,7 @@ function dropZone(el){
   return null;
 }
 document.addEventListener("dragstart",e=>{
+  nhHide(); // 拖动时隐藏悬停备注卡片
   if(batchMode) { e.preventDefault(); return; }
   if(e.target.closest("[data-del],[data-edit],[data-star-p],[data-star-d],[data-star-base],[data-star-id]")) { e.preventDefault(); return; }
   const el=e.target.closest("[data-drag]");

@@ -112,7 +112,7 @@
     if (/Email not confirmed|email_not_confirmed/i.test(m)) return '账号还没激活：请联系作者';
     if (/Password should be at least|weak password/i.test(m)) return '密码太短，至少 6 位';
     if (/Signups not allowed/i.test(m)) return '服务端关闭了注册功能';
-    if (/JWT expired|invalid_grant|refresh_token/i.test(m)) return '登录已过期，请重新登录';
+    if (/JWT expired|invalid_grant|refresh[\s_-]*token/i.test(m)) return '登录已过期，请重新登录';
     if (/duplicate key|23505|profiles_username_lower_uidx/i.test(m)) return '用户名已被使用，请换一个';
     return m || '未知错误';
   }

@@ -54,7 +54,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 #map[hidden]{display:none}
 .mk{width:18px;height:18px;border-radius:50%;background:var(--danger);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer;transition:transform .12s}
 .mk:hover{transform:scale(1.3)}
-.mk.sel{background:var(--brand)}
+.mk.sel{background:var(--brand);transform:scale(1.35);box-shadow:0 0 0 3px rgba(99,102,241,.35)}
 .mapfallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;min-height:240px;color:var(--sub);font-size:13px;text-align:center;padding:20px}
 .mapfallback[hidden]{display:none}
 .maptools{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:5px;z-index:3}
@@ -92,10 +92,15 @@ select,input,textarea{width:100%;border:1px solid var(--line);background:var(--b
 textarea{resize:vertical;min-height:56px}
 .field{margin-bottom:10px}
 .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
-.entry{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;transition:.15s}
+.timesel{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.timesel select{width:auto;flex:1 1 62px;min-width:58px;padding:7px 6px}
+.timesel select:disabled{opacity:.45}
+.timesel span{font-size:12px;color:var(--sub);flex:0 0 auto}
+.entry{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;cursor:default;transition:.15s}
 .entry:hover{border-color:var(--brand)}
 .entry.sel{border-color:var(--brand);background:rgba(99,102,241,.06)}
-.entry .nm{font-size:14px;font-weight:600}
+.entry .nm{font-size:14px;font-weight:600;cursor:pointer}
+.entry .nm:hover{color:var(--brand)}
 .entry .ar{font-size:12px;color:var(--sub);margin-top:2px}
 .entry .ad{font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .entry .acts{float:right;display:flex;gap:5px}
@@ -241,7 +246,15 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
     <div id="bookList"></div>
     <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
     <h4 id="bookFormTitle" style="margin:0 0 8px;font-size:14px">新增一条</h4>
-    <div class="field"><label>时间</label><input id="bTime" maxlength="60" placeholder="如 2027-03-15 下午"></div>
+    <div class="field"><label>时间（年月日必填；时分不选 = 全天）</label>
+      <div class="timesel">
+        <select id="bYear" aria-label="年"></select><span>年</span>
+        <select id="bMonth" aria-label="月"></select><span>月</span>
+        <select id="bDay" aria-label="日"></select><span>日</span>
+        <select id="bHour" aria-label="时"></select><span>时</span>
+        <select id="bMin" aria-label="分"></select><span>分</span>
+      </div>
+    </div>
     <div class="field"><label>地点</label><input id="bPlace" maxlength="80" placeholder="如 国贸某酒店"></div>
     <div class="field"><label>角色</label><input id="bRole" maxlength="60" placeholder="如 原神·胡桃"></div>
     <div class="field"><label>备注</label><textarea id="bNote" maxlength="300"></textarea></div>
@@ -880,10 +893,12 @@ function renderList(){
     const d=document.createElement('div');
     d.className='entry'+(selected===en.id?' sel':'');
     d.setAttribute('data-id',en.id);
-    d.innerHTML='<div class="acts"><button class="btn sm" data-edit="1">改</button><button class="btn sm danger" data-del="1">删</button></div>'+
-      '<div class="nm">'+esc(en.name)+'</div><div class="ar">'+(en.area?esc(en.area)+' · ':'')+'点此看约妆</div>'+
+    d.innerHTML='<div class="acts"><button class="btn sm" data-book="1">约妆</button><button class="btn sm" data-edit="1">改</button><button class="btn sm danger" data-del="1">删</button></div>'+
+      '<div class="nm" data-goto="1" title="点击定位到该点位">'+esc(en.name)+'</div>'+
+      (en.area?'<div class="ar">'+esc(en.area)+'</div>':'')+
       (en.addr?'<div class="ad" title="'+esc(en.addr)+'">'+esc(en.addr)+'</div>':'');
-    d.onclick=function(ev){ if(ev.target.closest('button')) return; selectEntry(en.id); openBookings(en); };
+    d.querySelector('[data-goto]').onclick=function(ev){ ev.stopPropagation(); focusEntry(en.id); };
+    d.querySelector('[data-book]').onclick=function(ev){ ev.stopPropagation(); openBookings(en); };
     d.querySelector('[data-edit]').onclick=function(ev){ ev.stopPropagation(); openEntry(en); };
     d.querySelector('[data-del]').onclick=function(ev){ ev.stopPropagation(); delEntry(en); };
     box.appendChild(d);
@@ -891,6 +906,15 @@ function renderList(){
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function selectEntry(id){ selected=id; renderMarkers(); renderList(); }
+// 点清单名字：只移动视野 + 高亮标记/清单条目；不改数据、不弹窗。手机端顺手收起抽屉让人看到地图。
+function focusEntry(id){
+  const en=entries.find(function(x){ return x.id===id; });
+  if(!en) return;
+  selectEntry(id);
+  const ll=entryLatLng(en);
+  if(ll&&amap&&mapReady){ try{ amap.setZoomAndCenter(15,ll); }catch(_){} }
+  document.body.classList.remove('sideOpen');
+}
 
 // ---------- 地图控件（缩放/复位/重试）；平移、双指、滚轮缩放由高德 SDK 负责 ----------
 $('zoomIn').onclick=function(){ if(amap) amap.setZoom(amap.getZoom()+1); };
@@ -981,8 +1005,54 @@ $('entryDel').onclick=async function(){
 
 // ---------- 约妆信息 ----------
 let curEntry=null;
+// 时间下拉：年/月/日必填，时分可留空（=全天）；最终存文本 2027-03-15 14:30，不动数据库结构
+function pad2(n){ return String(n).padStart(2,'0'); }
+function initTimeSelects(){
+  const y=$('bYear'), mo=$('bMonth'), h=$('bHour'), mi=$('bMin'), now=new Date(), yr=now.getFullYear();
+  let s=''; for(var i=yr-1;i<=yr+4;i++) s+='<option value="'+i+'">'+i+'年</option>';
+  y.innerHTML=s; y.value=String(yr);
+  s=''; for(var i=1;i<=12;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'月</option>';
+  mo.innerHTML=s; mo.value=pad2(now.getMonth()+1);
+  s='<option value="">全天</option>'; for(var i=0;i<=23;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'时</option>';
+  h.innerHTML=s; h.value='';
+  s=''; for(var i=0;i<=59;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'分</option>';
+  mi.innerHTML=s; mi.value='';
+  fillDays(); $('bDay').value=pad2(now.getDate()); syncMin();
+  y.onchange=fillDays; mo.onchange=fillDays; h.onchange=syncMin;
+}
+function fillDays(){
+  const y=Number($('bYear').value), mo=Number($('bMonth').value), d=$('bDay');
+  if(!y||!mo) return;
+  const max=new Date(y,mo,0).getDate(), old=d.value;
+  let s=''; for(var i=1;i<=max;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'日</option>';
+  d.innerHTML=s;
+  d.value=(old&&Number(old)<=max)?old:pad2(Math.min(Number(old)||new Date().getDate(),max));
+}
+function syncMin(){
+  const h=$('bHour').value, mi=$('bMin');
+  mi.disabled=!h;
+  if(!h) mi.value=''; else if(!mi.value) mi.value='00';
+}
+function buildMeetTime(){
+  const y=$('bYear').value, mo=$('bMonth').value, d=$('bDay').value;
+  if(!y||!mo||!d) return '';
+  const base=y+'-'+mo+'-'+d, h=$('bHour').value;
+  return h?(base+' '+h+':'+($('bMin').value||'00')):base;
+}
+function resetBookForm(){
+  ['bPlace','bRole','bNote'].forEach(function(id){ $(id).value=''; });
+  const now=new Date();
+  $('bYear').value=String(now.getFullYear()); $('bMonth').value=pad2(now.getMonth()+1);
+  fillDays(); $('bDay').value=pad2(now.getDate()); $('bHour').value=''; syncMin();
+}
 async function openBookings(en){
   curEntry=en; msg('bookMsg','');
+  // 与编辑弹窗一致：手机收起抽屉、全屏态先退出，否则弹窗看不见
+  document.body.classList.remove('sideOpen');
+  if(document.fullscreenElement&&document.exitFullscreen){
+    try{ var pr=document.exitFullscreen(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){}
+  }
+  resetBookForm();
   $('bookTitle').textContent=en.name+' · 约妆信息';
   $('bookMask').hidden=false;
   await loadBookings();
@@ -1012,12 +1082,13 @@ async function loadBookings(){
 }
 $('bookClose').onclick=function(){ $('bookMask').hidden=true; };
 $('bookAdd').onclick=async function(){
-  const payload={entryId:curEntry.id,meetTime:$('bTime').value.trim(),place:$('bPlace').value.trim(),roleName:$('bRole').value.trim(),note:$('bNote').value.trim()};
-  if(!payload.meetTime&&!payload.place&&!payload.roleName&&!payload.note) return msg('bookMsg','请至少填写一项');
+  const meetTime=buildMeetTime();
+  if(!meetTime) return msg('bookMsg','请选择约妆日期（年 / 月 / 日）');
+  const payload={entryId:curEntry.id,meetTime:meetTime,place:$('bPlace').value.trim(),roleName:$('bRole').value.trim(),note:$('bNote').value.trim()};
   this.disabled=true;
   try{
     await api('addBooking',payload);
-    ['bTime','bPlace','bRole','bNote'].forEach(function(id){ $(id).value=''; });
+    ['bPlace','bRole','bNote'].forEach(function(id){ $(id).value=''; });
     await loadBookings();
   }catch(e){ msg('bookMsg',Cal.friendly(e)); }
   finally{ this.disabled=false; }
@@ -1025,6 +1096,7 @@ $('bookAdd').onclick=async function(){
 
 // ---------- 本机设置与设备布局：进入页面先应用，避免先闪一下桌面布局 ----------
 loadUI();
+initTimeSelects();
 $('autoFitChk').checked=MUI.autoFit!==false;
 applyDevice();
 let rzTimer=null;

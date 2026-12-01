@@ -263,7 +263,7 @@ html.dark .tbtn.starclear-btn:hover:not(:disabled){background:#3d3418;color:#fcd
 body.hideSide .sidefloat{display:flex}
 .sidefloat .sidefloat-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:108px;height:46px;padding:0 18px;font-size:14px;font-weight:600;border-radius:9px;background:rgba(255,255,255,.96);box-shadow:0 2px 10px rgba(30,50,90,.14)}
 .sf-ico{font-size:18px;line-height:1}
-.sidefloat-btn:disabled{opacity:.4;cursor:default}
+.sidefloat-btn:disabled{opacity:.4;cursor:default;pointer-events:none} /* 禁用态不拦触摸，容器仍可拖动位置 */
 #undoFloatBtn{border-color:var(--accent-line);color:var(--accent-deep)}
 #redoFloatBtn{border-color:#86efac;color:#15803d}
 html.dark .sidefloat-btn{background:rgba(30,41,59,.96);border-color:#475569}
@@ -533,7 +533,7 @@ body.mobile.sideOpen .mobileMask{display:block}
 /* 抽屉打开时锁住背景页面：body 固定，滚动只发生在抽屉内部 */
 body.mobile.sideOpen{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 /* 抽屉收起时左上角只保留撤回（手机版不提供恢复），展开时整组隐藏 */
-body.mobile:not(.sideOpen) .sidefloat{display:flex;z-index:90}
+body.mobile:not(.sideOpen) .sidefloat{display:flex;z-index:90;left:auto;right:14px;top:14px;touch-action:none;user-select:none;-webkit-user-select:none}
 body.mobile .sidefloat #redoFloatBtn{display:none!important}
 body.mobile.sideOpen .sidefloat{display:none!important}
 /* 清单入口：右下角悬浮，可自由拖动，贴左右边时半隐藏，随页面滚动始终可见 */
@@ -1347,9 +1347,9 @@ function loadUi(){
   try{
     const s=JSON.parse(localStorage.getItem(UI_KEY));
     if(s&&typeof s.w==="number"&&s.w>=240&&s.w<=2400)
-      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null};
+      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null, undoRx:(typeof s.undoRx==="number"&&s.undoRx>=0&&s.undoRx<=1)?s.undoRx:null, undoRy:(typeof s.undoRy==="number"&&s.undoRy>=0&&s.undoRy<=1)?s.undoRy:null};
   }catch(e){}
-  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fMonths:[],fTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null};
+  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fMonths:[],fTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null,undoRx:null,undoRy:null};
 }
 let ui=loadUi();
 // 日间配色统一为樱花粉：本机保存过的旧浅色主题一律迁移（夜间深色主题不受影响）
@@ -1757,6 +1757,7 @@ function applyMobileMode(){
   if(wdb) wdb.title=on?("当前日历宽度："+(ui.calWm?ui.calWm+"px":"全宽")+"；点击切换，按住左右拖动可微调"):"按住左右拖动，调节日历宽度";
   applyUi();
   placeFab();
+  placeUndoFloat();
 }
 document.getElementById("mobileBtn").addEventListener("click",()=>{
   ui.mobile=!(ui.mobile===true);
@@ -1843,7 +1844,63 @@ fabBtn.addEventListener("pointerup",()=>{
   setTimeout(()=>{ fabMoved=false; },60);
 });
 fabBtn.addEventListener("pointercancel",()=>{ fabDragP=null; });
-window.addEventListener("resize",()=>{ if(ui.mobile===true) placeFab(); });
+window.addEventListener("resize",()=>{ if(ui.mobile===true) placeFab(); placeUndoFloat(); });
+// ===== 手机版撤回悬浮按钮：默认右上角，可拖动，贴边半隐藏（同清单按钮） =====
+let undoFloatDragP=null, undoFloatMoved=false, undoFloatLastDragUp=0;
+const undoFloatEl=document.getElementById("sideFloat");
+function placeUndoFloat(){
+  if(!undoFloatEl) return;
+  if(ui.mobile!==true){ undoFloatEl.style.left=""; undoFloatEl.style.top=""; undoFloatEl.style.right=""; undoFloatEl.style.bottom=""; return; }
+  const w=undoFloatEl.offsetWidth||112, h=undoFloatEl.offsetHeight||46, vw=document.documentElement.clientWidth||window.innerWidth, vh=document.documentElement.clientHeight||window.innerHeight;
+  let cx, cy;
+  if(ui.undoRx==null||ui.undoRy==null){ cx=vw-14-w/2; cy=14+h/2; }
+  else { cx=ui.undoRx*vw; cy=ui.undoRy*vh; }
+  let left=cx-w/2, top=cy-h/2;
+  if(left<0) left=-w/2;
+  if(left>vw-w) left=vw-w/2;
+  top=Math.max(6,Math.min(top,vh-h-6));
+  undoFloatEl.style.left=Math.round(left)+"px";
+  undoFloatEl.style.top=Math.round(top)+"px";
+  undoFloatEl.style.right="auto";
+  undoFloatEl.style.bottom="auto";
+}
+undoFloatEl.addEventListener("pointerdown",e=>{
+  if(ui.mobile!==true) return;
+  const r=undoFloatEl.getBoundingClientRect();
+  undoFloatDragP={x0:e.clientX,y0:e.clientY,l0:r.left,t0:r.top};
+  undoFloatMoved=false;
+  try{ undoFloatEl.setPointerCapture(e.pointerId); }catch(err){}
+});
+undoFloatEl.addEventListener("pointermove",e=>{
+  if(!undoFloatDragP) return;
+  const dx=e.clientX-undoFloatDragP.x0, dy=e.clientY-undoFloatDragP.y0;
+  if(!undoFloatMoved&&Math.abs(dx)<6&&Math.abs(dy)<6) return;
+  undoFloatMoved=true;
+  const w=undoFloatEl.offsetWidth, h=undoFloatEl.offsetHeight, vw=document.documentElement.clientWidth||window.innerWidth, vh=document.documentElement.clientHeight||window.innerHeight;
+  const left=Math.max(-w/2,Math.min(undoFloatDragP.l0+dx,vw-w/2));
+  const top=Math.max(6,Math.min(undoFloatDragP.t0+dy,vh-h-6));
+  undoFloatEl.style.left=left+"px"; undoFloatEl.style.top=top+"px";
+  undoFloatEl.style.right="auto"; undoFloatEl.style.bottom="auto";
+});
+undoFloatEl.addEventListener("pointerup",()=>{
+  if(!undoFloatDragP) return;
+  undoFloatDragP=null;
+  if(!undoFloatMoved) return;
+  const w=undoFloatEl.offsetWidth, h=undoFloatEl.offsetHeight, vw=document.documentElement.clientWidth||window.innerWidth, vh=document.documentElement.clientHeight||window.innerHeight;
+  let left=parseFloat(undoFloatEl.style.left)||0;
+  let top=parseFloat(undoFloatEl.style.top)||0;
+  if(left<=8) left=-w/2;
+  else if(left+w>=vw-8) left=vw-w/2;
+  top=Math.max(6,Math.min(top,vh-h-6));
+  undoFloatEl.style.left=Math.round(left)+"px";
+  undoFloatEl.style.top=Math.round(top)+"px";
+  ui.undoRx=Math.min(1,Math.max(0,(left+w/2)/vw));
+  ui.undoRy=Math.min(1,Math.max(0,(top+h/2)/vh));
+  saveUi();
+  undoFloatLastDragUp=Date.now(); // 时间守卫：拖动松手后短时内的 click 一律不当作撤回
+  setTimeout(()=>{ undoFloatMoved=false; },60);
+});
+undoFloatEl.addEventListener("pointercancel",()=>{ undoFloatDragP=null; });
 // 手机版取消自动定位，仅在电脑版生效
 function autoJumpOn(){ return !!ui.autoJump && !document.body.classList.contains("mobile"); }
 syncViewToggles();
@@ -3728,7 +3785,16 @@ document.addEventListener("click",e=>{
 applySortBtn();
 document.getElementById("undoBtn").addEventListener("click",undo);
 document.getElementById("redoBtn").addEventListener("click",redo);
-document.getElementById("undoFloatBtn").addEventListener("click",undo);
+// 点击委托放在容器上：手机拖动时对容器做了指针捕获，click 会落在容器而非按钮上
+// 用按下时是否点在撤回按钮上来判断（容器自身空白不响应）
+let undoFloatDownOnBtn=false;
+undoFloatEl.addEventListener("pointerdown",e=>{ undoFloatDownOnBtn=!!e.target.closest("#undoFloatBtn"); });
+undoFloatEl.addEventListener("click",e=>{
+  if(!undoFloatDownOnBtn) return;
+  undoFloatDownOnBtn=false;
+  if(undoFloatMoved||Date.now()-undoFloatLastDragUp<350){ undoFloatMoved=false; return; } // 刚拖动过，不当作撤回
+  undo();
+});
 document.getElementById("redoFloatBtn").addEventListener("click",redo);
 document.getElementById("batchBtn").addEventListener("click",enterBatchMode);
 const fmtBtn=document.getElementById("fmtBtn");
@@ -3972,7 +4038,7 @@ function openSaveModal(mode){
 }
 function closeSaveModal(){ document.getElementById("saveMask").hidden=true; saveBatch=false; saveSel.clear(); }
 // 存档时一并保存界面设定（外观、排序、自动定位、布局尺寸、列数等），载入存档时恢复
-function uiSnapshot(){ const c=JSON.parse(JSON.stringify(ui)); delete c.scrollMain; delete c.scrollSide; delete c.mobile; delete c.mobileManual; delete c.mobileClass; delete c.fabRx; delete c.fabRy; return c; } // 滚动位置、设备布局与悬浮按钮位置只留本机，不进存档、不上传
+function uiSnapshot(){ const c=JSON.parse(JSON.stringify(ui)); delete c.scrollMain; delete c.scrollSide; delete c.mobile; delete c.mobileManual; delete c.mobileClass; delete c.fabRx; delete c.fabRy; delete c.undoRx; delete c.undoRy; return c; } // 滚动位置、设备布局与悬浮按钮位置只留本机，不进存档、不上传
 function doSave(){
   const a=loadSaves();
   if(a.length>=MAX_SAVES){
@@ -4016,7 +4082,7 @@ function loadSlot(id){
   if(s.ui){
     // 恢复存档里的界面设定：外观、排序、自动定位、侧栏与日历尺寸、列数、隐藏状态
     const _su=JSON.parse(JSON.stringify(s.ui));
-    delete _su.mobile; delete _su.fabRx; delete _su.fabRy; // 不把存档里的设备布局带到当前设备
+    delete _su.mobile; delete _su.fabRx; delete _su.fabRy; delete _su.undoRx; delete _su.undoRy; // 不把存档里的设备布局带到当前设备
     Object.assign(ui,_su);
     saveUi();
     // 筛选条件同步回内存集合并重绘清单
@@ -5676,7 +5742,7 @@ function applyCloudData(d){
     if(d.ui){
       const _du=JSON.parse(JSON.stringify(d.ui));
       delete _du.scrollMain; delete _du.scrollSide; // 滚动位置不跨设备同步
-      delete _du.mobile; delete _du.fabRx; delete _du.fabRy; // 手机/桌面布局与悬浮按钮位置只保留本机
+      delete _du.mobile; delete _du.fabRx; delete _du.fabRy; delete _du.undoRx; delete _du.undoRy; // 手机/桌面布局与悬浮按钮位置只保留本机
       Object.assign(ui,_du);
       saveUi();
       fMonths=new Set(Array.isArray(ui.fMonths)?ui.fMonths:[]);

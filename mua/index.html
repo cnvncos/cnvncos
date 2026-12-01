@@ -88,9 +88,21 @@ html[data-theme="dark"] .mkname span{background:rgba(30,41,59,.96);color:#e2e8f0
 .poiItem .pa{font-size:11px;color:var(--sub)}
 .poiNone{font-size:12px;color:var(--sub);padding:4px 2px}
 .mapfoot{font-size:10px;color:var(--sub);text-align:right;padding-top:6px;line-height:1.5}
-.mapwrap:fullscreen{width:100vw;height:100vh;border-radius:0;background:var(--map);display:flex;align-items:center;justify-content:center}
-.mapwrap:fullscreen #map{width:100vw;height:100vh}
+/* 全屏：地图 + 右侧清单同屏；左上角唯一退出按钮，右上角全屏钮隐藏 */
+.mapwrap:fullscreen{width:100vw;height:100vh;border-radius:0;background:var(--map);display:flex;align-items:stretch;justify-content:flex-start}
+.mapwrap:fullscreen #map{flex:1 1 auto;width:auto;min-width:0;height:100vh}
 .mapwrap:fullscreen .maptools{top:14px;right:14px}
+.mapwrap:fullscreen #fullscreenBtn{display:none}
+.fsbtn,.fsfold{display:none}
+.mapwrap:fullscreen .fsbtn{display:flex;align-items:center;justify-content:center;position:absolute;top:14px;left:14px;width:36px;height:36px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;font-size:15px;line-height:1;cursor:pointer;z-index:9;box-shadow:0 2px 8px rgba(0,0,0,.18);font-family:inherit;padding:0}
+.mapwrap:fullscreen #fsListBtn{left:58px;display:none}
+body.mobile .mapwrap:fullscreen #fsListBtn{display:flex}
+.mapwrap:fullscreen .histbar{position:absolute;left:104px;top:14px;z-index:9;margin:0;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.mapwrap:fullscreen .side{flex:0 0 340px;width:340px!important;max-width:none;height:100vh;max-height:none!important;min-height:0;position:static;top:auto;right:auto;bottom:auto;left:auto;margin:0;border-radius:0;border-left:1px solid var(--line);border-top:0;box-shadow:none;overflow-y:auto;transform:none;pointer-events:auto;transition:none;z-index:5}
+.mapwrap:fullscreen .side .dragbtn{display:none}
+body.mobile .mapwrap:fullscreen .side{position:absolute;top:0;right:0;bottom:0;left:auto;width:86vw!important;max-width:400px;height:100vh;z-index:8;transform:translateX(105%);transition:transform .24s ease;pointer-events:none;border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(15,23,42,.3)}
+body.mobile .mapwrap:fullscreen .side.open{transform:translateX(0);pointer-events:auto}
+body.mobile .mapwrap:fullscreen .fsfold{display:inline-flex}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .toolbar .grow{flex:1}
 select,input,textarea{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:8px 9px;font-size:13px;font-family:inherit}
@@ -222,6 +234,8 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <div class="mapempty" id="mapEmpty">还没有点位，点地图空白处或「新增+」开始</div>
           <div class="mapwrap">
             <div id="map" role="application" aria-label="北京市中心城区在线地图"></div>
+            <button class="fsbtn" id="exitFsBtn" type="button" title="退出全屏" aria-label="退出全屏">✕</button>
+            <button class="fsbtn" id="fsListBtn" type="button" title="展开妆娘清单" aria-label="展开妆娘清单">☰</button>
             <div class="mapfallback" id="mapFallback" hidden>
               <div>在线地图加载失败，请检查网络后重试。</div>
               <button class="btn sm" id="mapRetry">重试</button>
@@ -245,6 +259,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <button class="btn sm" id="addBtn2" hidden>新增+</button>
           <button class="dragbtn" id="widthDrag" type="button" title="按住左右拖动，调节清单宽度">↔</button>
           <button class="dragbtn ns" id="heightDrag" type="button" title="按住上下拖动，调节清单高度">↕</button>
+          <button class="btn sm fsfold" id="fsSideClose" type="button" title="收起清单" aria-label="收起清单">✕</button>
         </div>
         <div class="filters">
           <select id="areaFilter" aria-label="按地区筛选"><option value="">全部地区</option></select>
@@ -346,6 +361,25 @@ function attachModal(id){
 function detachModal(id){
   const el=$(id);
   if(el&&el.parentNode!==document.body) document.body.appendChild(el);
+}
+
+// ---------- 全屏布局：清单与撤回/重做按钮临时进全屏容器，退出后原位还原 ----------
+let fsRestore=null;
+function enterFsLayout(){
+  const wrap=document.querySelector('.mapwrap'), side=$('sidePanel'), hist=document.querySelector('.histbar');
+  if(!wrap||!side||!hist) return;
+  if(!fsRestore) fsRestore={sp:side.parentNode,sn:side.nextSibling,hp:hist.parentNode,hn:hist.nextSibling};
+  wrap.appendChild(side); wrap.appendChild(hist);
+  side.classList.remove('open');
+  document.body.classList.remove('sideOpen');
+}
+function leaveFsLayout(){
+  if(!fsRestore) return;
+  const r=fsRestore; fsRestore=null;
+  const side=$('sidePanel'), hist=document.querySelector('.histbar');
+  if(r.sp&&side) r.sp.insertBefore(side,r.sn);   // sn 为 null 时即追加到末尾
+  if(r.hp&&hist) r.hp.insertBefore(hist,r.hn);
+  if(side) side.classList.remove('open');
 }
 
 // ---------- 在线底图（高德 JS API 2.0） ----------
@@ -1180,18 +1214,27 @@ $('searchClear').onclick=function(){
   $('placeSearch').focus();
 };
 $('fullscreenBtn').onclick=function(){
+  // 全屏态只认左上角的退出按钮，避免第二个退出口（右键/脚本误触也不会走到这里）
+  if(document.fullscreenElement) return;
   var wrap=document.querySelector('.mapwrap');
-  if(document.fullscreenElement){ if(document.exitFullscreen) document.exitFullscreen(); }
-  else if(wrap.requestFullscreen){ wrap.requestFullscreen().catch(function(){}); }
+  if(wrap.requestFullscreen){ wrap.requestFullscreen().catch(function(){}); }
   else if(wrap.webkitRequestFullscreen){ wrap.webkitRequestFullscreen(); }
 };
+$('exitFsBtn').onclick=function(){
+  if(document.fullscreenElement&&document.exitFullscreen){
+    try{ var pr=document.exitFullscreen(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){}
+  }
+};
+$('fsListBtn').onclick=function(){ $('sidePanel').classList.toggle('open'); };
+$('fsSideClose').onclick=function(){ $('sidePanel').classList.remove('open'); };
 document.addEventListener('fullscreenchange',function(){
   var on=!!document.fullscreenElement, b=$('fullscreenBtn');
-  b.textContent=on?'✕':'全';
-  b.title=on?'退出全屏':'全屏显示';
-  b.setAttribute('aria-label',b.title);
-  // 用户按 Esc/退出全屏时，弹窗要跟着归位到 body，否则留在已退出全屏的容器里被裁切
-  if(!on) detachModal('entryMask');
+  // 全屏态右上按钮隐藏，文案保持「全」，退出后无需恢复
+  if(on) enterFsLayout();
+  else{
+    leaveFsLayout();
+    ['entryMask','bookMask','noteMask'].forEach(detachModal);
+  }
   // 进出全屏后容器尺寸变了，必须让 SDK 重算，否则出灰块
   setTimeout(function(){ if(amap&&amap.resize) amap.resize(); },150);
 });
@@ -1213,12 +1256,12 @@ function openNote(en){
   $('noteTitle').textContent='备注 · '+en.name;
   $('noteText').value=en.note||'';
   document.body.classList.remove('sideOpen');
-  if(document.fullscreenElement&&document.exitFullscreen){
-    try{ var pr=document.exitFullscreen(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){}
-  }
+  if($('sidePanel')) $('sidePanel').classList.remove('open');
+  // 弹窗挂进全屏容器即可看见，不再退出全屏
+  attachModal('noteMask');
   $('noteMask').hidden=false;
 }
-$('noteCancel').onclick=function(){ $('noteMask').hidden=true; };
+$('noteCancel').onclick=function(){ $('noteMask').hidden=true; detachModal('noteMask'); };
 $('noteSave').onclick=async function(){
   if(!noting) return;
   const v=$('noteText').value.trim();
@@ -1231,7 +1274,7 @@ $('noteSave').onclick=async function(){
     pushOp('修改「'+noting.name+'」的备注',[{t:'entry',before:before,after:after}]);
     const idx=entries.findIndex(function(x){return x.id===noting.id;});
     if(idx>=0) entries[idx]=after;
-    $('noteMask').hidden=true; renderList();
+    $('noteMask').hidden=true; detachModal('noteMask'); renderList();
   }catch(e){ msg('noteMsg',Cal.friendly(e)); }
   finally{ this.disabled=false; }
 };
@@ -1305,7 +1348,7 @@ async function delEntry(en){
     await api('deleteEntry',{id:en.id});
     pushOp('删除妆娘「'+en.name+'」',steps);
     $('entryMask').hidden=true; detachModal('entryMask'); closeMenus(); selected=null;
-    if(!$('bookMask').hidden&&curEntry&&curEntry.id===en.id) $('bookMask').hidden=true;
+    if(!$('bookMask').hidden&&curEntry&&curEntry.id===en.id){ $('bookMask').hidden=true; detachModal('bookMask'); }
     await loadEntries();
   }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
 }
@@ -1380,11 +1423,10 @@ function resetBookForm(){
 }
 async function openBookings(en){
   curEntry=en; msg('bookMsg','');
-  // 与编辑弹窗一致：手机收起抽屉、全屏态先退出，否则弹窗看不见
+  // 与编辑弹窗一致：手机收起抽屉；弹窗挂进全屏容器，不退出全屏
   document.body.classList.remove('sideOpen');
-  if(document.fullscreenElement&&document.exitFullscreen){
-    try{ var pr=document.exitFullscreen(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){}
-  }
+  if($('sidePanel')) $('sidePanel').classList.remove('open');
+  attachModal('bookMask');
   resetBookForm();
   $('bookTitle').textContent=en.name+' · 约妆信息';
   $('bookMask').hidden=false;
@@ -1417,7 +1459,7 @@ async function loadBookings(){
     });
   }catch(e){ msg('bookMsg',Cal.friendly(e)); }
 }
-$('bookClose').onclick=function(){ $('bookMask').hidden=true; };
+$('bookClose').onclick=function(){ $('bookMask').hidden=true; detachModal('bookMask'); };
 $('bookAdd').onclick=async function(){
   const meetTime=buildMeetTime();
   if(!meetTime) return msg('bookMsg','请选择约妆日期（年 / 月 / 日）');

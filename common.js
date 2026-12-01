@@ -235,14 +235,22 @@
   }
   function clearToolAdminCache() { toolAdminCache = null; }
 
-  // —— 工具开关（tools 表有 RLS read policy，匿名/登录都能直连）——
+  // —— 工具开关 ——
+  // 2026-12-01 权限收紧：tools 表仅管理员可直读（RLS），普通用户/匿名一律走后端 tool_open() 函数拿布尔结论。
   async function listToolEnabled() {
     try {
-      const rows = await api('/rest/v1/tools?select=tool_id,name,enabled_for_all', { auth: false });
+      const rows = await api('/rest/v1/tools?select=tool_id,name,enabled_for_all'); // 需登录态；管理员才能读到
       const out = {}; (rows || []).forEach(function (r) { out[r.tool_id] = r; }); return out;
     } catch (e) { return {}; }
   }
-  async function getToolEnabled(toolId) { const all = await listToolEnabled(); return !!(all[toolId] && all[toolId].enabled_for_all); }
+  // 工具是否对当前用户可用（后端函数判定：匿名看开关；登录用户=开关开启或自己是管理员）。前端不读表。
+  async function toolOpen(toolId) {
+    try {
+      const r = await api('/rest/v1/rpc/tool_open', { method: 'POST', body: { p_tool_id: String(toolId || '') } });
+      return r === true;
+    } catch (e) { return false; }
+  }
+  async function getToolEnabled(toolId) { return await toolOpen(toolId); }
 
   // —— 闲置 24 小时（与日历同口径：只在页面不可见时累计）——
   let lastActivity = Date.now(), hiddenAt = 0, idleCb = null;
@@ -281,7 +289,7 @@
     qaApi: qaApi, getQaQuestion: getQaQuestion, resetPasswordByQa: resetPasswordByQa,
     whoami: whoami, isAdmin: isAdmin, isOwner: isOwner,
     isToolAdmin: isToolAdmin, clearToolAdminCache: clearToolAdminCache,
-    getToolEnabled: getToolEnabled, listToolEnabled: listToolEnabled,
+    getToolEnabled: getToolEnabled, listToolEnabled: listToolEnabled, toolOpen: toolOpen,
     touchIdle: touchIdle, idleExpired: idleExpired, onIdleLock: onIdleLock,
     privacyLockOn: privacyLockOn, privacyLockOff: privacyLockOff
   };

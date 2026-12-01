@@ -162,13 +162,18 @@ Deno.serve(async (req) => {
     return json({ rows: data || [], total: count || 0 });
   }
 
-  // listUsers：管理员可读，列出所有已注册账号 + 是否管理员标记
+  // listUsers：管理员可读，列出所有已注册账号 + 是否管理员标记 + 回收站状态
   if (action === "listUsers") {
     if (!isAdmin) return json({ error: "forbidden" }, 403);
     // 管理员表全量，做成 user_id -> 标记 的映射
     const { data: admins } = await db.from("admins").select("user_id, is_owner");
     const adminMap: Record<string, { isAdmin: boolean; isOwner: boolean }> = {};
     (admins || []).forEach(a => { adminMap[a.user_id] = { isAdmin: true, isOwner: !!a.is_owner }; });
+    // 回收站全量，做成 user_id -> 记录 的映射（已删除账号仍在 auth.users 里，需要标出来）
+    const { data: trashed } = await db.from("account_trash")
+      .select("user_id, deleted_at, purge_at, purge_hold");
+    const trashMap: Record<string, any> = {};
+    (trashed || []).forEach((t: any) => { trashMap[t.user_id] = t; });
     const users: any[] = [];
     const perPage = 200;
     for (let page = 1; page <= 20; page++) {
@@ -178,12 +183,17 @@ Deno.serve(async (req) => {
       for (const u of batch) {
         const meta = u.user_metadata || {};
         const mark = adminMap[u.id] || { isAdmin: false, isOwner: false };
+        const tr = trashMap[u.id];
         users.push({
           user_id: u.id,
           account: String(meta.account || ""),
           username: String(meta.username || meta.display_name || ""),
           isAdmin: mark.isAdmin,
           isOwner: mark.isOwner,
+          inTrash: !!tr,
+          deletedAt: tr ? tr.deleted_at : null,
+          purgeAt: tr ? tr.purge_at : null,
+          purgeHold: tr ? !!tr.purge_hold : false,
         });
       }
       if (batch.length < perPage) break;
@@ -204,6 +214,42 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (error) return json({ error: error.message }, 500);
     return json({ data: data ? data.data : null, updated_at: data ? data.updated_at : null });
+  }
+
+  // —— 回收站管理（管理员）：恢复 / 改清理倒计时 / 不清理 / 立即清理 ——
+  // 账号在回收站期间业务数据原地保留，userData 照常能看。
+  if (action === "trashRestore" || action === "trashSetPurge" || action === "trashPurge") {
+    if (!isAdmin) return json({ error: "forbidden" }, 403);
+    const targetUid = String(body.user_id || "").slice(0, 64);
+    if (!targetUid) return json({ error: "缺少用户标识" }, 400);
+
+    // 恢复：先解禁登录，再删回收站记录（解禁失败则保留记录，管理员可重试）
+    if (action === "trashRestore") {
+      const { error: ubErr } = await db.auth.admin.updateUserById(targetUid, { ban_duration: "none" });
+      if (ubErr) return json({ error: "解除封禁失败：" + ubErr.message }, 500);
+      const { error } = await db.from("account_trash").delete().eq("user_id", targetUid);
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
+    // 改倒计时：days>0 设剩余天数；days<=0 视为「不清理」（也可显式传 hold=true）
+    if (action === "trashSetPurge") {
+      const raw = Number(body.days);
+      const hold = body.hold === true || !isFinite(raw) || raw <= 0;
+      const patch: any = hold
+        ? { purge_hold: true }
+        : { purge_hold: false, purge_at: new Date(Date.now() + Math.min(Math.floor(raw), 3650) * 86400000).toISOString() };
+      const { data, error } = await db.from("account_trash").update(patch).eq("user_id", targetUid).select("purge_at, purge_hold").maybeSingle();
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true, purgeAt: data ? data.purge_at : null, purgeHold: data ? !!data.purge_hold : hold });
+    }
+
+    // 立即清理：物理删除业务数据 + 登录凭证（不可恢复）
+    if (action === "trashPurge") {
+      const { error } = await db.rpc("purge_trash_user", { p_uid: targetUid });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
   }
 
   // stats：管理员看 token 累计消耗（真实调用产生的 token，缓存命中不写日志所以不计）

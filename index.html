@@ -79,6 +79,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .switch .slider:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
 .switch input:checked + .slider{background:var(--brand)}
 .switch input:checked + .slider:before{transform:translateX(18px)}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.danger:hover{background:var(--danger);border-color:var(--danger);color:#fff;opacity:.9}
+.acc-line{font-size:14px;padding:7px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.acc-line span{color:var(--sub);font-size:13px}
+.warnbox{background:rgba(225,29,72,.07);border:1px solid rgba(225,29,72,.35);border-radius:10px;padding:12px;font-size:13px;line-height:1.75}
+.warnbox b{color:var(--danger)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 @media(max-width:600px){
   .hero h1{font-size:25px}
   header{padding-top:16px}
@@ -94,6 +101,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       <button class="btn ghost sm" id="themeBtn" title="切换明暗">🌙</button>
       <span class="user-chip" id="userChip" hidden>你好，<b id="uname"></b></span>
       <button class="btn primary" id="loginBtn">登录 / 注册</button>
+      <button class="btn" id="accBtn" hidden>我的账号</button>
       <button class="btn" id="logoutBtn" hidden>退出</button>
     </div>
   </header>
@@ -169,6 +177,61 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   </div>
 </div>
 
+<!-- 我的账号 -->
+<div class="mask" id="accMask" hidden>
+  <div class="modal">
+    <div id="accPaneMain">
+      <h2>我的账号</h2>
+      <p class="sub">删除账号会把云端数据移入回收站，30 天后自动清理</p>
+      <div class="acc-line"><span>用户名</span><b id="accUname">—</b></div>
+      <div class="acc-line"><span>账号</span><b id="accNameShow">—</b></div>
+      <div class="modal-actions">
+        <button class="btn" id="accCloseBtn">关闭</button>
+        <button class="btn danger" id="accDelStart">删除账号</button>
+      </div>
+    </div>
+
+    <div id="accPaneWarn" hidden>
+      <h2>删除账号</h2>
+      <p class="sub">这一步会把账号放入回收站</p>
+      <div class="warnbox">
+        将把本账号在云端的<b>全部数据</b>（各工具里的内容、云端备份、解析日志、用户名档案）移入<b>回收站</b>，账号随即<b>无法登录</b>。<br>
+        默认 <b>30 天</b>后自动彻底清理，清理后<b>不可恢复</b>。期间如需找回，请联系管理员。<br><br>
+        建议先在各工具里导出或截图留底，再继续。
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="accWarnCancel">取消</button>
+        <button class="btn danger" id="accWarnNext">我已备份，继续</button>
+      </div>
+    </div>
+
+    <div id="accPanePass" hidden>
+      <h2>确认是本人</h2>
+      <p class="sub">请输入当前账号的密码</p>
+      <div class="field"><label>账号密码</label><input id="accDelPass" type="password" maxlength="20" autocomplete="current-password" placeholder="当前账号的登录密码"></div>
+      <div class="modal-actions">
+        <button class="btn" id="accPassCancel">取消</button>
+        <button class="btn danger" id="accPassGo">移入回收站</button>
+      </div>
+    </div>
+
+    <div id="accPaneDone" hidden>
+      <h2>已移入回收站</h2>
+      <p class="sub">本账号已退出登录，无法再登录</p>
+      <div class="warnbox" style="background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.35)">
+        计划清理时间：<b id="accPurgeAt" style="color:var(--ok)">—</b><br>
+        到期后账号与全部云端数据将被彻底删除，不可恢复。<br>
+        期间如需恢复，请联系管理员。
+      </div>
+      <div class="modal-actions">
+        <button class="btn primary" id="accDoneClose">知道了</button>
+      </div>
+    </div>
+
+    <div class="msg" id="accMsg"></div>
+  </div>
+</div>
+
 <script>
 (function(){
   'use strict';
@@ -240,7 +303,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 
   function afterAuth(){
     const a=Cal.getAcc();
-    $('userChip').hidden=!a; $('loginBtn').hidden=!!a; $('logoutBtn').hidden=!a;
+    $('userChip').hidden=!a; $('loginBtn').hidden=!!a; $('logoutBtn').hidden=!a; $('accBtn').hidden=!a;
     if(a) $('uname').textContent=a.username||a.account;
     refreshAdmin();
   }
@@ -248,6 +311,64 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     await Cal.finishLogout();
     Cal.clearToolAdminCache();
     afterAuth();
+  };
+
+  // —— 我的账号 / 删除账号（移入回收站，30 天后自动清理）——
+  function accMsg(t,ok){ const el=$('accMsg'); el.textContent=t||''; el.className='msg'+(ok?' ok':''); }
+  function accPane(which){
+    ['accPaneMain','accPaneWarn','accPanePass','accPaneDone'].forEach(function(id){ $(id).hidden = id !== which; });
+    accMsg('');
+  }
+  function openAccModal(){
+    const a=Cal.getAcc();
+    if(!a) return;
+    $('accUname').textContent=a.username||a.account||'—';
+    $('accNameShow').textContent=a.account||'—';
+    $('accDelPass').value='';
+    accPane('accPaneMain');
+    $('accMask').hidden=false;
+  }
+  $('accBtn').onclick=openAccModal;
+  $('userChip').onclick=openAccModal;
+  $('userChip').style.cursor='pointer';
+  $('userChip').title='打开我的账号';
+  $('accCloseBtn').onclick=function(){ $('accMask').hidden=true; };
+  $('accMask').addEventListener('click',function(e){ if(e.target===this) this.hidden=true; });
+  $('accDelStart').onclick=function(){ accPane('accPaneWarn'); };
+  $('accWarnCancel').onclick=function(){ accPane('accPaneMain'); };
+  $('accWarnNext').onclick=function(){ accPane('accPanePass'); setTimeout(function(){ $('accDelPass').focus(); },0); };
+  $('accPassCancel').onclick=function(){ accPane('accPaneMain'); };
+  $('accDoneClose').onclick=function(){ $('accMask').hidden=true; };
+
+  // 删除后清掉本机留存的各工具数据与缓存（含账号记忆；先退出登录再清，避免退出时又写回）
+  function clearLocalUserData(){
+    try{
+      Object.keys(localStorage).forEach(function(k){
+        if(k.indexOf('plan_calendar_')===0 || k.indexOf('mua_search_cache')===0 || k.indexOf('mua_geo_cache')===0) localStorage.removeItem(k);
+      });
+    }catch(e){}
+  }
+
+  $('accPassGo').onclick=async function(){
+    const b=this, pass=$('accDelPass').value||'';
+    const a=Cal.getAcc();
+    if(!a||!a.account){ accMsg('登录态异常，请重新登录后再试'); return; }
+    if(!pass){ accMsg('请输入密码'); return; }
+    b.disabled=true; b.textContent='验证密码…';
+    try{
+      await Cal.tokenLogin(a.account, pass); // 密码正确才继续；后端不存明文
+      b.textContent='移入回收站…';
+      const purgeAt=await Cal.api('/rest/v1/rpc/trash_my_account',{method:'POST'});
+      await Cal.finishLogout();
+      clearLocalUserData();
+      Cal.clearToolAdminCache();
+      afterAuth();
+      $('accPurgeAt').textContent = purgeAt ? new Date(purgeAt).toLocaleString('zh-CN') : '30 天后';
+      accPane('accPaneDone');
+    }catch(e){
+      const m=String((e&&e.message)||'');
+      accMsg(/Invalid login credentials/i.test(m)?'密码不正确，什么都没发生':Cal.friendly(e));
+    }finally{ b.disabled=false; b.textContent='移入回收站'; }
   };
 
   // 闲置锁：清登录态并提示
@@ -305,15 +426,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   };
   $('themeBtn').textContent=document.documentElement.getAttribute('data-theme')==='dark'?'☀️':'🌙';
 
-  // 工具可见性：管理员无视开关，普通用户按 tools 表
+  // 工具可见性：后端函数判定（匿名看开关；登录用户=开关开启或自己是管理员），前端不直读 tools 表
   async function applyToolAccess(){
-    let admin=false;
-    if(Cal.loggedIn()){ admin=await Cal.isToolAdmin(); }
-    const list=await Cal.listToolEnabled();
-    ['calendar','mua'].forEach(function(id){
+    for (const id of ['calendar','mua']){
       const el=id==='mua'?$('muaTool'):document.querySelector('a[href="/calendar/"]');
-      if(!el) return;
-      const allowed=admin || !!(list[id]&&list[id].enabled_for_all);
+      if(!el) continue;
+      const allowed=await Cal.toolOpen(id);
       if(!allowed){
         el.classList.add('disabled');
         el.removeAttribute('href');
@@ -323,7 +441,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
         el.href=id==='mua'?'/mua/':'/calendar/';
         const s=el.querySelector('.lock'); if(s) s.remove();
       }
-    });
+    }
   }
 
   afterAuth();

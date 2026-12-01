@@ -1024,6 +1024,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
         <button class="tbtn" id="accLogBtn" type="button" hidden>开发者功能</button>
         <button class="tbtn danger-btn" id="accLogoutBtn" type="button">退出登录</button>
       </div>
+      <div class="acc-note" style="margin-top:10px">删除云端数据或注销账号，请到工具集首页「我的账号」操作。</div>
       <div class="acc-field" id="accRenameWrap" hidden style="margin-top:10px">
         <label>新用户名（1~20 位中文、字母或数字，不能与他人重复）</label>
         <input type="text" id="accRenameInput" maxlength="20" placeholder="例如 小明">
@@ -4363,8 +4364,20 @@ async function loadUsers(){
   const j=await parseLogApi({action:"listUsers"});
   if(!j||!j.rows){ status.textContent=(j&&j.error)?("读取失败："+j.error):"读取失败，请重试"; return; }
   userRows=j.rows;
-  status.textContent="共 "+j.rows.length+" 个账号 · 点「查记录」看该用户的日历与解析记录";
+  const trashed=(j.rows||[]).filter(u=>u.inTrash).length;
+  status.textContent="共 "+j.rows.length+" 个账号"+(trashed?"（含回收站 "+trashed+" 个）":"")+" · 点「查记录」看该用户的云端数据与解析记录";
   renderUsers();
+}
+// 剩余天数：向下容差 1 小时，避免刚设置就因几秒误差多算一天（7 天不会显示成 8 天）
+function trashDaysLeft(ts){ return Math.max(0, Math.ceil((new Date(ts).getTime()-Date.now())/86400000 - 1/24)); }
+function trashMetaText(u){
+  if(!u||!u.inTrash) return "";
+  const p=n=>String(n).padStart(2,"0");
+  const fmt=ts=>{ if(!ts) return "—"; const d=new Date(ts); return (d.getMonth()+1)+"月"+p(d.getDate())+"日 "+p(d.getHours())+":"+p(d.getMinutes()); };
+  if(u.purgeHold) return "删除于 "+fmt(u.deletedAt)+" · 不自动清理";
+  const left=trashDaysLeft(u.purgeAt);
+  if(!(left>0)) return "删除于 "+fmt(u.deletedAt)+" · 已到期，等待清理";
+  return "删除于 "+fmt(u.deletedAt)+" · 剩余 "+left+" 天清理（"+fmt(u.purgeAt)+"）";
 }
 function renderUsers(){
   const box=document.getElementById("userList");
@@ -4373,13 +4386,21 @@ function renderUsers(){
   userRows.forEach((u,i)=>{
     const tag=u.isOwner?"超级管理员":(u.isAdmin?"管理员":"");
     const who=(u.username||"（无用户名）")+(u.account?"　账号："+u.account:"");
-    html+='<div style="padding:7px 2px;border-bottom:1px solid var(--border,rgba(0,0,0,.12))">';
+    html+='<div style="padding:7px 2px;border-bottom:1px solid var(--border,rgba(0,0,0,.12))'+(u.inTrash?';opacity:.7':'')+'">';
     html+='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">';
-    html+='<span style="flex:1;min-width:140px;word-break:break-all;font-size:13px">'+escLog(who)+(tag?' <span style="opacity:.6;font-size:12px">['+escLog(tag)+']</span>':'')+'</span>';
+    html+='<span style="flex:1;min-width:140px;word-break:break-all;font-size:13px">'+escLog(who)
+      +(u.inTrash?' <span style="color:#dc2626;font-size:11px;border:1px solid currentColor;border-radius:4px;padding:0 4px">回收站</span>':'')
+      +(tag?' <span style="opacity:.6;font-size:12px">['+escLog(tag)+']</span>':'')+'</span>';
     const viewName=escLog(u.username||u.account||"该用户");
     // 眼睛图标 = 查记录
     html+='<button class="dev-icon" type="button" data-view="'+escLog(u.user_id)+'" title="查记录" aria-label="查记录"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></button>';
-    if(isLogOwner() && !u.isOwner && u.user_id!==acc.uid){
+    if(u.inTrash){
+      // 回收站账号：恢复 / 改清理倒计时 / 立即清理
+      html+='<button class="dev-icon" type="button" data-restore="'+escLog(u.user_id)+'" data-gname="'+viewName+'" title="恢复账号（解除封禁，数据还在）" aria-label="恢复账号"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.2 4.2v4.6h4.6"/></svg></button>';
+      html+='<button class="dev-icon" type="button" data-pdays="'+escLog(u.user_id)+'" data-gname="'+viewName+'" data-hold="'+(u.purgeHold?"1":"")+'" data-left="'+(u.purgeHold?"":trashDaysLeft(u.purgeAt))+'" title="修改清理倒计时 / 设为不清理" aria-label="修改清理倒计时"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>';
+      html+='<button class="dev-icon danger" type="button" data-pnow="'+escLog(u.user_id)+'" data-gname="'+viewName+'" title="立即彻底清理（不可恢复）" aria-label="立即清理"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/></svg></button>';
+    }
+    if(isLogOwner() && !u.isOwner && u.user_id!==acc.uid && !u.inTrash){
       if(u.isAdmin){
         // 用户−图标 = 移除管理员
         html+='<button class="dev-icon danger" type="button" data-grant="'+escLog(u.user_id)+'" data-gname="'+viewName+'" data-admin="1" title="移除管理员" aria-label="移除管理员"><svg viewBox="0 0 24 24"><path d="M15.5 20v-1.8a3.7 3.7 0 0 0-3.7-3.7H6.7A3.7 3.7 0 0 0 3 18.2V20"/><circle cx="9.2" cy="7.5" r="3.7"/><path d="M17 11.5h4"/></svg></button>';
@@ -4388,7 +4409,9 @@ function renderUsers(){
         html+='<button class="dev-icon" type="button" data-grant="'+escLog(u.user_id)+'" data-gname="'+viewName+'" title="赋予管理员" aria-label="赋予管理员"><svg viewBox="0 0 24 24"><path d="M15.5 20v-1.8a3.7 3.7 0 0 0-3.7-3.7H6.7A3.7 3.7 0 0 0 3 18.2V20"/><circle cx="9.2" cy="7.5" r="3.7"/><path d="M17 7.5h4M19 5.5v4"/></svg></button>';
       }
     }
-    html+='</div></div>';
+    html+='</div>';
+    if(u.inTrash) html+='<div class="acc-syncinfo" style="font-size:12px;margin-top:2px">'+escLog(trashMetaText(u))+'</div>';
+    html+='</div>';
   });
   box.innerHTML=html;
   box.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>openUserDetail(b.getAttribute("data-view"))));
@@ -4400,6 +4423,30 @@ function renderUsers(){
       if(!confirm("确认赋予「"+nm+"」管理员权限？")) return; // 赋予前二次确认，带用户名防点错
       grantAdminByName(nm).then(()=>setTimeout(loadUsers,400));
     }
+  }));
+  box.querySelectorAll("[data-restore]").forEach(b=>b.addEventListener("click",async()=>{
+    const uid=b.getAttribute("data-restore"), nm=b.getAttribute("data-gname");
+    if(!confirm("恢复「"+nm+"」？账号将解除封禁、可正常登录，云端数据仍在（清理倒计时取消）。")) return;
+    const j=await parseLogApi({action:"trashRestore",user_id:uid});
+    if(!(j&&j.ok)) alert((j&&j.error)||"恢复失败，请重试");
+    loadUsers();
+  }));
+  box.querySelectorAll("[data-pdays]").forEach(b=>b.addEventListener("click",async()=>{
+    const uid=b.getAttribute("data-pdays"), nm=b.getAttribute("data-gname");
+    const hold=b.getAttribute("data-hold")==="1", left=b.getAttribute("data-left");
+    const v=prompt("设置「"+nm+"」的清理倒计时（天）：\n填 1~3650 表示还剩多少天清理；填 0 或留空表示不自动清理。", hold?"":(left||"30"));
+    if(v===null) return;
+    const days=Number(String(v).trim());
+    const j=await parseLogApi({action:"trashSetPurge",user_id:uid,days:(isFinite(days)?days:0)});
+    if(!(j&&j.ok)) alert((j&&j.error)||"设置失败，请重试");
+    loadUsers();
+  }));
+  box.querySelectorAll("[data-pnow]").forEach(b=>b.addEventListener("click",async()=>{
+    const uid=b.getAttribute("data-pnow"), nm=b.getAttribute("data-gname");
+    if(!confirm("立即彻底删除「"+nm+"」的账号与全部云端数据？此操作不可恢复。")) return;
+    const j=await parseLogApi({action:"trashPurge",user_id:uid});
+    if(!(j&&j.ok)) alert((j&&j.error)||"清理失败，请重试");
+    loadUsers();
   }));
 }
 // 从账号列表赋予管理员：复用后端 addAdmin（按用户名或账号）
@@ -5422,17 +5469,16 @@ async function restoreBackup(id,btn){
   }catch(e){ msg.className="acc-msg err"; msg.textContent=friendly(e); }
 }
 
-// —— 用户名唯一性 ——
+// —— 用户名唯一性（2026-12-01 权限收紧：profiles 表不再允许读他人行，查重改走后端函数，只返回布尔） ——
 async function usernameTaken(name,selfUid){
-  let rows;
   try{
-    rows=await api("/rest/v1/profiles?select=user_id&username_lower=eq."+encodeURIComponent(String(name).toLowerCase()),{auth:false});
+    const taken=await api("/rest/v1/rpc/username_exists",{method:"POST",body:{p_name_lower:String(name).toLowerCase(),p_self:selfUid||null}});
+    return taken===true;
   }catch(e){
     const m=String((e&&e.message)||"");
-    if((e&&e.status===404)||/does not exist|schema cache/i.test(m)) return false; // 表还没建：降级为不拦
+    if((e&&e.status===404)||/does not exist|schema cache/i.test(m)) return false; // 函数缺失：降级为不拦
     throw e;
   }
-  return Array.isArray(rows)&&rows.some(r=>String(r.user_id)!==String(selfUid||""));
 }
 async function upsertProfile(uid,username){
   try{
@@ -6235,6 +6281,7 @@ document.getElementById("accQaSave").addEventListener("click",async function(){
 });
 document.getElementById("accSyncBtn").addEventListener("click",manualSync);
 document.getElementById("accLogoutBtn").addEventListener("click",logout);
+
 document.getElementById("logoutExportCloseBtn").addEventListener("click",()=>{ document.getElementById("logoutExportMask").hidden=true; });
 document.getElementById("logoutExportJsonBtn").addEventListener("click",async()=>{
   document.getElementById("logoutExportMask").hidden=true;

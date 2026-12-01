@@ -61,7 +61,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .mk.star.sel{transform:scale(1.3);color:#fbbf24;text-shadow:0 0 0 2px rgba(99,102,241,.5),0 1px 3px rgba(0,0,0,.55)}
 .mk.star::before{content:'★'}
 /* 常驻名字标签：圆点旁直接显示标记名，不用悬停 */
-.mkname{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.mkname{display:flex;align-items:center;gap:4px;white-space:nowrap;transform:scale(var(--mk-k,1));transform-origin:9px 50%;will-change:transform}
 .mkname .mk{display:block;flex:0 0 auto}
 .mkname span{background:rgba(255,255,255,.95);color:#1e293b;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;box-shadow:0 1px 4px rgba(0,0,0,.25);max-width:140px;overflow:hidden;text-overflow:ellipsis}
 html[data-theme="dark"] .mkname span{background:rgba(30,41,59,.96);color:#e2e8f0}
@@ -730,6 +730,27 @@ function applyMapTheme(){
   const dark=document.documentElement.getAttribute('data-theme')==='dark';
   try{ amap.setMapStyle(dark?'amap://styles/dark':'amap://styles/normal'); }catch(_){}
 }
+// ---------- 标记大小随地图缩放（2026-12-02）----------
+// 只改一个 CSS 变量：transform 不触发布局，缩放过程不重建 marker，开销可忽略。
+// 基准 zoom 11（HOME.zoom）=1.0，每级 12%，限制 0.65~1.8：缩到最小仍能看清、放到最大不至于互相压住。
+const MK_Z0=11, MK_STEP=0.12, MK_MIN=0.65, MK_MAX=1.8;
+let mkScaleRaf=0;
+function applyMarkerScale(){
+  if(!amap||!mapReady) return;
+  let z=MK_Z0;
+  try{ z=amap.getZoom(); }catch(_){}
+  const k=Math.max(MK_MIN,Math.min(MK_MAX,1+(z-MK_Z0)*MK_STEP));
+  const w=document.querySelector('.mapwrap');
+  if(w) w.style.setProperty('--mk-k',k.toFixed(3));
+  // 点标记卡片的箭头偏移跟着标记大小走，否则放大后卡片会离点位越来越远
+  try{
+    if(cardWin&&AMap.Pixel) cardWin.setOffset(new AMap.Pixel(0,Math.round(-14*k)));
+  }catch(_){}
+}
+function scheduleMarkerScale(){
+  if(mkScaleRaf) return;
+  mkScaleRaf=requestAnimationFrame(function(){ mkScaleRaf=0; applyMarkerScale(); });
+}
 async function initMap(){
   if(mapReady||mapLoading) return;
   mapLoading=true;
@@ -754,8 +775,12 @@ async function initMap(){
   amap.on('complete',function(){
     if(mapReady) return;
     mapReady=true; renderMarkers();
+    applyMarkerScale();             // 初始比例：zoom 11 时 =1
     fitToEntries();                 // 地图就绪后自动滑到标记所在区域（勾选时）
   });
+  // 缩放时同步标记与名称大小（rAF 节流，只改 CSS 变量）
+  amap.on('zoomchange',scheduleMarkerScale);
+  amap.on('zoomend',scheduleMarkerScale);
   // 兜底：个别网络下 complete 可能不触发，3 秒后强制就绪
   setTimeout(function(){ if(!mapReady){ mapReady=true; renderMarkers(); fitToEntries(); } },3000);
   // 2026-12-02 起：点地图空白不再弹「新增标记」（用户要求任何时候都不弹）。

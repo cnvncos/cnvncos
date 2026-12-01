@@ -55,6 +55,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .mk{width:18px;height:18px;border-radius:50%;background:var(--danger);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer;transition:transform .12s}
 .mk:hover{transform:scale(1.3)}
 .mk.sel{background:var(--brand);transform:scale(1.35);box-shadow:0 0 0 3px rgba(99,102,241,.35)}
+/* 星标妆娘：地图标记用金色星号代替圆点，一眼区分 */
+.mk.star{width:24px;height:24px;border:0;border-radius:0;background:transparent;color:#f59e0b;font-size:24px;line-height:24px;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 1px #fff;box-shadow:none}
+.mk.star.sel{transform:scale(1.3);color:#fbbf24;text-shadow:0 0 0 2px rgba(99,102,241,.5),0 1px 3px rgba(0,0,0,.55)}
+.mk.star::before{content:'★'}
 /* 常驻名字标签：圆点旁直接显示妆娘名，不用悬停 */
 .mkname{display:flex;align-items:center;gap:4px;white-space:nowrap}
 .mkname .mk{display:block;flex:0 0 auto}
@@ -94,7 +98,7 @@ html[data-theme="dark"] .mkname span{background:rgba(30,41,59,.96);color:#e2e8f0
 .mapwrap:fullscreen .maptools{top:14px;right:14px}
 .mapwrap:fullscreen #fullscreenBtn{display:none}
 .fsbtn,.fsfold{display:none}
-.mapwrap:fullscreen .fsbtn{display:flex;align-items:center;justify-content:center;position:absolute;top:14px;left:14px;width:36px;height:36px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;font-size:15px;line-height:1;cursor:pointer;z-index:9;box-shadow:0 2px 8px rgba(0,0,0,.18);font-family:inherit;padding:0}
+.mapwrap:fullscreen .fsbtn{display:flex;align-items:center;justify-content:center;position:absolute;top:14px;left:14px;width:36px;height:36px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;font-size:15px;line-height:1;cursor:pointer;z-index:9;box-shadow:0 2px 8px rgba(0,0,0,.18);font-family:inherit;padding:0;touch-action:none}
 .mapwrap:fullscreen #fsListBtn{left:58px;display:none}
 body.mobile .mapwrap:fullscreen #fsListBtn{display:flex}
 .mapwrap:fullscreen .histbar{position:absolute;left:104px;top:14px;z-index:9;margin:0;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
@@ -160,7 +164,8 @@ body.mobile .side{position:fixed;top:0;right:0;bottom:0;left:auto;width:88vw;max
 body.mobile.sideOpen .side{transform:translateX(0);pointer-events:auto}
 body.mobile.sideOpen{overflow:hidden}
 body.mobile .side .dragbtn{display:none}
-body.mobile .mobileSideBtn{display:inline-flex;align-items:center;gap:6px;position:fixed;right:14px;bottom:18px;z-index:60;padding:12px 17px;border:1px solid var(--line);background:var(--panel);border-radius:24px;font-size:14px;font-weight:600;color:var(--text);cursor:pointer;box-shadow:0 8px 22px rgba(15,23,42,.18);font-family:inherit}
+body.mobile .mobileSideBtn{display:inline-flex;align-items:center;gap:6px;position:fixed;right:14px;bottom:18px;z-index:60;padding:12px 17px;border:1px solid var(--line);background:var(--panel);border-radius:24px;font-size:14px;font-weight:600;color:var(--text);cursor:pointer;box-shadow:0 8px 22px rgba(15,23,42,.18);font-family:inherit;touch-action:none}
+body.mobile .mobileSideBtn.dragging{opacity:.82;box-shadow:0 12px 26px rgba(15,23,42,.3);cursor:grabbing}
 body.mobile.sideOpen .mobileSideBtn{display:none}
 body.mobile.sideOpen .mobileMask{display:block;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:65;border:0;padding:0;margin:0;cursor:pointer}
 body.mobile.sideOpen .drawerArrow{display:flex;position:fixed;left:0;top:50%;transform:translateY(-50%);width:34px;height:64px;align-items:center;justify-content:center;border:none;border-radius:0 10px 10px 0;background:rgba(255,255,255,.95);color:#334155;font-size:26px;line-height:1;box-shadow:0 4px 14px rgba(15,23,42,.2);cursor:pointer;z-index:75;padding:0;font-family:inherit}
@@ -203,7 +208,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
 
   <div id="loginView" class="loginwrap">
     <h2>妆娘地图</h2>
-    <p>登录后可以添加妆娘、记录约妆信息。<br>记录仅本人可见。</p>
+    <p>登录后可以添加妆娘、记录计划信息。<br>记录仅本人可见。</p>
     <button class="btn primary" id="goLogin">去工具集首页登录</button>
   </div>
 
@@ -297,10 +302,10 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   </div>
 </div>
 
-<!-- 约妆信息 -->
+<!-- 计划信息 -->
 <div class="mask" id="bookMask" hidden>
   <div class="modal">
-    <h3 id="bookTitle">约妆信息</h3>
+    <h3 id="bookTitle">计划信息</h3>
     <div id="bookList"></div>
     <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
     <h4 id="bookFormTitle" style="margin:0 0 8px;font-size:14px">新增一条</h4>
@@ -395,16 +400,74 @@ let amap=null, markers=[], mapReady=false, markerClickTs=0, mapLoading=false;
 
 // ---------- 本机界面设置：清单宽高 / 自动定位（只存本机，不进云端、不进存档） ----------
 const UIKEY='mua_ui_v1';
-const MUI={w:340,h:null,autoFit:true};
+const MUI={w:340,h:null,autoFit:true,mbp:null,fbp:null};  // mbp/fbp：两枚悬浮清单按钮的本机位置（归一化 0..1，旋转/换屏后按比例还原并夹回）
 function loadUI(){
   try{
     const s=JSON.parse(localStorage.getItem(UIKEY)||'{}')||{};
     if(typeof s.w==='number'&&s.w>=240) MUI.w=Math.round(s.w);
     if(typeof s.h==='number'&&s.h>=220) MUI.h=Math.round(s.h);
     if(typeof s.autoFit==='boolean') MUI.autoFit=s.autoFit;
+    if(s.mbp&&typeof s.mbp.rx==='number'&&typeof s.mbp.ry==='number') MUI.mbp={rx:s.mbp.rx,ry:s.mbp.ry};
+    if(s.fbp&&typeof s.fbp.rx==='number'&&typeof s.fbp.ry==='number') MUI.fbp={rx:s.fbp.rx,ry:s.fbp.ry};
   }catch(_){}
 }
 function saveUI(){ try{ localStorage.setItem(UIKEY,JSON.stringify(MUI)); }catch(_){} }
+
+// ---------- 手机两枚清单按钮：可拖动，位置只存本机 ----------
+const FBTN_PAD=12, FBTN_DRAG=8;
+function fclamp(v,lo,hi){ return Math.max(lo,Math.min(hi,v)); }
+function fbtnHost(el){ const h=el&&el.parentNode; return (h&&h!==document.body)?h:null; }
+function fbtnSize(el){ const r=el.getBoundingClientRect(); return {w:el.offsetWidth||r.width,h:el.offsetHeight||r.height}; }
+function fbtnHostBox(el){
+  const host=fbtnHost(el);
+  return {w:host?host.clientWidth:window.innerWidth,h:host?host.clientHeight:window.innerHeight,
+          left:host?host.getBoundingClientRect().left:0,top:host?host.getBoundingClientRect().top:0};
+}
+// pos={rx,ry}（0..1，相对宿主容器）；无位置则还原 CSS 默认停靠位
+function applyFloatPos(el,pos){
+  if(!el) return;
+  if(!pos){ el.style.left=''; el.style.top=''; el.style.right=''; el.style.bottom=''; el.classList.remove('dragging'); return; }
+  const box=fbtnHostBox(el), sz=fbtnSize(el);
+  const x=fclamp(Math.round(pos.rx*box.w),FBTN_PAD,Math.max(FBTN_PAD,box.w-sz.w-FBTN_PAD));
+  const y=fclamp(Math.round(pos.ry*box.h),FBTN_PAD,Math.max(FBTN_PAD,box.h-sz.h-FBTN_PAD));
+  el.style.right='auto'; el.style.bottom='auto'; el.style.left=x+'px'; el.style.top=y+'px';
+}
+function makeFloatDraggable(id,key){
+  const el=$(id); if(!el) return;
+  let st=null;
+  el.addEventListener('pointerdown',function(e){
+    if(!isMobileLayout()) return;                       // 桌面按钮不参与拖动
+    if(e.pointerType==='mouse'&&e.button!==0) return;
+    const box=fbtnHostBox(el), sz=fbtnSize(el), r=el.getBoundingClientRect();
+    st={id:e.pointerId,x0:e.clientX,y0:e.clientY,left:r.left,top:r.top,box:box,sz:sz,moved:false};
+    try{ el.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  el.addEventListener('pointermove',function(e){
+    if(!st||e.pointerId!==st.id) return;
+    const dx=e.clientX-st.x0, dy=e.clientY-st.y0;
+    if(!st.moved&&Math.abs(dx)+Math.abs(dy)<FBTN_DRAG) return;
+    st.moved=true; el.classList.add('dragging');
+    const x=fclamp(st.left+dx-st.box.left,FBTN_PAD,Math.max(FBTN_PAD,st.box.w-st.sz.w-FBTN_PAD));
+    const y=fclamp(st.top+dy-st.box.top,FBTN_PAD,Math.max(FBTN_PAD,st.box.h-st.sz.h-FBTN_PAD));
+    el.style.right='auto'; el.style.bottom='auto'; el.style.left=x+'px'; el.style.top=y+'px';
+  });
+  function end(e){
+    if(!st||e.pointerId!==st.id) return;
+    if(st.moved){
+      const box=fbtnHostBox(el), sz=fbtnSize(el);
+      const lx=parseFloat(el.style.left), ly=parseFloat(el.style.top);
+      MUI[key]={rx:fclamp(lx/Math.max(1,box.w),0,1),ry:fclamp(ly/Math.max(1,box.h),0,1)};
+      saveUI();
+      el.__dragSuppress=true; setTimeout(function(){ el.__dragSuppress=false; },0);
+    }
+    el.classList.remove('dragging'); st=null;
+  }
+  el.addEventListener('pointerup',end);
+  el.addEventListener('pointercancel',end);
+  el.addEventListener('click',function(e){
+    if(el.__dragSuppress){ e.preventDefault(); e.stopPropagation(); el.__dragSuppress=false; }
+  },true);
+}
 function isMobileLayout(){ return document.body.classList.contains('mobile'); }
 function applySideSize(){
   const el=$('sidePanel'); if(!el) return;
@@ -424,9 +487,13 @@ function applyDevice(){
   document.body.classList.toggle('mobile',mob);
   if(!mob) document.body.classList.remove('sideOpen');
   applySideSize();
+  applyFloatPos($('mobileSideBtn'),MUI.mbp);
+  applyFloatPos($('fsListBtn'),MUI.fbp);
   // 抽屉切换后地图容器尺寸变了，必须让 SDK 重算，否则出灰块
   if(amap&&amap.resize) setTimeout(function(){ try{amap.resize();}catch(_){} },80);
 }
+makeFloatDraggable('mobileSideBtn','mbp');
+makeFloatDraggable('fsListBtn','fbp');
 $('mobileSideBtn').onclick=function(){ document.body.classList.toggle('sideOpen'); };
 $('mobileMask').onclick=function(){ document.body.classList.remove('sideOpen'); };
 $('drawerArrow').onclick=function(){ document.body.classList.remove('sideOpen'); };
@@ -579,11 +646,12 @@ async function initMap(){
   });
   // 兜底：个别网络下 complete 可能不触发，3 秒后强制就绪
   setTimeout(function(){ if(!mapReady){ mapReady=true; renderMarkers(); fitToEntries(); } },3000);
+  // 2026-12-02 起：点地图空白不再弹「新增妆娘」（用户要求任何时候都不弹）。
+  // 仍记录点选坐标到 picking，供清单「新增+」／「我的位置→在此新增」带入，不弹窗、不打断浏览。
   amap.on('click',function(e){
     if(Date.now()-markerClickTs<350) return;   // 点在标记上，交给标记处理
     if(!e||!e.lnglat) return;
     picking={lng:round6(e.lnglat.getLng()),lat:round6(e.lnglat.getLat())};
-    openEntry(null);
   });
   mapLoading=false;
 }
@@ -1037,8 +1105,8 @@ function renderMarkers(){
     const m=new AMap.Marker({
       position:ll,
       anchor:'center',
-      // 名字常驻显示在圆点旁（不用悬停）；高德 content 是纯 HTML，名字必须转义
-      content:'<div class="mkname"><i class="mk'+(selected===en.id?' sel':'')+'"></i><span>'+esc(en.name)+'</span></div>',
+      // 名字常驻显示在标记旁（不用悬停）；星标妆娘用星号代替圆点。高德 content 是纯 HTML，名字必须转义
+      content:'<div class="mkname"><i class="mk'+(stars.has(en.id)?' star':'')+(selected===en.id?' sel':'')+'"></i><span>'+esc(en.name)+'</span></div>',
       zIndex:(selected===en.id?120:100),
       title:en.name||''
     });
@@ -1059,7 +1127,7 @@ function renderList(){
     const on=stars.has(en.id);
     d.innerHTML='<div class="acts">'+
       '<button class="btn sm starbtn'+(on?' on':'')+'" data-star title="'+(on?'取消星标':'标星')+'" aria-label="'+(on?'取消星标':'标星')+'">'+(on?'★':'☆')+'</button>'+
-      '<button class="btn sm" data-book>约妆</button>'+
+      '<button class="btn sm" data-book>计划</button>'+
       '<button class="btn sm" data-note>备注</button>'+
       '<button class="btn sm" data-more title="更多操作（改 / 删）" aria-label="更多操作">⋯</button>'+
       '</div>'+
@@ -1235,8 +1303,12 @@ document.addEventListener('fullscreenchange',function(){
     leaveFsLayout();
     ['entryMask','bookMask','noteMask'].forEach(detachModal);
   }
-  // 进出全屏后容器尺寸变了，必须让 SDK 重算，否则出灰块
-  setTimeout(function(){ if(amap&&amap.resize) amap.resize(); },150);
+  // 进出全屏后容器尺寸变了，必须让 SDK 重算，否则出灰块；悬浮按钮按新容器比例夹回
+  setTimeout(function(){
+    if(amap&&amap.resize) amap.resize();
+    applyFloatPos($('fsListBtn'),MUI.fbp);
+    applyFloatPos($('mobileSideBtn'),MUI.mbp);
+  },150);
 });
 
 // ---------- 星标（个人收藏，云端各存各的）----------
@@ -1306,7 +1378,9 @@ function openEntry(en){
 }
 $('fAddr').addEventListener('input',function(){ addrDirty=true; });
 $('fArea').addEventListener('input',function(){ areaDirty=true; });
-$('addBtn2').onclick=function(){ picking=null; openEntry(null); };
+// 2026-12-02：清单「新增+」不再清空 picking——点地图已改为只记录坐标不弹窗，
+// 这里保留该坐标，让用户点地图选点后再点「新增+」能带入位置。
+$('addBtn2').onclick=function(){ openEntry(null); };
 $('entryCancel').onclick=function(){ $('entryMask').hidden=true; detachModal('entryMask'); };
 $('entrySave').onclick=async function(){
   const name=$('fName').value.trim();
@@ -1339,7 +1413,7 @@ $('entrySave').onclick=async function(){
 // 清单「删」和编辑弹窗「删除」共用；统一二次确认 + 记录撤回点
 async function delEntry(en){
   if(!en) return;
-  if(!confirm('确认删除「'+en.name+'」？\n将同时删除 TA 的全部约妆记录；删错了可用「↩ 撤回」找回。')) return;
+  if(!confirm('确认删除「'+en.name+'」？\n将同时删除 TA 的全部计划记录；删错了可用「↩ 撤回」找回。')) return;
   let bks=[];
   try{ bks=(await api('listBookings',{entryId:en.id})).rows||[]; }catch(_){}
   const steps=bks.map(function(b){ return {t:'booking',before:Object.assign({},b),after:null}; });
@@ -1354,7 +1428,7 @@ async function delEntry(en){
 }
 $('entryDel').onclick=function(){ if(editing) delEntry(editing); };
 
-// ---------- 约妆信息 ----------
+// ---------- 计划信息 ----------
 let curEntry=null;
 // 时间下拉：起始年月日必填，时分可留空（=全天）；结束只选时分、可留空（=单个时间点）
 // 分钟固定 10/20/30/40/50 五档；仍存一条文本（如 2027-03-15 14:10-16:50），不动数据库结构
@@ -1428,7 +1502,7 @@ async function openBookings(en){
   if($('sidePanel')) $('sidePanel').classList.remove('open');
   attachModal('bookMask');
   resetBookForm();
-  $('bookTitle').textContent=en.name+' · 约妆信息';
+  $('bookTitle').textContent=en.name+' · 计划信息';
   $('bookMask').hidden=false;
   await loadBookings();
 }
@@ -1436,7 +1510,7 @@ async function loadBookings(){
   try{
     const r=await api('listBookings',{entryId:curEntry.id});
     const box=$('bookList'); box.innerHTML='';
-    if(!(r.rows||[]).length){ box.innerHTML='<div class="empty">还没有约妆记录</div>'; return; }
+    if(!(r.rows||[]).length){ box.innerHTML='<div class="empty">还没有计划记录</div>'; return; }
     r.rows.forEach(function(b){
       const d=document.createElement('div'); d.className='booking';
       const parts=[];
@@ -1448,10 +1522,10 @@ async function loadBookings(){
         '<div class="row">'+parts.join('')+'</div>'+(b.note?'<div><span class="k">备注：</span>'+esc(b.note)+'</div>':'');
       const del=d.querySelector('[data-del]');
       if(del) del.onclick=async function(){
-        if(!confirm('确认删除这条约妆记录？删错了可用「↩ 撤回」找回。')) return;
+        if(!confirm('确认删除这条计划记录？删错了可用「↩ 撤回」找回。')) return;
         try{
           await api('deleteBooking',{id:b.id});
-          pushOp('删除约妆记录',[{t:'booking',before:Object.assign({},b),after:null}]);
+          pushOp('删除计划记录',[{t:'booking',before:Object.assign({},b),after:null}]);
           await loadBookings();
         }catch(e){ msg('bookMsg',Cal.friendly(e)); }
       };
@@ -1462,14 +1536,14 @@ async function loadBookings(){
 $('bookClose').onclick=function(){ $('bookMask').hidden=true; detachModal('bookMask'); };
 $('bookAdd').onclick=async function(){
   const meetTime=buildMeetTime();
-  if(!meetTime) return msg('bookMsg','请选择约妆日期（年 / 月 / 日）');
+  if(!meetTime) return msg('bookMsg','请选择计划日期（年 / 月 / 日）');
   const terr=meetTimeErr();
   if(terr) return msg('bookMsg',terr);
   const payload={entryId:curEntry.id,meetTime:meetTime,place:$('bPlace').value.trim(),roleName:$('bRole').value.trim(),note:$('bNote').value.trim()};
   this.disabled=true;
   try{
     const r=await api('addBooking',payload);
-    if(r.row) pushOp('新增约妆记录',[{t:'booking',before:null,after:Object.assign({},r.row)}]);
+    if(r.row) pushOp('新增计划记录',[{t:'booking',before:null,after:Object.assign({},r.row)}]);
     resetBookForm();                                   // 时间/地点/角色/备注一起复位，避免下一条沿用旧时段
     await loadBookings();
   }catch(e){ msg('bookMsg',Cal.friendly(e)); }

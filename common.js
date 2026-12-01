@@ -144,29 +144,87 @@
     }
     await doLogin(name, pass); return acc;
   }
+  // —— 登录态续期：提前静默续 + 多标签原子互斥 + 广播同步（2026-12-01）——
+  // 目标：正常使用时不再看到「登录已过期」；同一浏览器多标签不再互相顶掉 refresh token。
+  // 24 小时闲置清空与隐私锁保持原样，本段只管「仍在正常使用时」的续期与同步。
+  const TOKEN_AHEAD_MS = 5 * 60 * 1000;              // 距到期 5 分钟就算该续了（原来只留 1 分钟）
+  const AUTH_LOCK_NAME = 'plan_calendar_auth_refresh_v1';
+  const AUTH_CHANNEL_NAME = 'plan_calendar_auth_v1';
   let tokenRefreshing = null;
-  async function ensureToken() {
-    if (!loggedIn()) throw new Error('未登录');
-    if (acc.exp && acc.exp - Date.now() > 60000) return;
-    if (tokenRefreshing) return tokenRefreshing;
-    tokenRefreshing = (async function () {
-      const j = await api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: acc.refresh } });
-      acc.access = j.access_token; acc.refresh = j.refresh_token || acc.refresh;
-      acc.exp = Date.now() + ((j.expires_in || 3600) * 1000);
-      if (j.user) {
-        if (j.user.id) acc.uid = j.user.id;
-        if (j.user.user_metadata) { acc.meta = j.user.user_metadata; if (j.user.user_metadata.username) acc.username = j.user.user_metadata.username; }
-      }
-      saveAccLocal();
-    })();
-    try { await tokenRefreshing; } finally { tokenRefreshing = null; }
+  let authCh = null;
+  try { authCh = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(AUTH_CHANNEL_NAME) : null; } catch (e) { authCh = null; }
+
+  function readLocalAcc() { try { return JSON.parse(lsGet(ACC_KEY, 'null')) || null; } catch (e) { return null; } }
+  function authBroadcast(type, extra) { if (!authCh) return; try { authCh.postMessage(Object.assign({ type: type }, extra || {})); } catch (e) {} }
+  function adoptSharedAcc(next) {
+    if (!next || !next.access || !next.uid) return false;
+    if (acc && acc.uid !== next.uid) return false;    // 别把别的账号的 token 接过来
+    acc = next;
+    logAdminUid = ''; logAdminPromise = null; logIsAdmin = false; logIsOwner = false;
+    toolAdminCache = null;
+    return true;
   }
-  async function finishLogout() {
-    if (loggedIn()) { const tk = acc.access; api('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () {}); }
+  // 静默退出（广播过来的失效/退出）：各页面原有的 onIdleLock 回调负责 reload，这里不重复弹提示
+  function quietLogout() {
+    const had = !!acc;
     acc = null;
     lsSet(PRIVACY_LOCK_KEY, '1');
     lsDel(ACC_KEY);
     touchIdle(true);
+    if (had && typeof idleCb === 'function') { try { idleCb(); } catch (e) {} }
+  }
+  async function doRefreshLocked() {
+    // 锁内复查：另一个标签可能已经刷新并写回，直接用它的新凭证，不再请求一次
+    const local = readLocalAcc();
+    if (local && local.uid === acc.uid && local.refresh && local.refresh !== acc.refresh) {
+      adoptSharedAcc(local);
+      return;
+    }
+    // 等待锁期间已被广播/storage 同步成新凭证：不再重复刷新，否则会白白多一次 rotation
+    if (acc.exp && acc.exp - Date.now() > TOKEN_AHEAD_MS) return;
+    const usedRefresh = acc.refresh;
+    const j = await api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: usedRefresh } });
+    acc.access = j.access_token; acc.refresh = j.refresh_token || usedRefresh;
+    acc.exp = Date.now() + ((j.expires_in || 3600) * 1000);
+    if (j.user) {
+      if (j.user.id) acc.uid = j.user.id;
+      if (j.user.user_metadata) { acc.meta = j.user.user_metadata; if (j.user.user_metadata.username) acc.username = j.user.user_metadata.username; }
+    }
+    saveAccLocal();                                  // 先把新凭证落盘，别的标签拿锁复查时能看到
+    authBroadcast('token', { acc: acc });            // 再广播，让其他标签立刻同步内存态
+  }
+  async function refreshWithLock() {
+    // 老浏览器没有 Web Locks：退回内存单例 + 锁内复查 + storage 广播兜底，不比原来差
+    if (global.navigator && navigator.locks && typeof navigator.locks.request === 'function') {
+      await navigator.locks.request(AUTH_LOCK_NAME, function () { return doRefreshLocked(); });
+    } else {
+      await doRefreshLocked();
+    }
+  }
+  async function ensureToken() {
+    if (!loggedIn()) throw new Error('未登录');
+    if (acc.exp && acc.exp - Date.now() > TOKEN_AHEAD_MS) return;
+    if (tokenRefreshing) return tokenRefreshing;
+    tokenRefreshing = (async function () {
+      try {
+        await refreshWithLock();
+      } catch (e) {
+        // 凭证真的失效：所有标签一起退出重登，不要各弹各的「登录已过期」
+        authBroadcast('expire', { reason: String((e && e.message) || '') });
+        quietLogout();
+        throw e;
+      }
+    })();
+    try { await tokenRefreshing; } finally { tokenRefreshing = null; }
+  }
+  async function finishLogout() {
+    const had = loggedIn();
+    if (had) { const tk = acc.access; api('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () {}); }
+    acc = null;
+    lsSet(PRIVACY_LOCK_KEY, '1');
+    lsDel(ACC_KEY);
+    touchIdle(true);
+    if (had) authBroadcast('logout');                 // 一个标签退出，其他标签同步退出
   }
 
   // —— 密保（security-qa，网关 Verify JWT 关闭，匿名可 get/reset）——
@@ -270,11 +328,32 @@
   });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { hiddenAt = Date.now(); touchIdle(true); }
-    else { if (hiddenAt && Date.now() - hiddenAt >= IDLE_LIMIT) { if (typeof idleCb === 'function') idleCb(); } hiddenAt = 0; checkIdle(); }
+    else { if (hiddenAt && Date.now() - hiddenAt >= IDLE_LIMIT) { if (typeof idleCb === 'function') idleCb(); } hiddenAt = 0; checkIdle(); if (loggedIn()) ensureToken().catch(function () {}); }
   });
   setInterval(checkIdle, 60000);
   lastActivity = loadIdleTs();
   function idleExpired() { return loggedIn() && Date.now() - lastActivity >= IDLE_LIMIT; }
+
+  // —— 多标签同步接收：BroadcastChannel 主通道 + storage 事件兜底 ——
+  function handleAuthMessage(ev) {
+    const d = ev && ev.data;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'token') { adoptSharedAcc(d.acc); return; }
+    if (d.type === 'expire' || d.type === 'logout') { quietLogout(); }
+  }
+  if (authCh) { try { authCh.onmessage = handleAuthMessage; } catch (e) {} }
+  window.addEventListener('storage', function (e) {
+    if (e.key !== ACC_KEY) return;
+    if (e.newValue === null) { if (acc) quietLogout(); return; }
+    let next = null; try { next = JSON.parse(e.newValue); } catch (err) { return; }
+    if (next && next.access && (!acc || next.refresh !== acc.refresh || next.exp !== acc.exp)) adoptSharedAcc(next);
+  });
+  // 提前静默续期：页面开着且用户在用时，到期前就续，不等到真的过期才报
+  setInterval(function () {
+    if (loggedIn() && !document.hidden && acc.exp && acc.exp - Date.now() <= TOKEN_AHEAD_MS) {
+      ensureToken().catch(function () {});
+    }
+  }, 30000);
 
   function privacyLockOn() { try { return localStorage.getItem(PRIVACY_LOCK_KEY) === '1'; } catch (e) { return false; } }
   function privacyLockOff() { lsDel(PRIVACY_LOCK_KEY); }

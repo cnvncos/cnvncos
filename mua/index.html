@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>妆娘地图</title>
+<title>标记地图</title>
 <script src="/common.js"></script>
 <style>
 :root{
@@ -55,11 +55,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .mk{width:18px;height:18px;border-radius:50%;background:var(--danger);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer;transition:transform .12s}
 .mk:hover{transform:scale(1.3)}
 .mk.sel{background:var(--brand);transform:scale(1.35);box-shadow:0 0 0 3px rgba(99,102,241,.35)}
-/* 星标妆娘：地图标记用金色星号代替圆点，一眼区分 */
+/* 星标标记：地图标记用金色星号代替圆点，一眼区分 */
 .mk.star{width:24px;height:24px;border:0;border-radius:0;background:transparent;color:#f59e0b;font-size:24px;line-height:24px;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 1px #fff;box-shadow:none}
 .mk.star.sel{transform:scale(1.3);color:#fbbf24;text-shadow:0 0 0 2px rgba(99,102,241,.5),0 1px 3px rgba(0,0,0,.55)}
 .mk.star::before{content:'★'}
-/* 常驻名字标签：圆点旁直接显示妆娘名，不用悬停 */
+/* 常驻名字标签：圆点旁直接显示标记名，不用悬停 */
 .mkname{display:flex;align-items:center;gap:4px;white-space:nowrap}
 .mkname .mk{display:block;flex:0 0 auto}
 .mkname span{background:rgba(255,255,255,.95);color:#1e293b;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;box-shadow:0 1px 4px rgba(0,0,0,.25);max-width:140px;overflow:hidden;text-overflow:ellipsis}
@@ -199,7 +199,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   <header>
     <div>
       <a class="back" href="/">← 工具集</a>
-      <div class="brand" style="margin-top:4px">📍 妆娘地图</div>
+      <div class="brand" style="margin-top:4px">📍 标记地图</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <span id="who" style="font-size:12px;color:var(--sub)"></span>
@@ -207,15 +207,15 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   </header>
 
   <div id="loginView" class="loginwrap">
-    <h2>妆娘地图</h2>
-    <p>登录后可以添加妆娘、记录计划信息。<br>记录仅本人可见。</p>
+    <h2>标记地图</h2>
+    <p>登录后可以添加标记、记录计划信息。<br>记录仅本人可见。</p>
     <button class="btn primary" id="goLogin">去工具集首页登录</button>
   </div>
 
   <div id="mainView" hidden>
     <div class="layout">
       <div class="maincol">
-        <div class="hint">搜索地点或点地图选点新增妆娘，地址由高德自动带出；滚轮／双指可缩放，拖动可平移。</div>
+        <div class="hint">搜索地点或点地图选点新增标记，地址由高德自动带出；滚轮／双指可缩放，拖动可平移。</div>
         <div class="searchbox">
           <input id="placeSearch" type="search" placeholder="搜索地点，如 国贸 / 三里屯 / 某咖啡店（回车搜索）" autocomplete="off">
           <button class="btn sm primary" id="searchGo">搜索</button>
@@ -230,7 +230,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
         <div class="card">
           <div class="cardhead">
             <h3>北京市中心城区地图</h3>
-            <label class="autofit" title="勾选后，地图自动滑到妆娘所在的区域；取消则保持当前视野"><input type="checkbox" id="autoFitChk" checked> 自动定位</label>
+            <label class="autofit" title="勾选后，地图自动滑到标记所在的区域；取消则保持当前视野"><input type="checkbox" id="autoFitChk" checked> 自动定位</label>
           </div>
           <div class="histbar">
             <button class="btn histbtn" id="undoBtn" disabled title="撤回上一步操作">↩ 撤回</button>
@@ -240,7 +240,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <div class="mapwrap">
             <div id="map" role="application" aria-label="北京市中心城区在线地图"></div>
             <button class="fsbtn" id="exitFsBtn" type="button" title="退出全屏" aria-label="退出全屏">✕</button>
-            <button class="fsbtn" id="fsListBtn" type="button" title="展开妆娘清单" aria-label="展开妆娘清单">☰</button>
+            <button class="fsbtn" id="fsListBtn" type="button" title="展开标记清单" aria-label="展开标记清单">☰</button>
             <div class="mapfallback" id="mapFallback" hidden>
               <div>在线地图加载失败，请检查网络后重试。</div>
               <button class="btn sm" id="mapRetry">重试</button>
@@ -259,7 +259,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
       </div>
       <aside class="card side" id="sidePanel">
         <div class="sidehead">
-          <span class="sidetitle" id="listTitle">我的妆娘</span>
+          <span class="sidetitle" id="listTitle">我的标记</span>
           <span class="grow"></span>
           <button class="btn sm" id="addBtn2" hidden>新增+</button>
           <button class="dragbtn" id="widthDrag" type="button" title="按住左右拖动，调节清单宽度">↔</button>
@@ -268,7 +268,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
         </div>
         <div class="filters">
           <select id="areaFilter" aria-label="按地区筛选"><option value="">全部地区</option></select>
-          <label title="只显示我标了星标的妆娘"><input type="checkbox" id="starFilter"> 只看星标</label>
+          <label title="只显示我加了星标的标记"><input type="checkbox" id="starFilter"> 只看星标</label>
         </div>
         <div id="entryList"></div>
       </aside>
@@ -276,15 +276,15 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   </div>
 </div>
 <!-- 手机版清单抽屉开关 -->
-<button class="mobileSideBtn" id="mobileSideBtn" type="button" aria-label="打开妆娘清单">☰ 妆娘</button>
+<button class="mobileSideBtn" id="mobileSideBtn" type="button" aria-label="打开标记清单">☰ 标记</button>
 <button class="mobileMask" id="mobileMask" type="button" aria-label="收起清单"></button>
 <button class="drawerArrow" id="drawerArrow" type="button" aria-label="收起清单">‹</button>
 
-<!-- 妆娘编辑 -->
+<!-- 标记编辑 -->
 <div class="mask" id="entryMask" hidden>
   <div class="modal">
-    <h3 id="entryTitle">新增妆娘</h3>
-    <div class="field"><label>妆娘名字</label><input id="fName" maxlength="40"></div>
+    <h3 id="entryTitle">新增标记</h3>
+    <div class="field"><label>标记名称</label><input id="fName" maxlength="40"></div>
     <div class="field"><label>地址（点地图选点或搜索地点后自动带出，可手动修改）</label><input id="fAddr" maxlength="120" placeholder="如 北京市朝阳区工体北路甲2号"></div>
     <div class="field"><label>服务区域（自动带出，可修改）</label><input id="fArea" maxlength="40" placeholder="如 朝阳区"></div>
     <div class="field"><label>地图位置（点地图选点，或直接改经纬度）</label>
@@ -333,11 +333,11 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   </div>
 </div>
 
-<!-- 妆娘备注 -->
+<!-- 标记备注 -->
 <div class="mask" id="noteMask" hidden>
   <div class="modal">
     <h3 id="noteTitle">备注</h3>
-    <div class="field"><label>关于这位妆娘的备注（跟条目一起保存，创建者和管理员可见）</label><textarea id="noteText" maxlength="500" placeholder="如：擅长古风，需提前两周预约"></textarea></div>
+    <div class="field"><label>关于这个标记的备注（跟条目一起保存，创建者和管理员可见）</label><textarea id="noteText" maxlength="500" placeholder="如：需提前两周预约"></textarea></div>
     <div class="msg" id="noteMsg"></div>
     <div class="mfoot">
       <button class="btn" id="noteCancel">取消</button>
@@ -529,7 +529,7 @@ document.addEventListener('mouseup',function(){
   document.body.style.cursor=''; document.body.style.userSelect='';
   saveUI();
 });
-// ---------- 自动定位：地图自动滑到妆娘所在区域（默认勾选） ----------
+// ---------- 自动定位：地图自动滑到标记所在区域（默认勾选） ----------
 function fitToEntries(){
   if(!MUI.autoFit||!amap||!mapReady||!entries.length) return false;
   try{
@@ -642,11 +642,11 @@ async function initMap(){
   amap.on('complete',function(){
     if(mapReady) return;
     mapReady=true; renderMarkers();
-    fitToEntries();                 // 地图就绪后自动滑到妆娘所在区域（勾选时）
+    fitToEntries();                 // 地图就绪后自动滑到标记所在区域（勾选时）
   });
   // 兜底：个别网络下 complete 可能不触发，3 秒后强制就绪
   setTimeout(function(){ if(!mapReady){ mapReady=true; renderMarkers(); fitToEntries(); } },3000);
-  // 2026-12-02 起：点地图空白不再弹「新增妆娘」（用户要求任何时候都不弹）。
+  // 2026-12-02 起：点地图空白不再弹「新增标记」（用户要求任何时候都不弹）。
   // 仍记录点选坐标到 picking，供清单「新增+」／「我的位置→在此新增」带入，不弹窗、不打断浏览。
   amap.on('click',function(e){
     if(Date.now()-markerClickTs<350) return;   // 点在标记上，交给标记处理
@@ -1035,7 +1035,7 @@ $('goLogin').onclick=function(){ location.href='/'; };
 if(Cal.idleExpired()){ Cal.finishLogout(); }
 
 async function loadEntries(){
-  const title=isAdmin?(curUserFilter?'该用户妆娘':'全部妆娘'):'我的妆娘';
+  const title=isAdmin?(curUserFilter?'该用户标记':'全部标记'):'我的标记';
   try{
     const r=await api('listEntries',{viewerId:curUserFilter});
     entries=r.rows||[]; loadErr='';
@@ -1105,7 +1105,7 @@ function renderMarkers(){
     const m=new AMap.Marker({
       position:ll,
       anchor:'center',
-      // 名字常驻显示在标记旁（不用悬停）；星标妆娘用星号代替圆点。高德 content 是纯 HTML，名字必须转义
+      // 名字常驻显示在标记旁（不用悬停）；星标标记用星号代替圆点。高德 content 是纯 HTML，名字必须转义
       content:'<div class="mkname"><i class="mk'+(stars.has(en.id)?' star':'')+(selected===en.id?' sel':'')+'"></i><span>'+esc(en.name)+'</span></div>',
       zIndex:(selected===en.id?120:100),
       title:en.name||''
@@ -1119,7 +1119,7 @@ function renderList(){
   const box=$('entryList'); box.innerHTML='';
   if(loadErr){ box.innerHTML='<div class="empty">加载失败：'+esc(loadErr)+'</div>'; return; }
   const shown=visibleEntries();
-  if(!shown.length){ box.innerHTML='<div class="empty">'+(entries.length?'没有符合筛选条件的妆娘':'还没有妆娘记录')+'</div>'; return; }
+  if(!shown.length){ box.innerHTML='<div class="empty">'+(entries.length?'没有符合筛选条件的标记':'还没有标记记录')+'</div>'; return; }
   shown.forEach(function(en){
     const d=document.createElement('div');
     d.className='entry'+(selected===en.id?' sel':'');
@@ -1322,7 +1322,7 @@ async function toggleStar(en){
   }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
 }
 
-// ---------- 妆娘备注（跟条目走）----------
+// ---------- 标记备注（跟条目走）----------
 function openNote(en){
   noting=en; msg('noteMsg','');
   $('noteTitle').textContent='备注 · '+en.name;
@@ -1357,7 +1357,7 @@ function openEntry(en){
   document.body.classList.remove('sideOpen');
   // 全屏态把弹窗挂进地图容器内，既不退出全屏又能看见弹窗（关闭时归位 body）
   attachModal('entryMask');
-  $('entryTitle').textContent=en?'编辑妆娘':'新增妆娘';
+  $('entryTitle').textContent=en?'编辑标记':'新增标记';
   $('fName').value=en?en.name:'';
   $('fAddr').value=en?(en.addr||''):'';
   $('fArea').value=en?(en.area||''):'';
@@ -1384,7 +1384,7 @@ $('addBtn2').onclick=function(){ openEntry(null); };
 $('entryCancel').onclick=function(){ $('entryMask').hidden=true; detachModal('entryMask'); };
 $('entrySave').onclick=async function(){
   const name=$('fName').value.trim();
-  if(!name) return msg('entryMsg','请填写妆娘名字');
+  if(!name) return msg('entryMsg','请填写标记名称');
   const lng=round6(Number($('fLng').value)), lat=round6(Number($('fLat').value));
   if(!isFinite(lng)||!isFinite(lat)||!lng||!lat) return msg('entryMsg','请先在地图上点选位置');
   const addr=$('fAddr').value.trim(), area=$('fArea').value.trim();
@@ -1396,7 +1396,7 @@ $('entrySave').onclick=async function(){
       const before=Object.assign({},editing);
       const after=Object.assign({},before,{name:name,note:editing.note||'',area:area,addr:addr,px:compat.px,py:compat.py,lng:lng,lat:lat,updated_at:new Date().toISOString()});
       await api('updateEntry',after);
-      pushOp('修改妆娘「'+name+'」',[{t:'entry',before:before,after:after}]);
+      pushOp('修改标记「'+name+'」',[{t:'entry',before:before,after:after}]);
       const idx=entries.findIndex(function(x){return x.id===editing.id;});
       if(idx>=0) entries[idx]=after;
     }else{
@@ -1404,7 +1404,7 @@ $('entrySave').onclick=async function(){
       const row={user_id:a.uid,name:name,note:'',area:area,addr:addr,px:compat.px,py:compat.py,lng:lng,lat:lat};
       const r=await api('addEntry',{row:row});
       const after=Object.assign({},row,r.row||{});
-      pushOp('新增妆娘「'+name+'」',[{t:'entry',before:null,after:after}]);
+      pushOp('新增标记「'+name+'」',[{t:'entry',before:null,after:after}]);
     }
     $('entryMask').hidden=true; detachModal('entryMask'); await loadEntries();
   }catch(e){ msg('entryMsg',Cal.friendly(e)); }
@@ -1420,7 +1420,7 @@ async function delEntry(en){
   steps.push({t:'entry',before:Object.assign({},en),after:null});
   try{
     await api('deleteEntry',{id:en.id});
-    pushOp('删除妆娘「'+en.name+'」',steps);
+    pushOp('删除标记「'+en.name+'」',steps);
     $('entryMask').hidden=true; detachModal('entryMask'); closeMenus(); selected=null;
     if(!$('bookMask').hidden&&curEntry&&curEntry.id===en.id){ $('bookMask').hidden=true; detachModal('bookMask'); }
     await loadEntries();

@@ -108,10 +108,10 @@ textarea{resize:vertical;min-height:56px}
     </div>
     <div class="layout">
       <div class="card">
-        <h3>北京市城区地图</h3>
+        <h3>北京市中心城区地图</h3>
         <div class="mapwrap">
-          <svg id="map" viewBox="0 0 2400 1698" preserveAspectRatio="xMidYMid meet" role="img" aria-label="北京市城区标准地图">
-            <image href="/mua/beijing.webp" x="0" y="0" width="2400" height="1698" preserveAspectRatio="none"/>
+          <svg id="map" viewBox="0 0 3750 3361" preserveAspectRatio="xMidYMid meet" role="img" aria-label="北京市中心城区标准地图">
+            <image href="/mua/beijing.webp" x="0" y="0" width="3750" height="3361" preserveAspectRatio="none"/>
             <g id="markers"></g>
           </svg>
           <div class="maptools">
@@ -119,7 +119,7 @@ textarea{resize:vertical;min-height:56px}
             <button id="zoomOut" title="缩小" aria-label="缩小">－</button>
             <button id="zoomReset" title="复位全图" aria-label="复位全图">全</button>
           </div>
-          <div class="mapcredit">审图号：京S(2024)065号 · 北京市测绘设计研究院 2024年 · 1:5.7万</div>
+          <div class="mapcredit">审图号：京S(2026)037号 · 2026年版 1:9万 · 来源：天地图·北京</div>
           <div class="mapempty" id="mapEmpty">还没有点位，点「加妆娘」开始</div>
         </div>
       </div>
@@ -184,9 +184,9 @@ const NS='http://www.w3.org/2000/svg';
 let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='';
 
 // ---------- 标准底图与视图控制 ----------
-// 底图 2400x1698（天地图·北京官方标准图，审图号 京S(2024)065号）
-// px/py 仍为 0-100 百分比，参照系改为真实底图：cx=px/100*MAP_W, cy=py/100*MAP_H
-const MAP_W=2400, MAP_H=1698, MAX_ZOOM=4;
+// 底图 3750x3361（天地图·北京官方标准图《北京市中心城区》，2026年版 1:9万，审图号 京S(2026)037号）
+// px/py 仍为 0-100 百分比，参照系为真实底图：cx=px/100*MAP_W, cy=py/100*MAP_H
+const MAP_W=3750, MAP_H=3361, MAX_ZOOM=4;
 let view={x:0,y:0,w:MAP_W,h:MAP_H};
 function applyView(){ $('map').setAttribute('viewBox',view.x+' '+view.y+' '+view.w+' '+view.h); }
 function clampView(){

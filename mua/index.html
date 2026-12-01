@@ -45,6 +45,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .maptools button{width:34px;height:34px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;font-size:17px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.14);font-family:inherit;padding:0}
 .maptools button:hover{border-color:var(--brand);color:var(--brand)}
 .maptools button:active{transform:scale(.94)}
+.maptip{position:absolute;left:10px;bottom:10px;z-index:3;background:rgba(15,23,42,.86);color:#fff;font-size:12px;padding:6px 10px;border-radius:8px;max-width:calc(100% - 100px);pointer-events:none;line-height:1.5}
+.maptip[hidden]{display:none}
+.maptip button{pointer-events:auto;border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;margin-left:8px;cursor:pointer;font-family:inherit}
+.maptip button:hover{background:rgba(255,255,255,.34)}
+.maptools button.busy{opacity:.5;pointer-events:none}
+.myloc{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.mycirc{background:rgba(26,115,232,.16);border:1px solid rgba(26,115,232,.45)}
 .mapempty{background:var(--danger);color:#fff;font-size:13px;font-weight:700;text-align:center;padding:9px 12px;border-radius:9px;margin-bottom:10px;box-shadow:0 2px 8px rgba(225,29,72,.28)}
 .mapempty[hidden]{display:none}
 .searchbox{display:flex;gap:8px;align-items:center;margin:10px 0 0}
@@ -143,7 +150,9 @@ textarea{resize:vertical;min-height:56px}
             <button id="zoomOut" title="缩小" aria-label="缩小">－</button>
             <button id="zoomReset" title="复位全图" aria-label="复位全图">复</button>
             <button id="fullscreenBtn" title="全屏显示" aria-label="全屏显示">全</button>
+            <button id="locateBtn" title="定位到我的位置" aria-label="定位到我的位置">◎</button>
           </div>
+          <div class="maptip" id="locateTip" hidden></div>
         </div>
         <div class="mapfoot">底图：高德地图 · 审图号与版权标识在地图右下角，请勿遮挡</div>
       </div>
@@ -308,12 +317,87 @@ function focusLatLng(lng,lat){
   amap.setZoomAndCenter(14,[lng,lat]);
 }
 
+// ---------- 我的位置（浏览器原生定位，不消耗高德配额） ----------
+// 用 navigator.geolocation 拿 WGS-84 坐标，本地转 GCJ-02 后再上图。
+// 坐标只存在本机内存里，不上传服务器、不入库。
+let myMarker=null, myCircle=null, myPos=null;
+function locateTip(html){
+  const t=$('locateTip'); if(!t) return;
+  if(!html){ t.hidden=true; t.innerHTML=''; return; }
+  t.innerHTML=html; t.hidden=false;
+  const b=$('locateAdd');
+  if(b) b.onclick=function(){ if(!myPos) return; picking={lng:myPos.lng,lat:myPos.lat}; openEntry(null); };
+}
+function clearMyPos(){
+  if(amap){
+    if(myMarker){ amap.remove(myMarker); myMarker=null; }
+    if(myCircle){ amap.remove(myCircle); myCircle=null; }
+  }
+}
+function drawMyPos(lng,lat,acc){
+  clearMyPos();
+  myMarker=new AMap.Marker({position:[lng,lat],anchor:'center',content:'<div class="myloc"></div>',zIndex:130});
+  if(acc>0){
+    myCircle=new AMap.Circle({center:[lng,lat],radius:acc,strokeColor:'rgba(26,115,232,.5)',strokeWeight:1,fillColor:'rgba(26,115,232,.16)',zIndex:120});
+  }
+  const add=[myMarker]; if(myCircle) add.push(myCircle);
+  amap.add(add);
+}
+// 取当前位置的地址文字（走同一套逆地理编码 + 本地缓存，不额外烧配额）
+function locateAddr(lng,lat){
+  const key=r6(lng)+','+r6(lat);
+  const cached=cacheRead(CACHE_GEO,key);
+  if(cached) return Promise.resolve(cached.addr||'');
+  return ensureGeoTools().then(function(){
+    return new Promise(function(res){
+      geocoder.getAddress([lng,lat],function(status,result){
+        if(status!=='complete'||!result||!result.regeocode) return res('');
+        const rc=result.regeocode, c=rc.addressComponent||{};
+        const info={
+          addr: rc.formatted_address||((c.province||'')+(c.city||'')+(c.adname||'')+(c.street||'')+(c.streetNumber||'')),
+          area: c.district||c.city||''
+        };
+        cacheWrite(CACHE_GEO,key,info,TTL_GEO,CAP_GEO);
+        res(info.addr);
+      });
+    });
+  }).catch(function(){ return ''; });
+}
+function locateMe(){
+  if(!amap){ locateTip('地图还没加载好，稍等一下再试'); return; }
+  if(!navigator.geolocation){ locateTip('当前浏览器不支持定位，请换 Chrome / Edge / Safari 打开'); return; }
+  const btn=$('locateBtn'); if(btn) btn.classList.add('busy');
+  locateTip('正在获取你的位置…');
+  navigator.geolocation.getCurrentPosition(function(pos){
+    if(btn) btn.classList.remove('busy');
+    const wgs=[pos.coords.longitude,pos.coords.latitude];
+    const gcj=wgs2gcj(wgs[0],wgs[1]);
+    const acc=pos.coords.accuracy||0;
+    myPos={lng:round6(gcj[0]),lat:round6(gcj[1]),acc:acc};
+    drawMyPos(gcj[0],gcj[1],acc);
+    amap.setZoomAndCenter(16,[gcj[0],gcj[1]]);
+    locateTip('已定位，精度约 '+Math.round(acc)+' 米<button id="locateAdd">在此新增</button>');
+    locateAddr(gcj[0],gcj[1]).then(function(addr){
+      if(!myPos) return;
+      locateTip('当前位置：'+esc(addr||'（地址未知）')+'（精度约 '+Math.round(acc)+' 米）<button id="locateAdd">在此新增</button>');
+    });
+  },function(err){
+    if(btn) btn.classList.remove('busy');
+    const m = err.code===1 ? '定位权限被拒绝，请在浏览器地址栏允许定位后重试'
+            : err.code===3 ? '定位超时，请检查系统定位服务后重试'
+            : '暂时拿不到位置，请稍后重试';
+    locateTip(m);
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+}
+
 // ---------- 地点搜索：高德关键字搜索 + 逆地理编码（2026-12-01 替换本地内置地标库） ----------
 // 配额口径（个人认证，官网现行）：基础搜索（关键字/输入提示）5000 次/月；
 // 基础 LBS（地理编码/逆地理编码等）15 万次/月；地图图面初始化 150 万次/月。
-// 省配额三条：①只在回车/点「搜索」时调搜索 ②搜索结果本地缓存 7 天 ③逆地理编码按坐标缓存 30 天
+// 省配额三条：①只在回车/点「搜索」时调搜索 ②搜索结果本地缓存 90 天 ③逆地理编码按坐标缓存 90 天
+// 缓存全在浏览器 localStorage，不上传服务器；90 天过期后自动失效，条目数超上限时淘汰最旧的。
 const CACHE_SEARCH='mua_search_cache_v1', CACHE_GEO='mua_geo_cache_v1';
-const TTL_SEARCH=7*24*3600*1000, TTL_GEO=30*24*3600*1000;
+const TTL_SEARCH=90*24*3600*1000, TTL_GEO=90*24*3600*1000;
+const CAP_SEARCH=200, CAP_GEO=400;
 function cacheRead(store,key){
   try{
     const all=JSON.parse(localStorage.getItem(store)||'{}');
@@ -331,7 +415,16 @@ function cacheWrite(store,key,val,max,cap){
       keys.sort(function(a,b){return all[a].t-all[b].t;}).slice(0,keys.length-cap).forEach(function(k){delete all[k];});
     }
     localStorage.setItem(store,JSON.stringify(all));
-  }catch(e){}
+  }catch(e){
+    // 浏览器存储写满（配额超限）：清掉最旧的一半再写一次
+    try{
+      const all=JSON.parse(localStorage.getItem(store)||'{}');
+      const ks=Object.keys(all).sort(function(a,b){return all[a].t-all[b].t;});
+      ks.slice(0,Math.ceil(ks.length/2)).forEach(function(k){delete all[k];});
+      all[key]={t:Date.now(),v:val,max:max};
+      localStorage.setItem(store,JSON.stringify(all));
+    }catch(e2){}
+  }
 }
 let placeSearch=null, geocoder=null, geoToken=0, addrDirty=false, areaDirty=false;
 let geoToolsPromise=null;
@@ -604,6 +697,8 @@ $('zoomIn').onclick=function(){ if(amap) amap.setZoom(amap.getZoom()+1); };
 $('zoomOut').onclick=function(){ if(amap) amap.setZoom(amap.getZoom()-1); };
 $('zoomReset').onclick=function(){ if(amap) amap.setZoomAndCenter(HOME.zoom,[HOME.lng,HOME.lat]); };
 $('mapRetry').onclick=function(){ mapFail(false); initMap(); };
+// 定位到我的位置（浏览器原生定位；坐标不上传、不入库）
+$('locateBtn').onclick=function(){ locateMe(); };
 // 地点搜索（高德关键字搜索 + 本地缓存）
 $('searchGo').onclick=runSearch;
 $('placeSearch').addEventListener('keydown',function(e){

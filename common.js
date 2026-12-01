@@ -353,7 +353,7 @@
     if (loggedIn() && !document.hidden && acc.exp && acc.exp - Date.now() <= TOKEN_AHEAD_MS) {
       ensureToken().catch(function () {});
     }
-  }, 30000);
+  }, 180000);
 
   function privacyLockOn() { try { return localStorage.getItem(PRIVACY_LOCK_KEY) === '1'; } catch (e) { return false; } }
   function privacyLockOff() { lsDel(PRIVACY_LOCK_KEY); }

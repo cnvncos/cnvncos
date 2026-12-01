@@ -22,8 +22,10 @@ create table if not exists mua_entries (
   user_id uuid not null,
   name text not null,
   area text not null default '',
-  px real not null,               -- 示意图上的横向百分比 0~100
-  py real not null,               -- 示意图上的纵向百分比 0~100
+  px real not null,               -- 旧：静态底图上的横向百分比 0~100（2026-12-01 起转为兼容字段，在线地图不再使用）
+  py real not null,               -- 旧：静态底图上的纵向百分比 0~100
+  lng numeric(10,7),              -- 2026-12-01 新增：经度，GCJ-02（高德/腾讯坐标系），在线地图点位用
+  lat numeric(10,7),              -- 2026-12-01 新增：纬度，GCJ-02
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -45,6 +47,12 @@ create table if not exists mua_bookings (
 alter table mua_bookings enable row level security;
 create index if not exists idx_mua_bookings_entry on mua_bookings(entry_id);
 create index if not exists idx_mua_bookings_user on mua_bookings(user_id);
+
+-- 4. 2026-12-01 增量：在线地图坐标列（已在线上执行，幂等，可重复跑）
+--    背景：妆娘地图计划从「官方静态底图 + px/py 百分比」改为「在线底图 + 真实经纬度」。
+--    坐标系统一用 GCJ-02（高德/腾讯），入库前由前端从 WGS84 转换，不要存 WGS84 原值。
+alter table mua_entries add column if not exists lng numeric(10,7);
+alter table mua_entries add column if not exists lat numeric(10,7);
 
 -- 核对
 select tool_id, name, enabled_for_all from tools order by tool_id;

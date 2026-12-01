@@ -47,6 +47,9 @@ html[data-theme="dark"] #map image{filter:brightness(.62) saturate(.72) contrast
 .mapcredit{position:absolute;left:8px;bottom:6px;z-index:3;background:rgba(255,255,255,.76);color:#475569;font-size:10px;padding:2px 6px;border-radius:4px;pointer-events:none;line-height:1.4}
 html[data-theme="dark"] .mapcredit{background:rgba(15,23,42,.76);color:#cbd5e1}
 .mapempty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--sub);font-size:13px;text-align:center;pointer-events:none;z-index:2}
+.mapwrap:fullscreen{width:100vw;height:100vh;border-radius:0;background:var(--map);display:flex;align-items:center;justify-content:center}
+.mapwrap:fullscreen #map{height:100vh;width:auto;max-width:100vw}
+.mapwrap:fullscreen .maptools{top:14px;right:14px}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .toolbar .grow{flex:1}
 select,input,textarea{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:8px 9px;font-size:13px;font-family:inherit}
@@ -118,6 +121,7 @@ textarea{resize:vertical;min-height:56px}
             <button id="zoomIn" title="放大" aria-label="放大">＋</button>
             <button id="zoomOut" title="缩小" aria-label="缩小">－</button>
             <button id="zoomReset" title="复位全图" aria-label="复位全图">全</button>
+            <button id="fullscreenBtn" title="全屏显示" aria-label="全屏显示">⛶</button>
           </div>
           <div class="mapcredit">审图号：京S(2026)037号 · 2026年版 1:9万 · 来源：天地图·北京</div>
           <div class="mapempty" id="mapEmpty">还没有点位，点「加妆娘」开始</div>
@@ -401,6 +405,18 @@ svgMap.addEventListener('wheel',function(e){
 $('zoomIn').onclick=function(){ zoomCenter(1.4); };
 $('zoomOut').onclick=function(){ zoomCenter(1/1.4); };
 $('zoomReset').onclick=function(){ view={x:0,y:0,w:MAP_W,h:MAP_H}; applyView(); };
+$('fullscreenBtn').onclick=function(){
+  var wrap=document.querySelector('.mapwrap');
+  if(document.fullscreenElement){ if(document.exitFullscreen) document.exitFullscreen(); }
+  else if(wrap.requestFullscreen){ wrap.requestFullscreen().catch(function(){}); }
+  else if(wrap.webkitRequestFullscreen){ wrap.webkitRequestFullscreen(); }
+};
+document.addEventListener('fullscreenchange',function(){
+  var on=!!document.fullscreenElement, b=$('fullscreenBtn');
+  b.textContent=on?'✕':'⛶';
+  b.title=on?'退出全屏':'全屏显示';
+  b.setAttribute('aria-label',b.title);
+});
 
 function openEntry(en){
   editing=en||null; msg('entryMsg','');

@@ -34,9 +34,19 @@ declare
 begin
   if v_uid is null then raise exception '需要登录'; end if;
 
+  -- 超级管理员不可删除：否则唯一 owner 进回收站后无人能恢复，30 天后 cron 会把 owner 一并物理删除
+  if exists (select 1 from public.admins where user_id = v_uid and is_owner) then
+    raise exception '超级管理员账号不能删除';
+  end if;
+  -- 已在回收站则不重置倒计时（避免管理员设的「不清理」被覆盖）
+  if exists (select 1 from public.account_trash where user_id = v_uid) then
+    raise exception '账号已在回收站';
+  end if;
+
   select coalesce(p.username, p.username_lower, '') into v_name
     from public.profiles p where p.user_id = v_uid;
-  select coalesce(u.email, '') into v_acc
+  -- 存真实账号名（user_metadata.account），不是 auth.users.email 里的伪邮箱
+  select coalesce(u.raw_user_meta_data->>'account', u.email, '') into v_acc
     from auth.users u where u.id = v_uid;
 
   insert into public.account_trash(user_id, username, account, deleted_at, purge_at, purge_hold)
@@ -97,7 +107,10 @@ begin
   return true;
 end;
 $$;
-revoke all on function public.purge_trash_user(uuid) from public;
+-- 注意：Supabase 默认给 public schema 下新建函数授予 anon/authenticated 的 EXECUTE，
+-- `revoke from public` 撤销不到它们，必须显式逐个 revoke，否则任何人凭前端明文 key
+-- 就能直接 rpc 调本函数物理删除任意账号（2026-12-01 实测确认过漏洞）。
+revoke all on function public.purge_trash_user(uuid) from public, anon, authenticated;
 grant execute on function public.purge_trash_user(uuid) to service_role;
 
 -- ---------- 4. 批量清理到期账号（pg_cron 定时调用）----------
@@ -112,13 +125,18 @@ begin
     select user_id from public.account_trash
      where purge_hold = false and purge_at <= now()
   loop
-    perform public.purge_trash_user(r.user_id);
-    n := n + 1;
+    -- 单个账号失败不能拖垮整批：否则 cron 每天卡在同一个账号，后面的永远清不掉
+    begin
+      perform public.purge_trash_user(r.user_id);
+      n := n + 1;
+    exception when others then
+      raise warning '清理账号 % 失败：%', r.user_id, sqlerrm;
+    end;
   end loop;
   return n;
 end;
 $$;
-revoke all on function public.purge_expired_trash() from public;
+revoke all on function public.purge_expired_trash() from public, anon, authenticated;
 grant execute on function public.purge_expired_trash() to service_role;
 
 -- ---------- 5. 定时任务：每天北京时间 04:00 清理到期账号 ----------
@@ -162,3 +180,8 @@ select tablename, policyname, cmd from pg_policies
  where tablename in ('profiles','tools') order by tablename, policyname;
 
 select jobname, schedule, active from cron.job where jobname = 'purge-account-trash';
+
+-- 安全核对：purge 类函数不能出现 anon/authenticated（应只有 postgres + service_role）
+select p.proname, coalesce(array_to_string(p.proacl, ', '), 'DEFAULT') acl
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and p.proname in ('purge_trash_user','purge_expired_trash');

@@ -4436,8 +4436,11 @@ function renderUsers(){
     const hold=b.getAttribute("data-hold")==="1", left=b.getAttribute("data-left");
     const v=prompt("设置「"+nm+"」的清理倒计时（天）：\n填 1~3650 表示还剩多少天清理；填 0 或留空表示不自动清理。", hold?"":(left||"30"));
     if(v===null) return;
-    const days=Number(String(v).trim());
-    const j=await parseLogApi({action:"trashSetPurge",user_id:uid,days:(isFinite(days)?days:0)});
+    const t=String(v).trim();
+    if(t && !isFinite(Number(t))){ alert("天数只能填数字，留空或填 0 表示不自动清理"); return; }
+    if(Number(t)<0){ alert("天数不能为负数"); return; }
+    const days=t===""?0:Number(t);
+    const j=await parseLogApi({action:"trashSetPurge",user_id:uid,days:days});
     if(!(j&&j.ok)) alert((j&&j.error)||"设置失败，请重试");
     loadUsers();
   }));

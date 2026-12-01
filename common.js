@@ -244,11 +244,12 @@
     } catch (e) { return {}; }
   }
   // 工具是否对当前用户可用（后端函数判定：匿名看开关；登录用户=开关开启或自己是管理员）。前端不读表。
+  // null = 判定失败（网络/权限异常），与「工具确实关闭(false)」区分，避免误锁工具
   async function toolOpen(toolId) {
     try {
       const r = await api('/rest/v1/rpc/tool_open', { method: 'POST', body: { p_tool_id: String(toolId || '') } });
       return r === true;
-    } catch (e) { return false; }
+    } catch (e) { return null; }
   }
   async function getToolEnabled(toolId) { return await toolOpen(toolId); }
 

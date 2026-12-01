@@ -232,13 +232,23 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
-    // 改倒计时：days>0 设剩余天数；days<=0 视为「不清理」（也可显式传 hold=true）
+    // 改倒计时：days>0 设剩余天数；days<=0 或留空视为「不清理」（也可显式传 hold=true）
     if (action === "trashSetPurge") {
-      const raw = Number(body.days);
-      const hold = body.hold === true || !isFinite(raw) || raw <= 0;
+      const rawText = String(body.days === null || body.days === undefined ? "" : body.days).trim();
+      if (rawText === "") {
+        // 留空 = 不清理
+      } else {
+        const raw = Number(rawText);
+        if (!isFinite(raw)) return json({ error: "天数必须填数字，留空或填 0 表示不自动清理" }, 400);
+        if (raw < 0) return json({ error: "天数不能为负数" }, 400);
+      }
+      const raw = rawText === "" ? 0 : Number(rawText);
+      const hold = body.hold === true || raw <= 0;
+      // 下限 1 天：避免填 0.5 变成「立即到期」被 cron 当天清掉
+      const days = Math.min(Math.max(1, Math.floor(raw)), 3650);
       const patch: any = hold
         ? { purge_hold: true }
-        : { purge_hold: false, purge_at: new Date(Date.now() + Math.min(Math.floor(raw), 3650) * 86400000).toISOString() };
+        : { purge_hold: false, purge_at: new Date(Date.now() + days * 86400000).toISOString() };
       const { data, error } = await db.from("account_trash").update(patch).eq("user_id", targetUid).select("purge_at, purge_hold").maybeSingle();
       if (error) return json({ error: error.message }, 500);
       return json({ ok: true, purgeAt: data ? data.purge_at : null, purgeHold: data ? !!data.purge_hold : hold });
@@ -246,6 +256,9 @@ Deno.serve(async (req) => {
 
     // 立即清理：物理删除业务数据 + 登录凭证（不可恢复）
     if (action === "trashPurge") {
+      // owner 绝不能被清理：唯一 owner 消失后没人能再赋管理员权限，站点会永久失去管理入口
+      const { data: target } = await db.from("admins").select("is_owner").eq("user_id", targetUid).maybeSingle();
+      if (target && target.is_owner) return json({ error: "超级管理员账号不能清理" }, 403);
       const { error } = await db.rpc("purge_trash_user", { p_uid: targetUid });
       if (error) return json({ error: error.message }, 500);
       return json({ ok: true });

@@ -182,7 +182,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   <div class="modal">
     <div id="accPaneMain">
       <h2>我的账号</h2>
-      <p class="sub">删除账号会把云端数据移入回收站，30 天后自动清理</p>
+      <p class="sub" id="accSub">删除账号会把云端数据移入回收站，30 天后自动清理</p>
       <div class="acc-line"><span>用户名</span><b id="accUname">—</b></div>
       <div class="acc-line"><span>账号</span><b id="accNameShow">—</b></div>
       <div class="modal-actions">
@@ -306,6 +306,16 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     $('userChip').hidden=!a; $('loginBtn').hidden=!!a; $('logoutBtn').hidden=!a; $('accBtn').hidden=!a;
     if(a) $('uname').textContent=a.username||a.account;
     refreshAdmin();
+    refreshOwnerGuard();
+  }
+  // owner 不可删除：前端只做显示层拦截，真正的保护在数据库函数里
+  async function refreshOwnerGuard(){
+    const a=Cal.getAcc();
+    if(!a){ $('accDelStart').hidden=false; $('accSub').textContent='删除账号会把云端数据移入回收站，30 天后自动清理'; return; }
+    const w=await Cal.whoami(true);
+    const owner=!!(w&&w.isOwner);
+    $('accDelStart').hidden=owner;
+    $('accSub').textContent=owner?'超级管理员账号不可删除':'删除账号会把云端数据移入回收站，30 天后自动清理';
   }
   $('logoutBtn').onclick=async function(){
     await Cal.finishLogout();
@@ -356,7 +366,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     if(!pass){ accMsg('请输入密码'); return; }
     b.disabled=true; b.textContent='验证密码…';
     try{
-      await Cal.tokenLogin(a.account, pass); // 密码正确才继续；后端不存明文
+      // 验密成功会拿到新 session；后续 rpc 必须用新 token，否则停留超过 1 小时后旧 token 已过期会报「需要登录」
+      const fresh=Cal.getAcc();
+      const lr=await Cal.tokenLogin(a.account, pass);
+      if(fresh&&lr&&lr.access_token){
+        fresh.access=lr.access_token;
+        fresh.refresh=lr.refresh_token||fresh.refresh;
+        fresh.exp=Date.now()+((lr.expires_in||3600)*1000);
+        Cal.saveAccLocal();
+      }
       b.textContent='移入回收站…';
       const purgeAt=await Cal.api('/rest/v1/rpc/trash_my_account',{method:'POST'});
       await Cal.finishLogout();
@@ -432,6 +450,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       const el=id==='mua'?$('muaTool'):document.querySelector('a[href="/calendar/"]');
       if(!el) continue;
       const allowed=await Cal.toolOpen(id);
+      if(allowed===null) continue; // 判定失败（网络异常）时保持默认可点，不误锁工具
       if(!allowed){
         el.classList.add('disabled');
         el.removeAttribute('href');

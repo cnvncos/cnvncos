@@ -120,8 +120,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     </a>
     <a class="tool" id="muaTool" href="/mua/">
       <span class="ic">📍</span>
-      <h3>妆娘地图</h3>
-      <p>在地图上标记妆娘，记录约妆信息。</p>
+      <h3>标记地图</h3>
+      <p>在地图上添加标记，记录计划信息。</p>
     </a>
   </div>
 
@@ -411,7 +411,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     const list=await Cal.listToolEnabled();
     tools=list;
     const box=$('adminRows'); box.innerHTML='';
-    [['calendar','画饼日历','已定/待定的计划日历'],['mua','妆娘地图','标记妆娘与约妆信息']].forEach(function(t){
+    [['calendar','画饼日历','已定/待定的计划日历'],['mua','标记地图','在地图上添加标记与计划信息']].forEach(function(t){
       const on=!!(list[t[0]]&&list[t[0]].enabled_for_all);
       const row=document.createElement('div'); row.className='row';
       row.innerHTML='<div><div class="nm">'+t[1]+'</div><div class="ds">'+t[2]+'</div></div>'+

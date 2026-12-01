@@ -34,12 +34,19 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
 .card h3{margin:0 0 10px;font-size:15px}
 .mapwrap{position:relative;width:100%;background:var(--map);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
-#map{display:block;width:100%;height:auto;user-select:none;touch-action:manipulation;cursor:crosshair}
-.marker{fill:var(--danger);stroke:#fff;stroke-width:2;cursor:pointer;transition:r .1s}
-.marker:hover{r:9}
+#map{display:block;width:100%;height:auto;user-select:none;touch-action:none;cursor:crosshair}
+html[data-theme="dark"] #map image{filter:brightness(.62) saturate(.72) contrast(.95)}
+.marker{fill:var(--danger);stroke:#fff;stroke-width:3;cursor:pointer;transition:r .1s}
+.marker:hover{r:22}
 .marker.sel{fill:var(--brand)}
-.mlabel{fill:var(--text);font-size:10px;font-weight:600;pointer-events:none;paint-order:stroke;stroke:var(--map);stroke-width:3px}
-.mapempty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--sub);font-size:13px;text-align:center;pointer-events:none}
+.mhit{fill:transparent;cursor:pointer}
+.maptools{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:5px;z-index:3}
+.maptools button{width:34px;height:34px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;font-size:17px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.14);font-family:inherit;padding:0}
+.maptools button:hover{border-color:var(--brand);color:var(--brand)}
+.maptools button:active{transform:scale(.94)}
+.mapcredit{position:absolute;left:8px;bottom:6px;z-index:3;background:rgba(255,255,255,.76);color:#475569;font-size:10px;padding:2px 6px;border-radius:4px;pointer-events:none;line-height:1.4}
+html[data-theme="dark"] .mapcredit{background:rgba(15,23,42,.76);color:#cbd5e1}
+.mapempty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--sub);font-size:13px;text-align:center;pointer-events:none;z-index:2}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .toolbar .grow{flex:1}
 select,input,textarea{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:8px 9px;font-size:13px;font-family:inherit}
@@ -93,7 +100,7 @@ textarea{resize:vertical;min-height:56px}
   </div>
 
   <div id="mainView" hidden>
-    <div class="hint">点地图上的位置可新增妆娘；自己的点位才可见。示意图仅作大致区域参考，不表示精确位置。</div>
+    <div class="hint">点地图上的位置可新增妆娘；点位为人工标注，仅供参考。滚轮／双指可缩放，拖动可平移。</div>
     <div class="adminbar" id="adminBar" hidden>
       <span>管理员查看：</span>
       <select id="userFilter" style="width:auto"><option value="">全部用户</option></select>
@@ -101,16 +108,18 @@ textarea{resize:vertical;min-height:56px}
     </div>
     <div class="layout">
       <div class="card">
-        <h3>区域示意</h3>
+        <h3>北京市城区地图</h3>
         <div class="mapwrap">
-          <svg id="map" viewBox="0 0 1000 760" preserveAspectRatio="xMidYMid meet" role="img" aria-label="北京城区示意图">
-            <rect x="0" y="0" width="1000" height="760" fill="transparent"/>
-            <g id="roads"></g>
-            <g id="water"></g>
-            <g id="districts"></g>
-            <g id="labels"></g>
+          <svg id="map" viewBox="0 0 2400 1698" preserveAspectRatio="xMidYMid meet" role="img" aria-label="北京市城区标准地图">
+            <image href="/mua/beijing.webp" x="0" y="0" width="2400" height="1698" preserveAspectRatio="none"/>
             <g id="markers"></g>
           </svg>
+          <div class="maptools">
+            <button id="zoomIn" title="放大" aria-label="放大">＋</button>
+            <button id="zoomOut" title="缩小" aria-label="缩小">－</button>
+            <button id="zoomReset" title="复位全图" aria-label="复位全图">全</button>
+          </div>
+          <div class="mapcredit">审图号：京S(2024)065号 · 北京市测绘设计研究院 2024年 · 1:5.7万</div>
           <div class="mapempty" id="mapEmpty">还没有点位，点「加妆娘」开始</div>
         </div>
       </div>
@@ -132,7 +141,7 @@ textarea{resize:vertical;min-height:56px}
     <h3 id="entryTitle">新增妆娘</h3>
     <div class="field"><label>妆娘名字</label><input id="fName" maxlength="40"></div>
     <div class="field"><label>服务区域（文字，如「国贸 / 三里屯」）</label><input id="fArea" maxlength="80"></div>
-    <div class="field"><label>地图位置（点击地图选点，或拖动下方数值）</label>
+    <div class="field"><label>地图位置（点击地图选点，或调整下方数值：相对地图的百分比）</label>
       <div style="display:flex;gap:8px;align-items:center">
         <span style="font-size:12px;color:var(--sub)">横</span><input id="fPx" type="number" min="0" max="100" step="0.1" value="50" style="width:80px">
         <span style="font-size:12px;color:var(--sub)">纵</span><input id="fPy" type="number" min="0" max="100" step="0.1" value="50" style="width:80px">
@@ -174,47 +183,33 @@ const Cal=window.Cal;
 const NS='http://www.w3.org/2000/svg';
 let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='';
 
-// ---------- 示意图底图（viewBox 固定 1000x760，只允许改标注文字，不改坐标）----------
-const ROADS=[
-  // 环形二环（示意）
-  {d:'M280 180 L720 180 L790 300 L760 560 L620 660 L360 660 L220 540 L210 300 Z',w:6,c:'ring'},
-  // 三环
-  {d:'M180 120 L820 120 L900 300 L860 620 L660 720 L320 720 L130 600 L110 300 Z',w:3,c:'ring3'},
-  // 纵横主干
-  {d:'M500 90 L500 700',w:3,c:'axis'}, {d:'M160 420 L840 420',w:3,c:'axis'},
-  {d:'M300 120 L420 660',w:2,c:'axis'}, {d:'M700 120 L600 660',w:2,c:'axis'},
-];
-const WATER=[ {d:'M50 620 Q300 590 520 640 T960 600',w:10,c:'river'} ];
-// 商圈标注：x,y 为标注锚点（百分比坐标 = x/10, y/7.6）
-const SPOTS=[
-  {n:'海淀',x:300,y:230},{n:'中关村',x:390,y:250},{n:'五道口',x:430,y:190},
-  {n:'西城',x:420,y:400},{n:'东城',x:560,y:400},{n:'朝阳',x:700,y:380},
-  {n:'国贸',x:660,y:450},{n:'三里屯',x:640,y:330},{n:'望京',x:760,y:230},
-  {n:'丰台',x:420,y:590},{n:'亦庄',x:720,y:640},{n:'通州',x:860,y:520},
-  {n:'石景山',x:180,y:420},{n:'大兴',x:400,y:700},{n:'天通苑',x:590,y:150},
-];
-const SUBWAY=[
-  {n:'1号线',pts:'M180 420 L840 420',c:'#eab308'},
-  {n:'2号线',pts:'M280 180 L720 180 L790 300 L760 560 L620 660 L360 660 L220 540 L210 300 Z',c:'#ef4444'},
-  {n:'5号线',pts:'M500 90 L500 700',c:'#a855f7'},
-  {n:'10号线',pts:'M300 200 L700 200 L780 420 L620 640 L360 640 L230 420 Z',c:'#3b82f6'},
-];
-function el(tag,attrs){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; }
-function drawBase(){
-  const roads=$('roads'), water=$('water'), labels=$('labels');
-  roads.innerHTML=''; water.innerHTML=''; labels.innerHTML='';
-  SUBWAY.forEach(function(s){
-    roads.appendChild(el('path',{d:s.pts,fill:'none',stroke:s.c,'stroke-width':3,'stroke-opacity':.45,'stroke-dasharray':'10 6'}));
-  });
-  ROADS.forEach(function(r){
-    roads.appendChild(el('path',{d:r.d,fill:'none',stroke:'var(--line)','stroke-width':r.w,'stroke-opacity':.7}));
-  });
-  WATER.forEach(function(w){ water.appendChild(el('path',{d:w.d,fill:'none',stroke:'#93c5fd','stroke-width':w.w,'stroke-opacity':.5})); });
-  SPOTS.forEach(function(s){
-    const t=el('text',{x:s.x,y:s.y,'text-anchor':'middle',class:'mlabel'}); t.textContent=s.n; labels.appendChild(t);
-    labels.appendChild(el('circle',{cx:s.x,cy:s.y-11,r:2.5,fill:'var(--sub)','fill-opacity':.5}));
-  });
+// ---------- 标准底图与视图控制 ----------
+// 底图 2400x1698（天地图·北京官方标准图，审图号 京S(2024)065号）
+// px/py 仍为 0-100 百分比，参照系改为真实底图：cx=px/100*MAP_W, cy=py/100*MAP_H
+const MAP_W=2400, MAP_H=1698, MAX_ZOOM=4;
+let view={x:0,y:0,w:MAP_W,h:MAP_H};
+function applyView(){ $('map').setAttribute('viewBox',view.x+' '+view.y+' '+view.w+' '+view.h); }
+function clampView(){
+  view.x=Math.max(0,Math.min(MAP_W-view.w,view.x));
+  view.y=Math.max(0,Math.min(MAP_H-view.h,view.y));
 }
+function zoomAt(factor,cx,cy){
+  const oldW=view.w;
+  const newW=Math.max(MAP_W/MAX_ZOOM,Math.min(MAP_W,oldW/factor));
+  if(Math.abs(newW-oldW)<0.01) return;
+  const r=newW/oldW;
+  view.x=cx-(cx-view.x)*r;
+  view.y=cy-(cy-view.y)*r;
+  view.w=newW; view.h=newW*MAP_H/MAP_W;
+  clampView(); applyView();
+}
+function zoomCenter(factor){ zoomAt(factor,view.x+view.w/2,view.y+view.h/2); }
+function toSvg(clientX,clientY){
+  const svg=$('map'), pt=svg.createSVGPoint();
+  pt.x=clientX; pt.y=clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+function el(tag,attrs){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; }
 
 // ---------- 数据层：直连 PostgREST，权限由 RLS 在数据库层判定 ----------
 async function req(path,opt){
@@ -286,7 +281,6 @@ async function init(){
   const a=Cal.getAcc();
   $('who').textContent=(isAdmin?'管理员 · ':'')+(a.username||a.account);
   $('addBtn').hidden=false; $('addBtn2').hidden=false;
-  drawBase();
   isAdmin=await Cal.isToolAdmin();
   if(isAdmin){
     $('adminBar').hidden=false;
@@ -318,11 +312,9 @@ async function loadEntries(){
 function renderMarkers(){
   const g=$('markers'); g.innerHTML='';
   entries.forEach(function(en){
-    const cx=en.px*10, cy=en.py*7.6;
-    g.appendChild(el('circle',{cx:cx,cy:cy,r:7,class:'marker'+(selected&&selected.id===en.id?' sel':''),'data-id':en.id}));
-  });
-  g.querySelectorAll('.marker').forEach(function(m){
-    m.onclick=function(ev){ ev.stopPropagation(); selectEntry(this.getAttribute('data-id')); };
+    const cx=en.px/100*MAP_W, cy=en.py/100*MAP_H;
+    g.appendChild(el('circle',{cx:cx,cy:cy,r:30,class:'mhit','data-id':en.id}));
+    g.appendChild(el('circle',{cx:cx,cy:cy,r:16,class:'marker'+(selected===en.id?' sel':''),'data-id':en.id}));
   });
   $('mapEmpty').hidden=entries.length>0;
 }
@@ -331,7 +323,7 @@ function renderList(){
   if(!entries.length){ box.innerHTML='<div class="empty">还没有妆娘记录</div>'; return; }
   entries.forEach(function(en){
     const d=document.createElement('div');
-    d.className='entry'+(selected&&selected.id===en.id?' sel':'');
+    d.className='entry'+(selected===en.id?' sel':'');
     d.setAttribute('data-id',en.id);
     d.innerHTML='<div class="acts"><button class="btn sm" data-edit="1">改</button><button class="btn sm danger" data-del="1">删</button></div>'+
       '<div class="nm">'+esc(en.name)+'</div><div class="ar">'+(en.area?esc(en.area)+' · ':'')+'点此看约妆</div>';
@@ -344,14 +336,72 @@ function renderList(){
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function selectEntry(id){ selected=id; renderMarkers(); renderList(); }
 
-// 点地图新增
-$('map').addEventListener('click',function(ev){
-  const r=this.getBoundingClientRect();
-  const x=(ev.clientX-r.left)/r.width*100, y=(ev.clientY-r.top)/r.height*100;
-  if(x<0||x>100||y<0||y>100) return;
-  picking={x:Math.round(x*10)/10,y:Math.round(y*10)/10};
-  openEntry(null);
+// ---------- 地图交互：缩放 / 平移 / 点选 ----------
+const svgMap=$('map');
+const pointers=new Map();
+let dragMoved=false, downId=null, lastDist=0, lastMid=null;
+svgMap.addEventListener('pointerdown',function(e){
+  if(pointers.size===0) downId=(e.target&&e.target.getAttribute&&e.target.getAttribute('data-id'))||null;
+  try{ svgMap.setPointerCapture(e.pointerId); }catch(_){}
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  dragMoved=false;
+  if(pointers.size===2){
+    const p=[...pointers.values()];
+    lastDist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    lastMid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+  }
 });
+svgMap.addEventListener('pointermove',function(e){
+  if(!pointers.has(e.pointerId)) return;
+  const prev=pointers.get(e.pointerId);
+  const dx=e.clientX-prev.x, dy=e.clientY-prev.y;
+  if(Math.abs(dx)+Math.abs(dy)>3) dragMoved=true;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const r=svgMap.getBoundingClientRect();
+  if(!r.width) return;
+  if(pointers.size===1){
+    view.x-=dx*view.w/r.width; view.y-=dy*view.h/r.height;
+    clampView(); applyView();
+  }else if(pointers.size===2){
+    const p=[...pointers.values()];
+    const dist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    const mid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+    if(lastDist>0&&lastMid){
+      view.x-=(mid.x-lastMid.x)*view.w/r.width;
+      view.y-=(mid.y-lastMid.y)*view.h/r.height;
+      clampView(); applyView();
+      const c=toSvg(mid.x,mid.y);
+      zoomAt(dist/lastDist,c.x,c.y);
+    }
+    lastDist=dist; lastMid=mid;
+  }
+});
+function endPointer(e){
+  if(!pointers.has(e.pointerId)) return;
+  const wasDrag=dragMoved, id=downId;
+  pointers.delete(e.pointerId);
+  if(pointers.size<2){ lastDist=0; lastMid=null; }
+  if(pointers.size===0) downId=null;
+  if(e.type!=='pointerup'||wasDrag||pointers.size>0) return;
+  if(id){ selectEntry(id); return; }
+  const p=toSvg(e.clientX,e.clientY);
+  const x=p.x/MAP_W*100, y=p.y/MAP_H*100;
+  if(x>=0&&x<=100&&y>=0&&y<=100){
+    picking={x:Math.round(x*10)/10,y:Math.round(y*10)/10};
+    openEntry(null);
+  }
+}
+svgMap.addEventListener('pointerup',endPointer);
+svgMap.addEventListener('pointercancel',function(e){ pointers.delete(e.pointerId); downId=null; lastDist=0; lastMid=null; });
+svgMap.addEventListener('wheel',function(e){
+  e.preventDefault();
+  const p=toSvg(e.clientX,e.clientY);
+  zoomAt(e.deltaY<0?1.15:1/1.15,p.x,p.y);
+},{passive:false});
+$('zoomIn').onclick=function(){ zoomCenter(1.4); };
+$('zoomOut').onclick=function(){ zoomCenter(1/1.4); };
+$('zoomReset').onclick=function(){ view={x:0,y:0,w:MAP_W,h:MAP_H}; applyView(); };
+
 function openEntry(en){
   editing=en||null; msg('entryMsg','');
   $('entryTitle').textContent=en?'编辑妆娘':'新增妆娘';

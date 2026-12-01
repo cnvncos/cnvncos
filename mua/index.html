@@ -214,7 +214,7 @@ textarea{resize:vertical;min-height:56px}
 'use strict';
 const $=function(id){return document.getElementById(id);};
 const Cal=window.Cal;
-let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='';
+let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='', loadErr='';
 
 // ---------- 在线底图（高德 JS API 2.0） ----------
 // key / 安全密钥在前端可见，靠控制台域名白名单兜底；2026-12-01 用户决定暂不配白名单。
@@ -283,6 +283,10 @@ function mapFail(on){
   $('mapFallback').hidden=!on;
   $('map').hidden=!!on;
 }
+function mapFailText(t){
+  const f=$('mapFallback'); const d=f&&f.querySelector('div');
+  if(d) d.textContent=t||'在线地图加载失败，请检查网络后重试。';
+}
 function applyMapTheme(){
   if(!amap) return;
   const dark=document.documentElement.getAttribute('data-theme')==='dark';
@@ -292,9 +296,22 @@ async function initMap(){
   if(mapReady||mapLoading) return;
   mapLoading=true;
   try{ await loadAmap(); }
-  catch(e){ mapLoading=false; mapFail(true); return; }
+  catch(e){
+    mapLoading=false;
+    mapFailText('在线地图加载失败，请检查网络后重试。');
+    mapFail(true);
+    return;
+  }
   mapFail(false);
-  amap=new AMap.Map('map',{zoom:HOME.zoom,center:[HOME.lng,HOME.lat],viewMode:'2D',resizeEnable:true});
+  // 构造失败（key 失效/白名单/网络）以前会抛出未捕获异常，导致 mapLoading 永久为 true、重试也没用
+  try{
+    amap=new AMap.Map('map',{zoom:HOME.zoom,center:[HOME.lng,HOME.lat],viewMode:'2D',resizeEnable:true});
+  }catch(e){
+    amap=null; mapLoading=false; mapReady=false;
+    mapFailText('地图初始化失败（可能是 key 或网络异常），请点「重试」。');
+    mapFail(true);
+    return;
+  }
   applyMapTheme();
   amap.on('complete',function(){
     if(mapReady) return;
@@ -374,11 +391,12 @@ function locateMe(){
     const gcj=wgs2gcj(wgs[0],wgs[1]);
     const acc=pos.coords.accuracy||0;
     myPos={lng:round6(gcj[0]),lat:round6(gcj[1]),acc:acc};
+    const snap=myPos;
     drawMyPos(gcj[0],gcj[1],acc);
     amap.setZoomAndCenter(16,[gcj[0],gcj[1]]);
     locateTip('已定位，精度约 '+Math.round(acc)+' 米<button id="locateAdd">在此新增</button>');
     locateAddr(gcj[0],gcj[1]).then(function(addr){
-      if(!myPos) return;
+      if(myPos!==snap) return;      // 期间又定位了一次，旧地址结果丢弃，避免覆盖新位置
       locateTip('当前位置：'+esc(addr||'（地址未知）')+'（精度约 '+Math.round(acc)+' 米）<button id="locateAdd">在此新增</button>');
     });
   },function(err){
@@ -427,18 +445,31 @@ function cacheWrite(store,key,val,max,cap){
   }
 }
 let placeSearch=null, geocoder=null, geoToken=0, addrDirty=false, areaDirty=false;
-let geoToolsPromise=null;
+let geoToolsPromise=null, searchToken=0;
 // 高德 JS API 2.0 默认包不含 PlaceSearch / Geocoder，必须用 AMap.plugin 异步加载后再实例化
+// 插件回调不保证一定回来（网络异常/CDN 拦截时会静默失败），必须加超时兜底，否则搜索永远卡在「搜索中…」
 function ensureGeoTools(){
   if(placeSearch&&geocoder) return Promise.resolve();
   if(geoToolsPromise) return geoToolsPromise;
   geoToolsPromise=new Promise(function(res,rej){
     if(typeof AMap==='undefined'){ rej(new Error('SDK 未就绪')); return; }
-    AMap.plugin(['AMap.PlaceSearch','AMap.Geocoder'],function(){
-      placeSearch=new AMap.PlaceSearch({pageSize:10,pageIndex:1,extensions:'all'});
-      geocoder=new AMap.Geocoder({});
-      res();
-    });
+    let done=false;
+    const timer=setTimeout(function(){
+      if(done) return;
+      done=true; geoToolsPromise=null;          // 置空以便下次重试
+      rej(new Error('插件加载超时'));
+    },8000);
+    try{
+      AMap.plugin(['AMap.PlaceSearch','AMap.Geocoder'],function(){
+        if(done) return;
+        done=true; clearTimeout(timer);
+        try{
+          placeSearch=new AMap.PlaceSearch({pageSize:10,pageIndex:1,extensions:'all'});
+          geocoder=new AMap.Geocoder({});
+        }catch(e){ geoToolsPromise=null; rej(e); return; }
+        res();
+      });
+    }catch(e){ done=true; clearTimeout(timer); geoToolsPromise=null; rej(e); }
   });
   return geoToolsPromise;
 }
@@ -447,7 +478,8 @@ function r6(v){ return Number(v).toFixed(5); }
 async function runSearch(){
   const kw=String($('placeSearch').value||'').trim();
   const panel=$('placePanel');
-  if(!kw){ panel.hidden=true; panel.innerHTML=''; return; }
+  if(!kw){ searchToken++; panel.hidden=true; panel.innerHTML=''; return; }
+  const token=++searchToken;            // 清空 / 新一次搜索都会作废在途结果
   const key='k:'+kw;
   const cached=cacheRead(CACHE_SEARCH,key);
   if(cached){ renderPois(cached,'缓存'); return; }
@@ -457,13 +489,24 @@ async function runSearch(){
     if(!window.AMap) await loadAmap();
     await ensureGeoTools();
   }catch(e){
-    panel.innerHTML='<div class="poiNone">地图 SDK 未加载，请刷新页面重试</div>';
+    if(token===searchToken) panel.innerHTML='<div class="poiNone">搜索功能加载失败，请检查网络后重试</div>';
     return;
   }
-  doPlaceSearch(kw,key);
+  if(token!==searchToken) return;
+  doPlaceSearch(kw,key,token);
 }
-function doPlaceSearch(kw,key){
+function doPlaceSearch(kw,key,token){
+  let done=false;
+  const timer=setTimeout(function(){             // 回调可能不回来，超时恢复面板，避免卡在「搜索中…」
+    if(done) return;
+    done=true;
+    if(token!==searchToken) return;
+    $('placePanel').innerHTML='<div class="poiNone">搜索超时，请稍后重试</div>';
+  },12000);
   placeSearch.search(kw,function(status,result){
+    if(done) return;
+    done=true; clearTimeout(timer);
+    if(token!==searchToken) return;
     const list=(status==='complete'&&result&&result.poiList&&result.poiList.pois)||[];
     const items=list.slice(0,10).map(function(p){
       const loc=p.location||{};
@@ -473,7 +516,7 @@ function doPlaceSearch(kw,key){
         adname:p.adname||'', cityname:p.cityname||'', pname:p.pname||''
       };
     }).filter(function(p){ return p.lng&&p.lat; });
-    if(items.length) cacheWrite(CACHE_SEARCH,key,items,TTL_SEARCH,60);
+    if(items.length) cacheWrite(CACHE_SEARCH,key,items,TTL_SEARCH,CAP_SEARCH);
     renderPois(items,'');
   });
 }
@@ -535,7 +578,7 @@ function doReverse(token,lng,lat,key){
       addr: rc.formatted_address||((c.province||'')+(c.city||'')+(c.adname||'')+(c.street||'')+(c.streetNumber||'')),
       area: c.district||c.city||''
     };
-    cacheWrite(CACHE_GEO,key,info,TTL_GEO,80);
+    cacheWrite(CACHE_GEO,key,info,TTL_GEO,CAP_GEO);
     applyGeo(info);
   });
 }
@@ -613,20 +656,15 @@ async function init(){
   if(!Cal.loggedIn()){ $('loginView').hidden=false; $('mainView').hidden=true; return; }
   $('loginView').hidden=true; $('mainView').hidden=false;
   const a=Cal.getAcc();
-  $('who').textContent=(isAdmin?'管理员 · ':'')+(a.username||a.account);
   $('addBtn2').hidden=false;
-  isAdmin=await Cal.isToolAdmin();
+  // 管理员判定或用户列表失败都不能拦住地图/点位加载（以前接口 500 会让整页只剩空白与兜底缺失）
+  try{ isAdmin=await Cal.isToolAdmin(); }catch(e){ isAdmin=false; }
+  $('who').textContent=(isAdmin?'管理员 · ':'')+(a.username||a.account);   // 判定之后再渲染，前缀才出得来
   if(isAdmin){
     $('adminBar').hidden=false;
-    const u=await api('listUsers');
-    const sel=$('userFilter');
-    (u.rows||[]).forEach(function(x){
-      const o=document.createElement('option'); o.value=x.user_id;
-      o.textContent=(x.username||x.account||x.user_id.slice(0,8))+(x.isAdmin?'（管理员）':'');
-      sel.appendChild(o);
-    });
-    sel.onchange=function(){ curUserFilter=this.value; loadEntries(); };
-    $('refreshBtn').onclick=loadEntries;
+    $('refreshBtn').onclick=loadEntries;              // 先绑定，用户列表拉取失败时也要有刷新入口
+    try{ await loadAdminUsers(); }
+    catch(e){ $('adminBar').hidden=true; }            // 只收起管理员栏，其余功能照常
   }
   await loadEntries();
   initMap();   // 地图懒加载：容器显示后再初始化，未登录不消耗配额
@@ -634,16 +672,32 @@ async function init(){
   // 闲置锁
   Cal.onIdleLock(function(){ Cal.finishLogout().then(function(){ location.reload(); }); });
 }
+async function loadAdminUsers(){
+  const u=await api('listUsers');
+  const sel=$('userFilter');
+  (u.rows||[]).forEach(function(x){
+    const o=document.createElement('option'); o.value=x.user_id;
+    o.textContent=(x.username||x.account||x.user_id.slice(0,8))+(x.isAdmin?'（管理员）':'');
+    sel.appendChild(o);
+  });
+  sel.onchange=function(){ curUserFilter=this.value; loadEntries(); };
+}
 $('goLogin').onclick=function(){ location.href='/'; };
 if(Cal.idleExpired()){ Cal.finishLogout(); }
 
 async function loadEntries(){
+  const title=isAdmin?(curUserFilter?'该用户妆娘':'全部妆娘'):'我的妆娘';
   try{
     const r=await api('listEntries',{viewerId:curUserFilter});
-    entries=r.rows||[];
-    $('listTitle').textContent=isAdmin?(curUserFilter?'该用户妆娘':'全部妆娘'):'我的妆娘';
+    entries=r.rows||[]; loadErr='';
+    $('listTitle').textContent=title;
     renderMarkers(); renderList();
-  }catch(e){ msg('entryMsg',Cal.friendly(e)); }
+  }catch(e){
+    // 失败必须说清楚，不能显示成「还没有点位」这种假空态
+    entries=[]; loadErr=Cal.friendly(e);
+    $('listTitle').textContent=title;
+    renderMarkers(); renderList();
+  }
 }
 function entryLatLng(en){
   const lng=Number(en.lng), lat=Number(en.lat);
@@ -655,7 +709,14 @@ function entryLatLng(en){
   return null;
 }
 function renderMarkers(){
-  $('mapEmpty').hidden=entries.length>0;
+  const em=$('mapEmpty');
+  if(loadErr){
+    em.hidden=false;
+    em.textContent='点位加载失败：'+loadErr+(isAdmin?' · 点上方「刷新」重试':' · 请刷新页面重试');
+  }else{
+    em.textContent='还没有点位，点地图空白处或「新增+」开始';
+    em.hidden=entries.length>0;
+  }
   if(!amap||!mapReady) return;
   if(markers.length){ amap.remove(markers); markers=[]; }
   entries.forEach(function(en){
@@ -675,6 +736,7 @@ function renderMarkers(){
 }
 function renderList(){
   const box=$('entryList'); box.innerHTML='';
+  if(loadErr){ box.innerHTML='<div class="empty">加载失败：'+esc(loadErr)+'</div>'; return; }
   if(!entries.length){ box.innerHTML='<div class="empty">还没有妆娘记录</div>'; return; }
   entries.forEach(function(en){
     const d=document.createElement('div');
@@ -706,7 +768,10 @@ $('placeSearch').addEventListener('keydown',function(e){
   if(e.key==='Escape'){ this.value=''; $('placePanel').hidden=true; $('placePanel').innerHTML=''; }
 });
 $('searchClear').onclick=function(){
-  this.value=''; $('placePanel').hidden=true; $('placePanel').innerHTML=''; this.focus();
+  $('placeSearch').value='';
+  searchToken++;                                  // 作废在途搜索结果，避免清空后又弹回来
+  $('placePanel').hidden=true; $('placePanel').innerHTML='';
+  $('placeSearch').focus();
 };
 $('fullscreenBtn').onclick=function(){
   var wrap=document.querySelector('.mapwrap');
@@ -725,19 +790,28 @@ document.addEventListener('fullscreenchange',function(){
 
 function openEntry(en){
   editing=en||null; msg('entryMsg','');
+  // 全屏态下弹窗挂在全屏元素之外、用户根本看不见：任何新增/编辑入口先退出全屏（幂等，非全屏无副作用）
+  if(document.fullscreenElement&&document.exitFullscreen){
+    try{ var pr=document.exitFullscreen(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){}
+  }
   $('entryTitle').textContent=en?'编辑妆娘':'新增妆娘';
   $('fName').value=en?en.name:'';
   $('fAddr').value=en?(en.addr||''):'';
   $('fArea').value=en?(en.area||''):'';
   addrDirty=false; areaDirty=false;
-  var ll=en?entryLatLng(en):(picking?[picking.lng,picking.lat]:[HOME.lng,HOME.lat]);
-  if(!ll) ll=[HOME.lng,HOME.lat];
-  $('fLng').value=Number(ll[0]).toFixed(6);
-  $('fLat').value=Number(ll[1]).toFixed(6);
+  // 没选过点就留空并提示，不再默认填天安门（否则用户不检查直接保存会存错位置）
+  var ll=en?entryLatLng(en):(picking?[picking.lng,picking.lat]:null);
+  var hasLL=!!ll;
+  $('fLng').value=hasLL?Number(ll[0]).toFixed(6):'';
+  $('fLat').value=hasLL?Number(ll[1]).toFixed(6):'';
   $('entryDel').hidden=!en;
   $('entryMask').hidden=false;
-  // 新增或旧数据没有地址时，用高德逆地理编码自动带出完整地址与所属区
-  if(!en||!en.addr) reverseFill(Number(ll[0]),Number(ll[1]));
+  if(!hasLL){
+    msg('entryMsg','请先在地图上点选位置，或搜索一个地点');
+  }else if(!en||!en.addr){
+    // 新增或旧数据没有地址时，用高德逆地理编码自动带出完整地址与所属区
+    reverseFill(Number(ll[0]),Number(ll[1]));
+  }
 }
 $('fAddr').addEventListener('input',function(){ addrDirty=true; });
 $('fArea').addEventListener('input',function(){ areaDirty=true; });

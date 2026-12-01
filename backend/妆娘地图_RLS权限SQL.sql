@@ -1,5 +1,13 @@
 -- 妆娘地图：用 PostgreSQL RLS 在数据库层做权限判定（替代云函数）
 -- 判定在后端（数据库），前端只凭 JWT 直连表；admins 名单不外泄。
+--
+-- ⚠️ 历史版本说明（2026-12-01 补）：
+--    本文件是「最初版本」。其中 tools / profiles 的策略（如 tools_read 对匿名开放）
+--    已在 2026-12-01 的《权限收紧_账号删除SQL.sql》里被收紧为「仅管理员」，
+--    并被《回收站_账号软删除SQL.sql》进一步扩展。
+--    单独照本文件执行会让权限退回旧状态（匿名可读 tools）。
+--    重建数据库请以《线上结构基线_20261201.sql》为准（该文件 = 线上现状），
+--    或严格按 backend/执行顺序说明.md 的顺序执行。
 
 -- 1. security definer 函数：判断当前用户是否管理员（绕过 RLS 读 admins，但不把表暴露给前端）
 create or replace function public.is_tool_admin(uid uuid)

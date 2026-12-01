@@ -65,6 +65,29 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .mkname .mk{display:block;flex:0 0 auto}
 .mkname span{background:rgba(255,255,255,.95);color:#1e293b;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;box-shadow:0 1px 4px rgba(0,0,0,.25);max-width:140px;overflow:hidden;text-overflow:ellipsis}
 html[data-theme="dark"] .mkname span{background:rgba(30,41,59,.96);color:#e2e8f0}
+/* 点标记弹出的小卡片：备注 + 最近三条计划（高德自定义信息窗体，只有一条会自动替换） */
+.mkcwrap{position:relative;padding-bottom:8px;font-family:inherit}
+.mkcwrap::after{content:'';position:absolute;left:50%;bottom:0;transform:translateX(-50%);border:8px solid transparent;border-top-color:var(--panel);border-bottom:0}
+.mkcard{width:238px;max-width:76vw;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.28);overflow:hidden;text-align:left}
+.mkcard-h{display:flex;align-items:center;gap:6px;padding:9px 10px;border-bottom:1px solid var(--line)}
+.mkcard-h b{font-size:13px;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mkcard-h .kd{font-size:10px;padding:1px 7px;border-radius:20px;white-space:nowrap;flex:0 0 auto;font-weight:600}
+.mkcard-x{border:0;background:transparent;color:var(--sub);font-size:15px;cursor:pointer;padding:0 2px;flex:0 0 auto;font-family:inherit;line-height:1}
+.mkcard-x:hover{color:var(--text)}
+.mkcard-b{padding:8px 10px;display:flex;flex-direction:column;gap:6px;max-height:232px;overflow:auto}
+.mkcard-note{font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.mkcard-note.k{color:var(--sub)}
+.mkcard-sec{font-size:11px;color:var(--sub);margin-top:2px}
+.mkplan{font-size:12px;line-height:1.5;padding:5px 7px;background:var(--bg);border-radius:7px;word-break:break-word}
+.mkplan .t{font-weight:600}
+.mkplan .s{color:var(--sub)}
+.mkcard-empty{font-size:12px;color:var(--sub)}
+.mkcard-f{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}
+.mkcard-f button{flex:1 1 0;font-family:inherit;font-size:12px;font-weight:600;padding:7px 4px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer}
+.mkcard-f button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+/* 地图上方两个开关：名称 / 标记（只影响显示，不动数据） */
+.mapwrap.hideNames .mkname span{display:none}
+.mapwrap.hideMarks .mkname{display:none}
 .mapfallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;min-height:240px;color:var(--sub);font-size:13px;text-align:center;padding:20px}
 .mapfallback[hidden]{display:none}
 .maptools{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:5px;z-index:3}
@@ -157,7 +180,10 @@ textarea{resize:vertical;min-height:56px}
 .filters select{width:auto;flex:1 1 100px;min-width:90px;padding:5px 7px;font-size:12px}
 .filters label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
 .filters input[type=checkbox]{width:auto;margin:0;accent-color:var(--brand)}
-.histbar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.histbar{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.mapchk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--sub);cursor:pointer;user-select:none;white-space:nowrap;margin:0}
+.mapchk input{width:auto;margin:0;padding:0;accent-color:var(--brand);cursor:pointer;flex:0 0 auto}
+.histbar .grow{flex:1 1 auto;min-width:4px}
 .histbtn{padding:8px 14px;font-size:13px;min-height:36px;font-weight:600}
 .histbtn:disabled{opacity:.4;cursor:default}
 .tlabel{flex:0 0 30px;color:var(--sub);font-size:12px;white-space:nowrap}
@@ -210,6 +236,10 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
 @media(max-width:360px){
   .timesel{flex-wrap:wrap}
 }
+/* 窄屏全屏：撤回/重做 + 两个开关挤不进退出按钮右侧，整体挪到按钮下方一行 */
+@media(max-width:560px){
+  .mapwrap:fullscreen .histbar{left:14px;top:58px;max-width:calc(100vw - 28px)}
+}
 </style>
 </head>
 <body>
@@ -253,6 +283,9 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <div class="histbar">
             <button class="btn histbtn" id="undoBtn" disabled title="撤回上一步操作">↩ 撤回</button>
             <button class="btn histbtn" id="redoBtn" disabled title="恢复刚撤回的操作">↪ 重做</button>
+            <span class="grow"></span>
+            <label class="mapchk" title="在地图上显示/隐藏标记名称"><input type="checkbox" id="nameChk" checked> 名称</label>
+            <label class="mapchk" title="在地图上显示/隐藏标记（关闭后点、名字都不显示）"><input type="checkbox" id="markChk" checked> 标记</label>
           </div>
           <div class="mapempty" id="mapEmpty">还没有点位，点地图空白处或「新增+」开始</div>
           <div class="mapwrap">
@@ -464,7 +497,7 @@ let amap=null, markers=[], mapReady=false, markerClickTs=0, mapLoading=false;
 
 // ---------- 本机界面设置：清单宽高 / 自动定位（只存本机，不进云端、不进存档） ----------
 const UIKEY='mua_ui_v1';
-const MUI={w:340,h:null,autoFit:true,mbp:null,fbp:null};  // mbp/fbp：两枚悬浮清单按钮的本机位置（归一化 0..1，旋转/换屏后按比例还原并夹回）
+const MUI={w:340,h:null,autoFit:true,mbp:null,fbp:null,showNames:true,showMarks:true};  // mbp/fbp：两枚悬浮清单按钮的本机位置（归一化 0..1）；showNames/showMarks：地图上方两个显示开关
 function loadUI(){
   try{
     const s=JSON.parse(localStorage.getItem(UIKEY)||'{}')||{};
@@ -473,9 +506,24 @@ function loadUI(){
     if(typeof s.autoFit==='boolean') MUI.autoFit=s.autoFit;
     if(s.mbp&&typeof s.mbp.rx==='number'&&typeof s.mbp.ry==='number') MUI.mbp={rx:s.mbp.rx,ry:s.mbp.ry};
     if(s.fbp&&typeof s.fbp.rx==='number'&&typeof s.fbp.ry==='number') MUI.fbp={rx:s.fbp.rx,ry:s.fbp.ry};
+    if(typeof s.showNames==='boolean') MUI.showNames=s.showNames;
+    if(typeof s.showMarks==='boolean') MUI.showMarks=s.showMarks;
   }catch(_){}
 }
 function saveUI(){ try{ localStorage.setItem(UIKEY,JSON.stringify(MUI)); }catch(_){} }
+
+// ---------- 地图上方两个开关：名称 / 标记（只影响地图显示，不动数据和筛选） ----------
+function applyMapToggles(){
+  const wrap=document.querySelector('.mapwrap');
+  if(wrap){
+    wrap.classList.toggle('hideNames',MUI.showNames===false);
+    wrap.classList.toggle('hideMarks',MUI.showMarks===false);
+  }
+  const nc=$('nameChk'), mc=$('markChk');
+  if(nc) nc.checked=MUI.showNames!==false;
+  if(mc) mc.checked=MUI.showMarks!==false;
+  if(MUI.showMarks===false) closeEntryCard();   // 标记全藏起来时，卡片也没意义
+}
 
 // ---------- 手机两枚清单按钮：可拖动，位置只存本机 ----------
 const FBTN_PAD=12, FBTN_DRAG=8;
@@ -714,6 +762,7 @@ async function initMap(){
   // 仍记录点选坐标到 picking，供清单「新增+」／「我的位置→在此新增」带入，不弹窗、不打断浏览。
   amap.on('click',function(e){
     if(Date.now()-markerClickTs<350) return;   // 点在标记上，交给标记处理
+    closeEntryCard();                          // 点空白处收起标记卡片
     if(!e||!e.lnglat) return;
     picking={lng:round6(e.lnglat.getLng()),lat:round6(e.lnglat.getLat())};
   });
@@ -1230,7 +1279,7 @@ function renderMarkers(){
       zIndex:(selected===en.id?120:100),
       title:en.name||''
     });
-    m.on('click',function(){ markerClickTs=Date.now(); selectEntry(en.id); });
+    m.on('click',function(){ markerClickTs=Date.now(); selectEntry(en.id); showEntryCard(en); });
     markers.push(m);
   });
   if(markers.length) amap.add(markers);
@@ -1279,6 +1328,75 @@ function renderList(){
   }
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+// ---------- 点标记弹出的小卡片：备注 + 最近三条计划（可改备注 / 新增计划）----------
+let cardWin=null, cardEntryId=null;
+function closeEntryCard(){
+  if(cardWin){ try{ cardWin.close(); }catch(_){} }   // 保留实例复用，别每次新建一个窗体
+  cardEntryId=null;
+}
+// 计划时间是文本（如 2026-12-05 14:30-16:50 / 2026-12-05），取日期+起始时分做排序键
+function planKey(b){
+  const m=String((b&&b.meet_time)||'').trim().match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/);
+  return m?(m[1]+' '+(m[2]||'00:00')):'';
+}
+function hexA(hex,a){
+  const h=String(hex||'').replace('#','');
+  if(!/^[0-9a-fA-F]{6}$/.test(h)) return 'rgba(148,163,184,'+a+')';
+  return 'rgba('+parseInt(h.slice(0,2),16)+','+parseInt(h.slice(2,4),16)+','+parseInt(h.slice(4,6),16)+','+a+')';
+}
+// 排序口径：未来最近的在最前 → 过去的由近及远 → 没填时间的最后
+function pickRecentPlans(rows){
+  const now=new Date(), p2=function(n){ return String(n).padStart(2,'0'); };
+  const nk=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
+  const timed=[], noTime=[];
+  (rows||[]).forEach(function(b){ (planKey(b)?timed:noTime).push(b); });
+  const future=timed.filter(function(b){ return planKey(b)>=nk; }).sort(function(a,b){ return planKey(a).localeCompare(planKey(b)); });
+  const past=timed.filter(function(b){ return planKey(b)<nk; }).sort(function(a,b){ return planKey(b).localeCompare(planKey(a)); });
+  noTime.sort(function(a,b){ return String(b.created_at||'').localeCompare(String(a.created_at||'')); });
+  return future.concat(past,noTime);
+}
+async function showEntryCard(en){
+  if(!amap||!mapReady||MUI.showMarks===false) return;
+  const ll=entryLatLng(en); if(!ll) return;
+  if(typeof AMap.InfoWindow!=='function') return;
+  cardEntryId=en.id;                       // 先占位，后点别的标记时这次渲染自动作废
+  let rows=[];
+  try{ const r=await api('listBookings',{entryId:en.id}); rows=(r&&r.rows)||[]; }catch(_){ rows=[]; }
+  if(cardEntryId!==en.id) return;
+  const all=pickRecentPlans(rows), top=all.slice(0,3);
+  const kind=en.kind||'', note=String(en.note||'').trim(), kc=kindColor(kind);
+  let ph;
+  if(!all.length){ ph='<div class="mkcard-empty">还没有计划</div>'; }
+  else{
+    ph=top.map(function(b){
+      const tt=String(b.meet_time||'').trim();
+      const sub=[b.place,b.role_name].filter(function(x){ return !!x; }).join(' · ');
+      return '<div class="mkplan"><div class="t">'+esc(tt||'未定时间')+'</div>'+(sub?'<div class="s">'+esc(sub)+'</div>':'')+'</div>';
+    }).join('');
+  }
+  const html='<div class="mkcwrap"><div class="mkcard">'+
+    '<div class="mkcard-h"><b>'+esc(en.name||'')+'</b>'+
+      (kind?'<span class="kd" style="color:'+esc(kc)+';background:'+esc(hexA(kc,.14))+'">'+esc(kind)+'</span>':'')+
+      '<button class="mkcard-x" type="button" aria-label="关闭">✕</button></div>'+
+    '<div class="mkcard-b">'+
+      '<div class="mkcard-note'+(note?'':' k')+'">'+(note?esc(note):'还没有备注')+'</div>'+
+      '<div class="mkcard-sec">最近计划'+(all.length>3?'（共 '+all.length+' 条）':'')+'</div>'+ph+
+    '</div>'+
+    '<div class="mkcard-f"><button type="button" data-card-note>改备注</button><button type="button" class="primary" data-card-plan>＋ 新增计划</button></div>'+
+  '</div></div>';
+  if(!cardWin){
+    cardWin=new AMap.InfoWindow({isCustom:true,autoMove:true,offset:(AMap.Pixel?new AMap.Pixel(0,-14):undefined)});
+  }
+  cardWin.setContent(html);
+  cardWin.open(amap,ll);
+  const box=document.querySelector('.mkcard');
+  if(!box) return;
+  box.parentNode.onclick=function(ev){ ev.stopPropagation(); };   // 卡片内的点击不要冒泡成「点地图」
+  box.querySelector('.mkcard-x').onclick=function(ev){ ev.stopPropagation(); closeEntryCard(); };
+  box.querySelector('[data-card-note]').onclick=function(ev){ ev.stopPropagation(); closeEntryCard(); openNote(en); };
+  box.querySelector('[data-card-plan]').onclick=function(ev){ ev.stopPropagation(); closeEntryCard(); openBookings(en); };
+}
+
 function selectEntry(id){ selected=id; renderMarkers(); renderList(); }
 // 点清单名字：只移动视野 + 高亮标记/清单条目；不改数据、不弹窗。手机端顺手收起抽屉让人看到地图。
 function focusEntry(id){
@@ -1782,6 +1900,10 @@ loadUI();
 initTimeSelects();
 $('autoFitChk').checked=MUI.autoFit!==false;
 applyDevice();
+// 地图上方两个显示开关（名称 / 标记），状态只存本机
+applyMapToggles();
+$('nameChk').onchange=function(){ MUI.showNames=!!this.checked; saveUI(); applyMapToggles(); };
+$('markChk').onchange=function(){ MUI.showMarks=!!this.checked; saveUI(); applyMapToggles(); };
 let rzTimer=null;
 window.addEventListener('resize',function(){
   clearTimeout(rzTimer);

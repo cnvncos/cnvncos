@@ -46,7 +46,24 @@ html[data-theme="dark"] #map image{filter:brightness(.62) saturate(.72) contrast
 .maptools button:active{transform:scale(.94)}
 .mapcredit{position:absolute;left:8px;bottom:6px;z-index:3;background:rgba(255,255,255,.76);color:#475569;font-size:10px;padding:2px 6px;border-radius:4px;pointer-events:none;line-height:1.4}
 html[data-theme="dark"] .mapcredit{background:rgba(15,23,42,.76);color:#cbd5e1}
-.mapempty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--sub);font-size:13px;text-align:center;pointer-events:none;z-index:2}
+/* 审图号平时在地图外，不压图；全屏时临时回到地图角落（规范随图可见） */
+.mapwrap .mapcredit{display:none}
+.mapwrap:fullscreen .mapcredit{display:block}
+.mapempty{background:var(--danger);color:#fff;font-size:13px;font-weight:700;text-align:center;padding:9px 12px;border-radius:9px;margin-bottom:10px;box-shadow:0 2px 8px rgba(225,29,72,.28)}
+.mapempty[hidden]{display:none}
+.searchbox{display:flex;gap:8px;align-items:center;margin:10px 0 0}
+.searchbox input{flex:1;min-width:0}
+.searchbox .btn{flex:none}
+.placePanel{margin-top:8px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;max-height:230px;overflow:auto}
+.placePanel[hidden]{display:none}
+.placeGroup{font-size:12px;font-weight:700;color:var(--sub);margin:8px 0 5px}
+.placeGroup:first-child{margin-top:0}
+.placeChips{display:flex;flex-wrap:wrap;gap:6px}
+.placeChip{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:4px 10px;font-size:12px;cursor:pointer;transition:.15s}
+.placeChip:hover{border-color:var(--brand);color:var(--brand)}
+.placeChip.hit{border-color:var(--brand);background:var(--brand);color:#fff}
+.placeNone{font-size:12px;color:var(--sub);padding:4px}
+.mapfoot{font-size:10px;color:var(--sub);text-align:right;padding-top:6px;line-height:1.5}
 .mapwrap:fullscreen{width:100vw;height:100vh;border-radius:0;background:var(--map);display:flex;align-items:center;justify-content:center}
 .mapwrap:fullscreen #map{height:100vh;width:auto;max-width:100vw}
 .mapwrap:fullscreen .maptools{top:14px;right:14px}
@@ -104,6 +121,12 @@ textarea{resize:vertical;min-height:56px}
 
   <div id="mainView" hidden>
     <div class="hint">点地图上的位置可新增妆娘；点位为人工标注，仅供参考。滚轮／双指可缩放，拖动可平移。</div>
+    <div class="searchbox">
+      <input id="placeSearch" type="search" placeholder="搜索地标，如 王府井 / 国贸 / 三里屯" autocomplete="off">
+      <button class="btn sm" id="searchClear" title="清除搜索">✕</button>
+      <button class="btn sm" id="placeToggle">可搜索地标 ▾</button>
+    </div>
+    <div class="placePanel" id="placePanel" hidden></div>
     <div class="adminbar" id="adminBar" hidden>
       <span>管理员查看：</span>
       <select id="userFilter" style="width:auto"><option value="">全部用户</option></select>
@@ -112,6 +135,7 @@ textarea{resize:vertical;min-height:56px}
     <div class="layout">
       <div class="card">
         <h3>北京市中心城区地图</h3>
+        <div class="mapempty" id="mapEmpty">还没有点位，点「加妆娘」开始</div>
         <div class="mapwrap">
           <svg id="map" viewBox="0 0 3750 3361" preserveAspectRatio="xMidYMid meet" role="img" aria-label="北京市中心城区标准地图">
             <image href="/mua/beijing.webp" x="0" y="0" width="3750" height="3361" preserveAspectRatio="none"/>
@@ -123,9 +147,9 @@ textarea{resize:vertical;min-height:56px}
             <button id="zoomReset" title="复位全图" aria-label="复位全图">全</button>
             <button id="fullscreenBtn" title="全屏显示" aria-label="全屏显示">⛶</button>
           </div>
-          <div class="mapcredit">审图号：京S(2026)037号 · 2026年版 1:9万 · 来源：天地图·北京</div>
-          <div class="mapempty" id="mapEmpty">还没有点位，点「加妆娘」开始</div>
+          <div class="mapcredit" id="mapCredit">审图号：京S(2026)037号 · 2026年版 1:9万 · 来源：天地图·北京</div>
         </div>
+        <div class="mapfoot">审图号：京S(2026)037号 · 2026年版 1:9万 · 来源：天地图·北京</div>
       </div>
       <div class="card">
         <div class="toolbar">
@@ -208,12 +232,91 @@ function zoomAt(factor,cx,cy){
   clampView(); applyView();
 }
 function zoomCenter(factor){ zoomAt(factor,view.x+view.w/2,view.y+view.h/2); }
+// 地标定位：图幅经纬度范围（城六区标准图），经纬度→图上百分比→SVG像素
+const GEO_LON0=116.05, GEO_LON1=116.70, GEO_LAT0=40.05, GEO_LAT1=39.79;
+function geoToPx(lon,lat){
+  return {x:(lon-GEO_LON0)/(GEO_LON1-GEO_LON0)*100, y:(GEO_LAT0-lat)/(GEO_LAT0-GEO_LAT1)*100};
+}
+// 定位到地标：居中并缩放到约 2-3 公里范围
+function focusPlace(p){
+  const cx=p.x/100*MAP_W, cy=p.y/100*MAP_H;
+  const targetW=MAP_W/7.5; // 约 2-3 公里
+  view.w=targetW; view.h=targetW*MAP_H/MAP_W;
+  view.x=cx-view.w/2; view.y=cy-view.h/2;
+  clampView(); applyView();
+}
 function toSvg(clientX,clientY){
   const svg=$('map'), pt=svg.createSVGPoint();
   pt.x=clientX; pt.y=clientY;
   return pt.matrixTransform(svg.getScreenCTM().inverse());
 }
 function el(tag,attrs){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; }
+
+// ---------- 可搜索地标（内置本地数据，不联网） ----------
+// 字段：[名称, 类别, 经度, 纬度]；经纬度为公开常识近似值，定位误差约1-2km
+const PLACES=[
+  // 商圈 / 购物
+  ['王府井','商圈',116.411,39.915],['国贸','商圈',116.461,39.909],['三里屯','商圈',116.455,39.937],
+  ['西单','商圈',116.374,39.907],['前门','商圈',116.397,39.899],['中关村','商圈',116.316,39.983],
+  ['望京','商圈',116.472,40.000],['五道口','商圈',116.339,39.992],['朝阳大悦城','商圈',116.527,39.929],
+  ['SKP','商圈',116.458,39.909],['合生汇','商圈',116.464,39.872],['蓝色港湾','商圈',116.470,39.942],
+  ['金融街','商圈',116.360,39.915],['崇文门','商圈',116.418,39.902],['西直门','商圈',116.354,39.940],
+  ['双井','商圈',116.458,39.888],['五棵松','商圈',116.281,39.907],['世纪金源','商圈',116.294,39.950],
+  ['首钢园','商圈',116.198,39.917],['东直门','商圈',116.435,39.941],['建国门','商圈',116.427,39.908],
+  // 景点 / 外景
+  ['天安门','景点',116.397,39.908],['故宫','景点',116.391,39.917],['鸟巢','景点',116.391,39.992],
+  ['798艺术区','景点',116.496,39.984],['颐和园','景点',116.275,40.000],['圆明园','景点',116.298,40.008],
+  ['天坛','景点',116.407,39.882],['景山','景点',116.392,39.921],['北海','景点',116.383,39.925],
+  ['雍和宫','景点',116.411,39.947],['什刹海','景点',116.386,39.940],['南锣鼓巷','景点',116.403,39.937],
+  ['五道营胡同','景点',116.409,39.945],['朝阳公园','景点',116.478,39.940],['奥森公园','景点',116.389,40.018],
+  ['玉渊潭','景点',116.308,39.948],['紫竹院','景点',116.299,39.941],['恭王府','景点',116.384,39.937],
+  ['水立方','景点',116.386,39.991],['首都博物馆','景点',116.357,39.915],
+  // 交通枢纽
+  ['北京站','交通',116.427,39.902],['北京西站','交通',116.322,39.895],['北京南站','交通',116.380,39.865],
+  ['北京北站','交通',116.354,39.942],['清河站','交通',116.339,40.041],['北京朝阳站','交通',116.487,39.973],
+  ['北京丰台站','交通',116.321,39.860],['公主坟','交通',116.307,39.908],['军事博物馆','交通',116.313,39.915],
+  ['复兴门','交通',116.360,39.912],['六里桥','交通',116.301,39.872],
+  // 高校 / 场馆
+  ['北京大学','高校',116.310,39.992],['清华大学','高校',116.326,39.999],['中国人民大学','高校',116.317,39.973],
+  ['北京师范大学','高校',116.360,39.965],['中央民族大学','高校',116.307,39.951],['中国传媒大学','高校',116.464,39.929],
+  ['北京服装学院','高校',116.423,39.968],['中央美院','高校',116.466,39.981],['北京电影学院','高校',116.365,39.972],
+  ['国家会议中心','高校',116.392,40.003],['北京展览馆','高校',116.355,39.945],['全国农展馆','高校',116.463,39.950],
+  ['首都体育馆','高校',116.316,39.950],['五棵松体育馆','高校',116.276,39.906]
+];
+const PLACE_CATS=['商圈','景点','交通','高校'];
+let activePlace=null;
+function findPlace(name){
+  const q=String(name||'').trim().toLowerCase();
+  if(!q) return null;
+  let hit=PLACES.find(function(p){ return p[0].toLowerCase()===q; });
+  if(!hit) hit=PLACES.find(function(p){ return p[0].toLowerCase().indexOf(q)>=0||q.indexOf(p[0].toLowerCase())>=0; });
+  return hit||null;
+}
+function goPlace(p){
+  if(!p) return;
+  activePlace=p[0];
+  focusPlace(geoToPx(p[2],p[3]));
+  renderPlaces();
+  const inp=$('placeSearch'); if(inp) inp.value=p[0];
+}
+function renderPlaces(){
+  const box=$('placePanel'); if(!box) return;
+  const q=String($('placeSearch').value||'').trim().toLowerCase();
+  const matched=PLACES.filter(function(p){ return !q||p[0].toLowerCase().indexOf(q)>=0; });
+  if(!matched.length){ box.innerHTML='<div class="placeNone">没有匹配的地标</div>'; return; }
+  let html='';
+  PLACE_CATS.forEach(function(cat){
+    const list=matched.filter(function(p){ return p[1]===cat; });
+    if(!list.length) return;
+    html+='<div class="placeGroup">'+cat+'</div><div class="placeChips">';
+    list.forEach(function(p){ html+='<button class="placeChip'+(activePlace===p[0]?' hit':'')+'" data-name="'+esc(p[0])+'">'+esc(p[0])+'</button>'; });
+    html+='</div>';
+  });
+  box.innerHTML=html;
+  box.querySelectorAll('.placeChip').forEach(function(b){
+    b.onclick=function(){ const p=findPlace(b.getAttribute('data-name')); if(p) goPlace(p); };
+  });
+}
 
 // ---------- 数据层：直连 PostgREST，权限由 RLS 在数据库层判定 ----------
 async function req(path,opt){
@@ -404,7 +507,20 @@ svgMap.addEventListener('wheel',function(e){
 },{passive:false});
 $('zoomIn').onclick=function(){ zoomCenter(1.4); };
 $('zoomOut').onclick=function(){ zoomCenter(1/1.4); };
-$('zoomReset').onclick=function(){ view={x:0,y:0,w:MAP_W,h:MAP_H}; applyView(); };
+$('zoomReset').onclick=function(){ view={x:0,y:0,w:MAP_W,h:MAP_H}; activePlace=null; applyView(); };
+// 地标搜索与清单
+$('placeSearch').addEventListener('input',function(){ $('placePanel').hidden=false; renderPlaces(); });
+$('placeSearch').addEventListener('keydown',function(e){
+  if(e.key==='Enter'){ const p=findPlace(this.value); if(p) goPlace(p); }
+  if(e.key==='Escape'){ this.value=''; $('placePanel').hidden=true; }
+});
+$('searchClear').onclick=function(){ $('placeSearch').value=''; activePlace=null; renderPlaces(); $('placeSearch').focus(); };
+$('placeToggle').onclick=function(){
+  const panel=$('placePanel');
+  panel.hidden=!panel.hidden;
+  if(!panel.hidden){ $('placeSearch').value=''; renderPlaces(); }
+  this.textContent=panel.hidden?'可搜索地标 ▾':'收起地标 ▴';
+};
 $('fullscreenBtn').onclick=function(){
   var wrap=document.querySelector('.mapwrap');
   if(document.fullscreenElement){ if(document.exitFullscreen) document.exitFullscreen(); }

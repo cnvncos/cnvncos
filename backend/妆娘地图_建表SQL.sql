@@ -26,6 +26,7 @@ create table if not exists mua_entries (
   py real not null,               -- 旧：静态底图上的纵向百分比 0~100
   lng numeric(10,7),              -- 2026-12-01 新增：经度，GCJ-02（高德/腾讯坐标系），在线地图点位用
   lat numeric(10,7),              -- 2026-12-01 新增：纬度，GCJ-02
+  addr text not null default '',  -- 2026-12-01 新增：高德地址（完整门牌地址，逆地理编码/POI 搜索自动带出）
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -53,6 +54,10 @@ create index if not exists idx_mua_bookings_user on mua_bookings(user_id);
 --    坐标系统一用 GCJ-02（高德/腾讯），入库前由前端从 WGS84 转换，不要存 WGS84 原值。
 alter table mua_entries add column if not exists lng numeric(10,7);
 alter table mua_entries add column if not exists lat numeric(10,7);
+
+-- 5. 2026-12-01 增量：高德地址列（已在线上执行，幂等，可重复跑）
+--    背景：搜索与地址改用高德在线服务，addr 存完整门牌地址，area 存所属区（均自动带出，可手改）。
+alter table mua_entries add column if not exists addr text not null default '';
 
 -- 核对
 select tool_id, name, enabled_for_all from tools order by tool_id;

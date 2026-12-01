@@ -84,3 +84,35 @@ create index if not exists idx_mua_stars_entry on mua_stars(entry_id);
 -- 核对
 select column_name from information_schema.columns where table_schema='public' and table_name='mua_entries' and column_name='note';
 select tablename, policyname from pg_policies where tablename='mua_stars' order by policyname;
+
+-- 7. 2026-12-02 增量：标记种类
+--    每个标记归属一个种类（文本，跟条目走云端）；种类选项表是每人一套，RLS 只认本人。
+--    内置四种由前端首次进入时幂等初始化，之后可改名/改色/删除（用户拍板「都能删改」）。
+--    删除种类时标记上的 kind 文本保留，不丢数据（前端会提示引用数）。
+alter table mua_entries add column if not exists kind text not null default '';
+
+create table if not exists mua_kinds (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  name text not null,
+  color text not null default '#6366f1',
+  sort int not null default 0,
+  created_at timestamptz not null default now(),
+  unique (user_id, name)
+);
+alter table mua_kinds enable row level security;
+-- 个人种类：只认本人，管理员也看不到别人的种类表（与 mua_stars 相同口径）
+drop policy if exists mua_kinds_read on mua_kinds;
+create policy mua_kinds_read on mua_kinds for select to authenticated using (user_id = auth.uid());
+drop policy if exists mua_kinds_insert on mua_kinds;
+create policy mua_kinds_insert on mua_kinds for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists mua_kinds_update on mua_kinds;
+create policy mua_kinds_update on mua_kinds for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists mua_kinds_delete on mua_kinds;
+create policy mua_kinds_delete on mua_kinds for delete to authenticated using (user_id = auth.uid());
+create index if not exists idx_mua_kinds_user on mua_kinds(user_id);
+
+-- 核对
+select column_name from information_schema.columns where table_schema='public' and table_name='mua_entries' and column_name='kind';
+select tablename, policyname from pg_policies where tablename='mua_kinds' order by policyname;

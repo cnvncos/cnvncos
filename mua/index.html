@@ -54,7 +54,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 #map[hidden]{display:none}
 .mk{width:18px;height:18px;border-radius:50%;background:var(--danger);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer;transition:transform .12s}
 .mk:hover{transform:scale(1.3)}
-.mk.sel{background:var(--brand);transform:scale(1.35);box-shadow:0 0 0 3px rgba(99,102,241,.35)}
+/* 选中高亮不再改 background：圆点颜色由种类决定（inline style），改背景会覆盖种类色 */
+.mk.sel{transform:scale(1.35);box-shadow:0 0 0 3px rgba(99,102,241,.55),0 1px 4px rgba(0,0,0,.35)}
 /* 星标标记：地图标记用金色星号代替圆点，一眼区分 */
 .mk.star{width:24px;height:24px;border:0;border-radius:0;background:transparent;color:#f59e0b;font-size:24px;line-height:24px;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 1px #fff;box-shadow:none}
 .mk.star.sel{transform:scale(1.3);color:#fbbf24;text-shadow:0 0 0 2px rgba(99,102,241,.5),0 1px 3px rgba(0,0,0,.55)}
@@ -132,6 +133,23 @@ textarea{resize:vertical;min-height:56px}
 .entrymenu[hidden]{display:none}
 .entrymenu button{border:0;background:transparent;color:var(--text);text-align:left;padding:6px 9px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit}
 .entrymenu button:hover{background:rgba(99,102,241,.1);color:var(--brand)}
+/* 2026-12-02 种类：清单小标签 + 种类管理弹窗 */
+.entry .kd{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:1.2;padding:2px 6px;border-radius:5px;margin-top:3px;cursor:pointer;border:1px solid transparent}
+.entry .kd:hover{filter:brightness(1.08)}
+.entry .kd i{width:7px;height:7px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.kindrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.kindrow:last-child{border-bottom:0}
+.kindrow .kn{flex:1;font-size:13px}
+.kindrow input[type=color]{width:32px;height:28px;padding:0;border:1px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer;flex:0 0 auto}
+.kindrow .btn{padding:4px 8px;font-size:12px}
+.kindpick{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.kindpick button{display:flex;align-items:center;gap:8px;text-align:left;padding:9px 11px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;font-size:13px;cursor:pointer;font-family:inherit}
+.kindpick button:hover{border-color:var(--brand)}
+.kindpick i{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.kindmgradd{display:flex;gap:8px;margin-top:10px}
+.kindmgradd input[type=text]{flex:1;min-width:0}
+.kindmgradd input[type=color]{width:38px;height:34px;padding:0;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer;flex:0 0 auto}
+.kindmgradd .btn{white-space:nowrap;flex:0 0 auto;padding:8px 14px}
 .entrymenu button.danger{color:var(--danger)}
 .entrymenu button.danger:hover{background:rgba(225,29,72,.1)}
 .entry .nt{font-size:12px;color:var(--sub);margin-top:4px;line-height:1.45;white-space:normal}
@@ -268,6 +286,8 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
         </div>
         <div class="filters">
           <select id="areaFilter" aria-label="按地区筛选"><option value="">全部地区</option></select>
+          <select id="kindFilter" aria-label="按种类筛选"><option value="">全部种类</option></select>
+          <button class="btn sm" id="kindMgrBtn" type="button" title="管理标记种类">种类⚙</button>
           <label title="只显示我加了星标的标记"><input type="checkbox" id="starFilter"> 只看星标</label>
         </div>
         <div id="entryList"></div>
@@ -280,11 +300,37 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
 <button class="mobileMask" id="mobileMask" type="button" aria-label="收起清单"></button>
 <button class="drawerArrow" id="drawerArrow" type="button" aria-label="收起清单">‹</button>
 
+<!-- 点清单种类标签：快速设置种类 -->
+<div class="mask" id="kindPickMask" hidden>
+  <div class="modal" style="max-width:360px">
+    <h3 id="kindPickTitle">设置种类</h3>
+    <div class="kindpick" id="kindPickList"></div>
+    <div class="mfoot"><button class="btn" id="kindPickCancel">取消</button></div>
+  </div>
+</div>
+
+<!-- 种类管理：增删改名改色 -->
+<div class="mask" id="kindMgrMask" hidden>
+  <div class="modal" style="max-width:460px">
+    <h3>种类管理</h3>
+    <div class="hint">首次进入已为你建好四种，可自由改名、改色、删除。删除后已有标记仍保留原种类名。</div>
+    <div id="kindMgrList"></div>
+    <div class="kindmgradd">
+      <input type="text" id="newKindName" maxlength="20" placeholder="新种类名称，如 摄影棚">
+      <input type="color" id="newKindColor" value="#8b5cf6" title="新种类颜色" aria-label="新种类颜色">
+      <button class="btn primary" id="newKindAdd" type="button">新增</button>
+    </div>
+    <div class="msg" id="kindMgrMsg"></div>
+    <div class="mfoot"><button class="btn" id="kindMgrClose">关闭</button></div>
+  </div>
+</div>
+
 <!-- 标记编辑 -->
 <div class="mask" id="entryMask" hidden>
   <div class="modal">
     <h3 id="entryTitle">新增标记</h3>
     <div class="field"><label>标记名称</label><input id="fName" maxlength="40"></div>
+    <div class="field"><label>种类</label><select id="fKind"><option value="">未分类</option></select></div>
     <div class="field"><label>地址（点地图选点或搜索地点后自动带出，可手动修改）</label><input id="fAddr" maxlength="120" placeholder="如 北京市朝阳区工体北路甲2号"></div>
     <div class="field"><label>服务区域（自动带出，可修改）</label><input id="fArea" maxlength="40" placeholder="如 朝阳区"></div>
     <div class="field"><label>地图位置（点地图选点，或直接改经纬度）</label>
@@ -354,6 +400,24 @@ const Cal=window.Cal;
 let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='', loadErr='';
 // 2026-12-01 列表增强：个人星标 / 地区筛选 / 星标筛选 / ⋯ 菜单 / 撤回栈
 let stars=new Set(), areaFilter='', starOnly=false, openMenuId=null, noting=null;
+// 2026-12-02 种类：个人种类列表（云端，换设备同步）；内置四种首次进入幂等初始化
+let kinds=[], kindFilter='', pickingKindEntry=null;
+const DEFAULT_KINDS=[
+  {name:'妆娘',color:'#e11d48'},
+  {name:'漫展地点',color:'#6366f1'},
+  {name:'外景地',color:'#10b981'},
+  {name:'棚拍地',color:'#f59e0b'}
+];
+function uuid(){
+  try{ if(crypto&&crypto.randomUUID) return crypto.randomUUID(); }catch(_){}
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){
+    const r=Math.random()*16|0, v=(c==='x')?r:(r&3|8); return v.toString(16);
+  });
+}
+function kindColor(name){
+  const k=kinds.find(function(x){return x.name===name;});
+  return k?k.color:'#94a3b8';
+}
 
 // ---------- 全屏弹窗挂载 ----------
 // 全屏元素之外的 fixed 弹窗看不见；把弹窗临时挂进全屏地图容器即可保持全屏，关闭后归位 body。
@@ -944,7 +1008,7 @@ async function api(action,x){
     return {rows:rows||[]};
   }
   if(action==='listEntries'){
-    let q='mua_entries?select=id,user_id,name,area,addr,note,px,py,lng,lat,created_at,updated_at&order=created_at.desc';
+    let q='mua_entries?select=id,user_id,name,kind,area,addr,note,px,py,lng,lat,created_at,updated_at&order=created_at.desc';
     if(isAdmin&&x.viewerId) q+='&user_id=eq.'+enc(x.viewerId);
     const rows=await req(q);
     return {rows:rows||[]};
@@ -955,7 +1019,7 @@ async function api(action,x){
     return {row:rows&&rows[0]};
   }
   if(action==='updateEntry'){
-    await req('mua_entries?id=eq.'+enc(x.id),{method:'PATCH',body:{name:x.name,note:x.note||'',area:x.area,addr:x.addr,px:x.px,py:x.py,lng:x.lng,lat:x.lat,updated_at:new Date().toISOString()}});
+    await req('mua_entries?id=eq.'+enc(x.id),{method:'PATCH',body:{name:x.name,kind:x.kind||'',note:x.note||'',area:x.area,addr:x.addr,px:x.px,py:x.py,lng:x.lng,lat:x.lat,updated_at:new Date().toISOString()}});
     return {ok:true};
   }
   if(action==='updateNote'){
@@ -964,6 +1028,26 @@ async function api(action,x){
   }
   if(action==='deleteEntry'){
     await req('mua_entries?id=eq.'+enc(x.id),{method:'DELETE'});
+    return {ok:true};
+  }
+  // 个人种类表：每人一套，RLS 只认本人；标记上的 kind 是文本，跟条目走云端
+  if(action==='listKinds'){
+    const a=Cal.getAcc();
+    const rows=await req('mua_kinds?select=id,name,color,sort&user_id=eq.'+enc(a.uid)+'&order=sort.asc,created_at.asc');
+    return {rows:rows||[]};
+  }
+  if(action==='addKind'){
+    const a=Cal.getAcc();
+    // id 由前端生成，保证撤回/重做时同一条种类记录 id 稳定
+    const rows=await req('mua_kinds',{method:'POST',prefer:'return=representation',body:{id:x.id||uuid(),user_id:a.uid,name:x.name,color:x.color||'#6366f1',sort:x.sort||0}});
+    return {row:rows&&rows[0]};
+  }
+  if(action==='updateKind'){
+    await req('mua_kinds?id=eq.'+enc(x.id),{method:'PATCH',body:{name:x.name,color:x.color,sort:x.sort}});
+    return {ok:true};
+  }
+  if(action==='deleteKind'){
+    await req('mua_kinds?id=eq.'+enc(x.id),{method:'DELETE'});
     return {ok:true};
   }
   // 个人星标：只读写自己的那一行，RLS 保证别人看不到
@@ -1014,6 +1098,7 @@ async function init(){
     catch(e){ $('adminBar').hidden=true; }            // 只收起管理员栏，其余功能照常
   }
   await loadStars();
+  await loadKinds();
   await loadEntries();
   updateHistBtns();
   initMap();   // 地图懒加载：容器显示后再初始化，未登录不消耗配额
@@ -1040,15 +1125,47 @@ async function loadEntries(){
     const r=await api('listEntries',{viewerId:curUserFilter});
     entries=r.rows||[]; loadErr='';
     $('listTitle').textContent=title;
-    rebuildAreaOptions(); closeMenus();
+    rebuildAreaOptions(); rebuildKindOptions(); closeMenus();
     renderMarkers(); renderList(); fitToEntries();
   }catch(e){
     // 失败必须说清楚，不能显示成「还没有点位」这种假空态
     entries=[]; loadErr=Cal.friendly(e);
     $('listTitle').textContent=title;
-    rebuildAreaOptions(); closeMenus();
+    rebuildAreaOptions(); rebuildKindOptions(); closeMenus();
     renderMarkers(); renderList();
   }
+}
+// 个人种类：首次进入幂等初始化四种；用户之后删光也不会自动重建（靠本机标记判断）
+const KINIT_KEY='mua_kinds_init_v1';
+async function loadKinds(){
+  let rows=[];
+  try{ rows=(await api('listKinds')).rows||[]; }
+  catch(e){ kinds=[]; rebuildKindOptions(); return; }  // 种类失败不拦住地图
+  let initialized=false;
+  try{ initialized=localStorage.getItem(KINIT_KEY)==='1'; }catch(_){}
+  if(!rows.length&&!initialized){
+    for(let i=0;i<DEFAULT_KINDS.length;i++){
+      try{ await api('addKind',{name:DEFAULT_KINDS[i].name,color:DEFAULT_KINDS[i].color,sort:i}); }catch(_){}
+    }
+    try{ rows=(await api('listKinds')).rows||[]; }catch(_){ rows=[]; }
+  }
+  if(rows.length||initialized){ try{ localStorage.setItem(KINIT_KEY,'1'); }catch(_){} }
+  kinds=rows;
+  rebuildKindOptions();
+}
+// 种类下拉：筛选里保留「已删种类但标记仍在用」的名字，避免筛不掉；编辑表单只列当前可选项
+function rebuildKindOptions(){
+  const f=$('kindFilter'), cur=kindFilter;
+  const names=kinds.map(function(k){return k.name;});
+  (entries||[]).forEach(function(en){ if(en.kind&&names.indexOf(en.kind)<0) names.push(en.kind); });
+  names.sort(function(a,b){ return a.localeCompare(b,'zh-CN'); });
+  if(f){
+    f.innerHTML='<option value="">全部种类</option>'+names.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join('');
+    f.value=(cur&&names.indexOf(cur)>=0)?cur:'';
+    kindFilter=f.value;
+  }
+  const s=$('fKind');
+  if(s) s.innerHTML='<option value="">未分类</option>'+kinds.map(function(k){return '<option value="'+esc(k.name)+'">'+esc(k.name)+'</option>';}).join('');
 }
 // 地区下拉从当前列表自动去重生成；筛选条件本身保持不动
 function rebuildAreaOptions(){
@@ -1061,6 +1178,7 @@ function rebuildAreaOptions(){
 function visibleEntries(){
   return entries.filter(function(en){
     if(areaFilter&&(en.area||'')!==areaFilter) return false;
+    if(kindFilter&&(en.kind||'')!==kindFilter) return false;
     if(starOnly&&!stars.has(en.id)) return false;
     return true;
   });
@@ -1074,6 +1192,7 @@ function closeMenus(){
   openMenuId=null;
 }
 $('areaFilter').onchange=function(){ areaFilter=this.value; renderMarkers(); renderList(); fitToEntries(); };
+$('kindFilter').onchange=function(){ kindFilter=this.value; renderMarkers(); renderList(); fitToEntries(); };
 $('starFilter').onchange=function(){ starOnly=!!this.checked; renderMarkers(); renderList(); fitToEntries(); };
 document.addEventListener('click',function(e){
   if(openMenuId&&!e.target.closest('.entrymenu')&&!e.target.closest('[data-more]')) closeMenus();
@@ -1106,7 +1225,8 @@ function renderMarkers(){
       position:ll,
       anchor:'center',
       // 名字常驻显示在标记旁（不用悬停）；星标标记用星号代替圆点。高德 content 是纯 HTML，名字必须转义
-      content:'<div class="mkname"><i class="mk'+(stars.has(en.id)?' star':'')+(selected===en.id?' sel':'')+'"></i><span>'+esc(en.name)+'</span></div>',
+      // 星标仍用金色 ★；普通圆点按种类着色（未分类用灰色）
+      content:'<div class="mkname"><i class="mk'+(stars.has(en.id)?' star':'')+(selected===en.id?' sel':'')+'"'+(stars.has(en.id)?'':' style="background:'+kindColor(en.kind)+'"')+'></i><span>'+esc(en.name)+'</span></div>',
       zIndex:(selected===en.id?120:100),
       title:en.name||''
     });
@@ -1131,12 +1251,14 @@ function renderList(){
       '<button class="btn sm" data-note>备注</button>'+
       '<button class="btn sm" data-more title="更多操作（改 / 删）" aria-label="更多操作">⋯</button>'+
       '</div>'+
-      '<div class="entrymenu" hidden><button type="button" data-edit>改</button><button type="button" class="danger" data-del>删</button></div>'+
+      '<div class="entrymenu" hidden><button type="button" data-setkind>设置种类</button><button type="button" data-edit>改</button><button type="button" class="danger" data-del>删</button></div>'+
       '<div class="nm" data-goto="1" title="点击定位到该点位">'+esc(en.name)+'</div>'+
+      (en.kind?'<div class="kd" data-kind title="点击设置种类"><i style="background:'+esc(kindColor(en.kind))+'"></i>'+esc(en.kind)+'</div>':'<div class="kd" data-kind title="点击设置种类" style="color:var(--sub)">＋ 设置种类</div>')+
       (en.area?'<div class="ar">'+esc(en.area)+'</div>':'')+
       (en.addr?'<div class="ad" title="'+esc(en.addr)+'">'+esc(en.addr)+'</div>':'')+
       (en.note?'<div class="nt">备注：'+esc(en.note)+'</div>':'');
     d.querySelector('[data-goto]').onclick=function(ev){ ev.stopPropagation(); focusEntry(en.id); };
+    d.querySelector('[data-kind]').onclick=function(ev){ ev.stopPropagation(); openKindPick(en); };
     d.querySelector('[data-star]').onclick=function(ev){ ev.stopPropagation(); toggleStar(en); };
     d.querySelector('[data-book]').onclick=function(ev){ ev.stopPropagation(); openBookings(en); };
     d.querySelector('[data-note]').onclick=function(ev){ ev.stopPropagation(); openNote(en); };
@@ -1147,6 +1269,7 @@ function renderList(){
       if(!was){ menu.hidden=false; openMenuId=en.id; }
     };
     d.querySelector('[data-edit]').onclick=function(ev){ ev.stopPropagation(); closeMenus(); openEntry(en); };
+    d.querySelector('[data-setkind]').onclick=function(ev){ ev.stopPropagation(); closeMenus(); openKindPick(en); };
     d.querySelector('[data-del]').onclick=function(ev){ ev.stopPropagation(); closeMenus(); delEntry(en); };
     box.appendChild(d);
   });
@@ -1209,9 +1332,15 @@ function pushOp(label,steps){
   if(undoStack.length>30) undoStack.shift();
   redoStack.length=0; saveHist(); updateHistBtns();
 }
-// t: entry / booking / star。row=正向结果，old=反向结果；星标只有开/关
+// t: entry / booking / star / kind。row=正向结果，old=反向结果；星标只有开/关
 async function doStep(s,forward){
   const row=forward?s.after:s.before, old=forward?s.before:s.after;
+  if(s.t==='kind'){
+    if(row&&!old) await api('addKind',{id:row.id,name:row.name,color:row.color,sort:row.sort});
+    else if(!row&&old) await api('deleteKind',{id:old.id});
+    else if(row&&old) await api('updateKind',row);
+    return;
+  }
   if(s.t==='star'){
     const on=forward?!!s.on:!s.on;
     if(on) await api('addStar',{entryId:s.eid}); else await api('delStar',{entryId:s.eid});
@@ -1237,7 +1366,7 @@ async function undo(){
   try{
     await applyOp(op,false);
     redoStack.push(op);
-    await loadStars(); await loadEntries();
+    await loadStars(); await loadKinds(); await loadEntries();
     if(!$('bookMask').hidden&&curEntry) await loadBookings();
   }catch(e){
     undoStack.push(op);
@@ -1251,7 +1380,7 @@ async function redo(){
   try{
     await applyOp(op,true);
     undoStack.push(op);
-    await loadStars(); await loadEntries();
+    await loadStars(); await loadKinds(); await loadEntries();
     if(!$('bookMask').hidden&&curEntry) await loadBookings();
   }catch(e){
     redoStack.push(op);
@@ -1301,7 +1430,7 @@ document.addEventListener('fullscreenchange',function(){
   if(on) enterFsLayout();
   else{
     leaveFsLayout();
-    ['entryMask','bookMask','noteMask'].forEach(detachModal);
+    ['entryMask','bookMask','noteMask','kindPickMask','kindMgrMask'].forEach(detachModal);
   }
   // 进出全屏后容器尺寸变了，必须让 SDK 重算，否则出灰块；悬浮按钮按新容器比例夹回
   setTimeout(function(){
@@ -1321,6 +1450,98 @@ async function toggleStar(en){
     renderMarkers(); renderList();
   }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
 }
+
+// ---------- 标记种类（个人种类表 + 标记上的 kind 文本）----------
+function openKindPick(en){
+  pickingKindEntry=en; msg('kindMgrMsg','');
+  attachModal('kindPickMask');
+  $('kindPickTitle').textContent='设置种类 · '+en.name;
+  const box=$('kindPickList'); box.innerHTML='';
+  const opts=kinds.map(function(k){ return {name:k.name,color:k.color}; });
+  if(en.kind&&!opts.some(function(o){return o.name===en.kind;})) opts.push({name:en.kind,color:'#94a3b8'});
+  opts.push({name:'',color:'#94a3b8'});
+  opts.forEach(function(o){
+    const b=document.createElement('button'); b.type='button';
+    b.innerHTML='<i style="background:'+esc(o.color)+'"></i><span>'+(o.name?esc(o.name):'未分类')+'</span>'+(en.kind===o.name?' ✓':'');
+    b.onclick=function(){ setEntryKind(en,o.name); };
+    box.appendChild(b);
+  });
+  $('kindPickMask').hidden=false;
+}
+$('kindPickCancel').onclick=function(){ $('kindPickMask').hidden=true; detachModal('kindPickMask'); };
+async function setEntryKind(en,name){
+  const before=Object.assign({},en);
+  const after=Object.assign({},before,{kind:name||'',updated_at:new Date().toISOString()});
+  try{
+    await api('updateEntry',after);
+    pushOp('设置「'+en.name+'」种类为「'+(name||'未分类')+'」',[{t:'entry',before:before,after:after}]);
+    const i=entries.findIndex(function(x){return x.id===en.id;}); if(i>=0) entries[i]=after;
+    $('kindPickMask').hidden=true; detachModal('kindPickMask');
+    renderMarkers(); renderList();
+  }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
+}
+function renderKindMgr(){
+  const box=$('kindMgrList'); if(!box) return; box.innerHTML='';
+  if(!kinds.length){ box.innerHTML='<div class="hint">还没有种类，在下面新增一个吧。</div>'; return; }
+  kinds.forEach(function(k){
+    const row=document.createElement('div'); row.className='kindrow';
+    row.innerHTML='<input type="color" value="'+esc(k.color)+'" title="改颜色" aria-label="颜色">'+
+      '<span class="kn">'+esc(k.name)+'</span>'+
+      '<button class="btn" data-ren type="button">改名</button>'+
+      '<button class="btn danger" data-del type="button">删除</button>';
+    row.querySelector('input[type=color]').onchange=function(ev){ changeKind(k,{color:ev.target.value}); };
+    row.querySelector('[data-ren]').onclick=function(){
+      const nn=prompt('把种类「'+k.name+'」改名为：',k.name);
+      if(nn===null) return;
+      const n=nn.trim(); if(!n) return alert('名字不能为空');
+      if(kinds.some(function(x){return x.name===n&&x.id!==k.id;})) return alert('已存在同名种类');
+      if(n!==k.name) changeKind(k,{name:n});
+    };
+    row.querySelector('[data-del]').onclick=function(){ removeKind(k); };
+    box.appendChild(row);
+  });
+}
+async function changeKind(k,patch){
+  const before=Object.assign({},k), after=Object.assign({},k,patch);
+  const steps=[{t:'kind',before:before,after:after}];
+  if(patch.name&&patch.name!==k.name){
+    entries.forEach(function(en){
+      if(en.kind===k.name){
+        const b=Object.assign({},en);
+        steps.push({t:'entry',before:b,after:Object.assign({},b,{kind:patch.name,updated_at:new Date().toISOString()})});
+      }
+    });
+  }
+  try{
+    await api('updateKind',after);
+    for(let i=1;i<steps.length;i++) await api('updateEntry',steps[i].after);
+    pushOp((patch.name?'改名种类':'改种类颜色')+'「'+k.name+'」',steps);
+    await loadKinds(); await loadEntries(); renderKindMgr();
+  }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
+}
+async function removeKind(k){
+  const used=entries.filter(function(e){return e.kind===k.name;}).length;
+  if(!confirm('确认删除种类「'+k.name+'」？'+(used?'已有 '+used+' 个标记使用这个种类，删除后它们会保留原种类名。':''))) return;
+  try{
+    await api('deleteKind',{id:k.id});
+    pushOp('删除种类「'+k.name+'」',[{t:'kind',before:Object.assign({},k),after:null}]);
+    await loadKinds(); await loadEntries(); renderKindMgr();
+  }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
+}
+$('kindMgrBtn').onclick=function(){ attachModal('kindMgrMask'); msg('kindMgrMsg',''); renderKindMgr(); $('kindMgrMask').hidden=false; };
+$('kindMgrClose').onclick=function(){ $('kindMgrMask').hidden=true; detachModal('kindMgrMask'); };
+$('newKindAdd').onclick=async function(){
+  const name=$('newKindName').value.trim();
+  if(!name) return msg('kindMgrMsg','请填写种类名称');
+  if(kinds.some(function(k){return k.name===name;})) return msg('kindMgrMsg','已存在同名种类');
+  const row={id:uuid(),name:name,color:$('newKindColor').value||'#6366f1',sort:kinds.length};
+  try{
+    await api('addKind',row);
+    pushOp('新增种类「'+name+'」',[{t:'kind',before:null,after:row}]);
+    $('newKindName').value='';
+    await loadKinds(); await loadEntries(); renderKindMgr(); msg('kindMgrMsg','已新增',true);
+  }catch(e){ msg('kindMgrMsg',Cal.friendly(e)); }
+};
 
 // ---------- 标记备注（跟条目走）----------
 function openNote(en){
@@ -1361,6 +1582,12 @@ function openEntry(en){
   $('fName').value=en?en.name:'';
   $('fAddr').value=en?(en.addr||''):'';
   $('fArea').value=en?(en.area||''):'';
+  // 种类：已删除但仍被该标记使用的名字补一个临时选项，避免一编辑就丢
+  const fk=$('fKind'), cur=en?(en.kind||''):'';
+  if(cur&&!kinds.some(function(k){return k.name===cur;})){
+    const o=document.createElement('option'); o.value=cur; o.textContent=cur+'（已删种类）'; fk.appendChild(o);
+  }
+  fk.value=cur;
   addrDirty=false; areaDirty=false;
   // 没选过点就留空并提示，不再默认填天安门（否则用户不检查直接保存会存错位置）
   var ll=en?entryLatLng(en):(picking?[picking.lng,picking.lat]:null);
@@ -1387,21 +1614,21 @@ $('entrySave').onclick=async function(){
   if(!name) return msg('entryMsg','请填写标记名称');
   const lng=round6(Number($('fLng').value)), lat=round6(Number($('fLat').value));
   if(!isFinite(lng)||!isFinite(lat)||!lng||!lat) return msg('entryMsg','请先在地图上点选位置');
-  const addr=$('fAddr').value.trim(), area=$('fArea').value.trim();
+  const addr=$('fAddr').value.trim(), area=$('fArea').value.trim(), kind=$('fKind').value||'';
   // px/py 是旧兼容字段（表里 NOT NULL），按图幅近似反算，仅当历史数据用，渲染不再读取
   const compat=lngToPxCompat(lng,lat);
   this.disabled=true;
   try{
     if(editing){
       const before=Object.assign({},editing);
-      const after=Object.assign({},before,{name:name,note:editing.note||'',area:area,addr:addr,px:compat.px,py:compat.py,lng:lng,lat:lat,updated_at:new Date().toISOString()});
+      const after=Object.assign({},before,{name:name,kind:kind,note:editing.note||'',area:area,addr:addr,px:compat.px,py:compat.py,lng:lng,lat:lat,updated_at:new Date().toISOString()});
       await api('updateEntry',after);
       pushOp('修改标记「'+name+'」',[{t:'entry',before:before,after:after}]);
       const idx=entries.findIndex(function(x){return x.id===editing.id;});
       if(idx>=0) entries[idx]=after;
     }else{
       const a=Cal.getAcc();
-      const row={user_id:a.uid,name:name,note:'',area:area,addr:addr,px:compat.px,py:compat.py,lng:lng,lat:lat};
+      const row={user_id:a.uid,name:name,kind:kind,note:'',area:area,addr:addr,px:compat.px,py:compat.py,lng:lng,lat:lat};
       const r=await api('addEntry',{row:row});
       const after=Object.assign({},row,r.row||{});
       pushOp('新增标记「'+name+'」',[{t:'entry',before:null,after:after}]);

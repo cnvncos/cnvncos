@@ -97,8 +97,9 @@ select,input,textarea{width:100%;border:1px solid var(--line);background:var(--b
 textarea{resize:vertical;min-height:56px}
 .field{margin-bottom:10px}
 .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
-.timesel{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.timesel select{width:auto;flex:1 1 62px;min-width:58px;padding:7px 6px}
+.timesel{display:flex;gap:5px;align-items:center;flex-wrap:nowrap}
+.timesel select{width:auto;flex:1 1 40px;min-width:42px;padding:7px 3px;font-size:12px}
+.timesel.end select{flex:0 1 96px}
 .timesel select:disabled{opacity:.45}
 .timesel span{font-size:12px;color:var(--sub);flex:0 0 auto}
 .entry{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;cursor:default;transition:.15s;position:relative}
@@ -122,8 +123,10 @@ textarea{resize:vertical;min-height:56px}
 .filters select{width:auto;flex:1 1 100px;min-width:90px;padding:5px 7px;font-size:12px}
 .filters label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
 .filters input[type=checkbox]{width:auto;margin:0;accent-color:var(--brand)}
-.histbtn{padding:5px 8px;font-size:12px}
+.histbar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.histbtn{padding:8px 14px;font-size:13px;min-height:36px;font-weight:600}
 .histbtn:disabled{opacity:.4;cursor:default}
+.tlabel{flex:0 0 30px;color:var(--sub);font-size:12px;white-space:nowrap}
 .booking{border-left:3px solid var(--brand);padding:8px 10px;margin-bottom:7px;background:var(--bg);border-radius:0 8px 8px 0;font-size:13px}
 .booking .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:3px}
 .booking .k{color:var(--sub)}
@@ -159,6 +162,18 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
 @media(max-width:820px){
   .brand{font-size:18px}
   #map{height:420px}
+}
+/* 窄屏弹窗里五个下拉要挤进一行：缩短选项文字后仍要压缩间距与字号 */
+@media(max-width:420px){
+  .timesel{gap:4px}
+  .timesel select{min-width:32px;flex:1 1 30px;padding:6px 2px;font-size:11px}
+  .timesel select:first-of-type{min-width:38px;flex:1.2 1 38px}  /* 年份四位数字，别被截成 20 */
+  .timesel:not(.end) select:nth-of-type(4){min-width:36px}       /* 「全天」两个字别被截成「全」 */
+  .timesel span{font-size:11px}
+  .tlabel{flex-basis:26px}
+}
+@media(max-width:360px){
+  .timesel{flex-wrap:wrap}
 }
 </style>
 </head>
@@ -200,6 +215,10 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
             <h3>北京市中心城区地图</h3>
             <label class="autofit" title="勾选后，地图自动滑到妆娘所在的区域；取消则保持当前视野"><input type="checkbox" id="autoFitChk" checked> 自动定位</label>
           </div>
+          <div class="histbar">
+            <button class="btn histbtn" id="undoBtn" disabled title="撤回上一步操作">↩ 撤回</button>
+            <button class="btn histbtn" id="redoBtn" disabled title="恢复刚撤回的操作">↪ 重做</button>
+          </div>
           <div class="mapempty" id="mapEmpty">还没有点位，点地图空白处或「新增+」开始</div>
           <div class="mapwrap">
             <div id="map" role="application" aria-label="北京市中心城区在线地图"></div>
@@ -223,8 +242,6 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
         <div class="sidehead">
           <span class="sidetitle" id="listTitle">我的妆娘</span>
           <span class="grow"></span>
-          <button class="btn sm histbtn" id="undoBtn" disabled title="撤回上一步操作">↩</button>
-          <button class="btn sm histbtn" id="redoBtn" disabled title="恢复刚撤回的操作">↪</button>
           <button class="btn sm" id="addBtn2" hidden>新增+</button>
           <button class="dragbtn" id="widthDrag" type="button" title="按住左右拖动，调节清单宽度">↔</button>
           <button class="dragbtn ns" id="heightDrag" type="button" title="按住上下拖动，调节清单高度">↕</button>
@@ -272,13 +289,17 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
     <div id="bookList"></div>
     <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
     <h4 id="bookFormTitle" style="margin:0 0 8px;font-size:14px">新增一条</h4>
-    <div class="field"><label>时间（年月日必填；时分不选 = 全天）</label>
-      <div class="timesel">
-        <select id="bYear" aria-label="年"></select><span>年</span>
-        <select id="bMonth" aria-label="月"></select><span>月</span>
-        <select id="bDay" aria-label="日"></select><span>日</span>
-        <select id="bHour" aria-label="时"></select><span>时</span>
-        <select id="bMin" aria-label="分"></select><span>分</span>
+    <div class="field"><label>时间（起始：年月日必填，时分不选＝全天；结束：只选时分，可留空）</label>
+      <div class="timesel"><span class="tlabel">起始</span>
+        <select id="bYear" aria-label="开始年"></select><span>年</span>
+        <select id="bMonth" aria-label="开始月"></select><span>月</span>
+        <select id="bDay" aria-label="开始日"></select><span>日</span>
+        <select id="bHour" aria-label="开始时"></select><span>时</span>
+        <select id="bMin" aria-label="开始分"></select><span>分</span>
+      </div>
+      <div class="timesel end" style="margin-top:6px"><span class="tlabel">结束</span>
+        <select id="bEH" aria-label="结束时"></select><span>时</span>
+        <select id="bEM" aria-label="结束分"></select><span>分</span>
       </div>
     </div>
     <div class="field"><label>地点</label><input id="bPlace" maxlength="80" placeholder="如 国贸某酒店"></div>
@@ -313,6 +334,19 @@ const Cal=window.Cal;
 let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='', loadErr='';
 // 2026-12-01 列表增强：个人星标 / 地区筛选 / 星标筛选 / ⋯ 菜单 / 撤回栈
 let stars=new Set(), areaFilter='', starOnly=false, openMenuId=null, noting=null;
+
+// ---------- 全屏弹窗挂载 ----------
+// 全屏元素之外的 fixed 弹窗看不见；把弹窗临时挂进全屏地图容器即可保持全屏，关闭后归位 body。
+function attachModal(id){
+  const el=$(id); if(!el) return;
+  const fs=document.fullscreenElement;
+  const host=(fs&&fs.classList&&fs.classList.contains('mapwrap'))?fs:document.body;
+  if(el.parentNode!==host) host.appendChild(el);
+}
+function detachModal(id){
+  const el=$(id);
+  if(el&&el.parentNode!==document.body) document.body.appendChild(el);
+}
 
 // ---------- 在线底图（高德 JS API 2.0） ----------
 // key / 安全密钥在前端可见，靠控制台域名白名单兜底；2026-12-01 用户决定暂不配白名单。
@@ -515,7 +549,6 @@ async function initMap(){
     if(Date.now()-markerClickTs<350) return;   // 点在标记上，交给标记处理
     if(!e||!e.lnglat) return;
     picking={lng:round6(e.lnglat.getLng()),lat:round6(e.lnglat.getLat())};
-    if(document.fullscreenElement&&document.exitFullscreen){ try{document.exitFullscreen();}catch(_){} }
     openEntry(null);
   });
   mapLoading=false;
@@ -1157,6 +1190,8 @@ document.addEventListener('fullscreenchange',function(){
   b.textContent=on?'✕':'全';
   b.title=on?'退出全屏':'全屏显示';
   b.setAttribute('aria-label',b.title);
+  // 用户按 Esc/退出全屏时，弹窗要跟着归位到 body，否则留在已退出全屏的容器里被裁切
+  if(!on) detachModal('entryMask');
   // 进出全屏后容器尺寸变了，必须让 SDK 重算，否则出灰块
   setTimeout(function(){ if(amap&&amap.resize) amap.resize(); },150);
 });
@@ -1205,10 +1240,8 @@ function openEntry(en){
   editing=en||null; msg('entryMsg','');
   // 手机上「新增+」在清单抽屉里：打开弹窗前先把抽屉收起，关掉弹窗就能看到地图选点
   document.body.classList.remove('sideOpen');
-  // 全屏态下弹窗挂在全屏元素之外、用户根本看不见：任何新增/编辑入口先退出全屏（幂等，非全屏无副作用）
-  if(document.fullscreenElement&&document.exitFullscreen){
-    try{ var pr=document.exitFullscreen(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){}
-  }
+  // 全屏态把弹窗挂进地图容器内，既不退出全屏又能看见弹窗（关闭时归位 body）
+  attachModal('entryMask');
   $('entryTitle').textContent=en?'编辑妆娘':'新增妆娘';
   $('fName').value=en?en.name:'';
   $('fAddr').value=en?(en.addr||''):'';
@@ -1231,7 +1264,7 @@ function openEntry(en){
 $('fAddr').addEventListener('input',function(){ addrDirty=true; });
 $('fArea').addEventListener('input',function(){ areaDirty=true; });
 $('addBtn2').onclick=function(){ picking=null; openEntry(null); };
-$('entryCancel').onclick=function(){ $('entryMask').hidden=true; };
+$('entryCancel').onclick=function(){ $('entryMask').hidden=true; detachModal('entryMask'); };
 $('entrySave').onclick=async function(){
   const name=$('fName').value.trim();
   if(!name) return msg('entryMsg','请填写妆娘名字');
@@ -1256,7 +1289,7 @@ $('entrySave').onclick=async function(){
       const after=Object.assign({},row,r.row||{});
       pushOp('新增妆娘「'+name+'」',[{t:'entry',before:null,after:after}]);
     }
-    $('entryMask').hidden=true; await loadEntries();
+    $('entryMask').hidden=true; detachModal('entryMask'); await loadEntries();
   }catch(e){ msg('entryMsg',Cal.friendly(e)); }
   finally{ this.disabled=false; }
 };
@@ -1271,7 +1304,7 @@ async function delEntry(en){
   try{
     await api('deleteEntry',{id:en.id});
     pushOp('删除妆娘「'+en.name+'」',steps);
-    $('entryMask').hidden=true; closeMenus(); selected=null;
+    $('entryMask').hidden=true; detachModal('entryMask'); closeMenus(); selected=null;
     if(!$('bookMask').hidden&&curEntry&&curEntry.id===en.id) $('bookMask').hidden=true;
     await loadEntries();
   }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
@@ -1280,45 +1313,70 @@ $('entryDel').onclick=function(){ if(editing) delEntry(editing); };
 
 // ---------- 约妆信息 ----------
 let curEntry=null;
-// 时间下拉：年/月/日必填，时分可留空（=全天）；最终存文本 2027-03-15 14:30，不动数据库结构
+// 时间下拉：起始年月日必填，时分可留空（=全天）；结束只选时分、可留空（=单个时间点）
+// 分钟固定 10/20/30/40/50 五档；仍存一条文本（如 2027-03-15 14:10-16:50），不动数据库结构
 function pad2(n){ return String(n).padStart(2,'0'); }
+const MIN_OPTS=['10','20','30','40','50'];
+function minOptions(){ let s=''; MIN_OPTS.forEach(function(m){ s+='<option value="'+m+'">'+m+'</option>'; }); return s; }
 function initTimeSelects(){
   const y=$('bYear'), mo=$('bMonth'), h=$('bHour'), mi=$('bMin'), now=new Date(), yr=now.getFullYear();
-  let s=''; for(var i=yr-1;i<=yr+4;i++) s+='<option value="'+i+'">'+i+'年</option>';
+  let s=''; for(var i=yr-1;i<=yr+4;i++) s+='<option value="'+i+'">'+i+'</option>';
   y.innerHTML=s; y.value=String(yr);
-  s=''; for(var i=1;i<=12;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'月</option>';
+  s=''; for(var i=1;i<=12;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'</option>';
   mo.innerHTML=s; mo.value=pad2(now.getMonth()+1);
-  s='<option value="">全天</option>'; for(var i=0;i<=23;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'时</option>';
+  s='<option value="">全天</option>'; for(var i=0;i<=23;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'</option>';
   h.innerHTML=s; h.value='';
-  s=''; for(var i=0;i<=59;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'分</option>';
-  mi.innerHTML=s; mi.value='';
-  fillDays(); $('bDay').value=pad2(now.getDate()); syncMin();
-  y.onchange=fillDays; mo.onchange=fillDays; h.onchange=syncMin;
+  mi.innerHTML=minOptions(); mi.value='';
+  const eh=$('bEH'), em=$('bEM');
+  s='<option value="">不填</option>'; for(var i=0;i<=23;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'</option>';
+  eh.innerHTML=s; eh.value='';
+  em.innerHTML=minOptions(); em.value='10';
+  fillDays(); $('bDay').value=pad2(now.getDate()); syncMin(); syncEndMin();
+  y.onchange=fillDays; mo.onchange=fillDays; h.onchange=syncMin; eh.onchange=syncEndMin;
 }
 function fillDays(){
   const y=Number($('bYear').value), mo=Number($('bMonth').value), d=$('bDay');
   if(!y||!mo) return;
   const max=new Date(y,mo,0).getDate(), old=d.value;
-  let s=''; for(var i=1;i<=max;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'日</option>';
+  let s=''; for(var i=1;i<=max;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'</option>';
   d.innerHTML=s;
   d.value=(old&&Number(old)<=max)?old:pad2(Math.min(Number(old)||new Date().getDate(),max));
 }
 function syncMin(){
   const h=$('bHour').value, mi=$('bMin');
   mi.disabled=!h;
-  if(!h) mi.value=''; else if(!mi.value) mi.value='00';
+  if(!h) mi.value=''; else if(!mi.value) mi.value='10';
+}
+function syncEndMin(){
+  const mi=$('bEM');
+  mi.disabled=!$('bEH').value;
+  if(!mi.value) mi.value='10';
 }
 function buildMeetTime(){
   const y=$('bYear').value, mo=$('bMonth').value, d=$('bDay').value;
   if(!y||!mo||!d) return '';
   const base=y+'-'+mo+'-'+d, h=$('bHour').value;
-  return h?(base+' '+h+':'+($('bMin').value||'00')):base;
+  if(!h) return base;                                  // 全天
+  let out=base+' '+h+':'+($('bMin').value||'10');
+  const eh=$('bEH').value;
+  if(eh) out+='-'+eh+':'+($('bEM').value||'10');       // 结束只有时分，沿用起始日期
+  return out;
+}
+function meetTimeErr(){
+  const h=$('bHour').value, eh=$('bEH').value;
+  if(eh&&!h) return '选了结束时间，也要选开始的时分';
+  if(h&&eh){
+    const a=h+':'+($('bMin').value||'10'), b=eh+':'+($('bEM').value||'10');
+    if(b<=a) return '结束时间必须晚于开始时间';
+  }
+  return '';
 }
 function resetBookForm(){
   ['bPlace','bRole','bNote'].forEach(function(id){ $(id).value=''; });
   const now=new Date();
   $('bYear').value=String(now.getFullYear()); $('bMonth').value=pad2(now.getMonth()+1);
-  fillDays(); $('bDay').value=pad2(now.getDate()); $('bHour').value=''; syncMin();
+  fillDays(); $('bDay').value=pad2(now.getDate());
+  $('bHour').value=''; syncMin(); $('bEH').value=''; syncEndMin();
 }
 async function openBookings(en){
   curEntry=en; msg('bookMsg','');
@@ -1363,12 +1421,14 @@ $('bookClose').onclick=function(){ $('bookMask').hidden=true; };
 $('bookAdd').onclick=async function(){
   const meetTime=buildMeetTime();
   if(!meetTime) return msg('bookMsg','请选择约妆日期（年 / 月 / 日）');
+  const terr=meetTimeErr();
+  if(terr) return msg('bookMsg',terr);
   const payload={entryId:curEntry.id,meetTime:meetTime,place:$('bPlace').value.trim(),roleName:$('bRole').value.trim(),note:$('bNote').value.trim()};
   this.disabled=true;
   try{
     const r=await api('addBooking',payload);
     if(r.row) pushOp('新增约妆记录',[{t:'booking',before:null,after:Object.assign({},r.row)}]);
-    ['bPlace','bRole','bNote'].forEach(function(id){ $(id).value=''; });
+    resetBookForm();                                   // 时间/地点/角色/备注一起复位，避免下一条沿用旧时段
     await loadBookings();
   }catch(e){ msg('bookMsg',Cal.friendly(e)); }
   finally{ this.disabled=false; }

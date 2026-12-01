@@ -109,7 +109,6 @@ textarea{resize:vertical;min-height:56px}
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <span id="who" style="font-size:12px;color:var(--sub)"></span>
-      <button class="btn sm" id="addBtn" hidden>+ 加妆娘</button>
     </div>
   </header>
 
@@ -120,7 +119,7 @@ textarea{resize:vertical;min-height:56px}
   </div>
 
   <div id="mainView" hidden>
-    <div class="hint">点地图上的位置可新增妆娘；点位为人工标注，仅供参考。滚轮／双指可缩放，拖动可平移。</div>
+    <div class="hint">点地图标记或「新增+」可新增妆娘；点位为人工标注，仅供参考。滚轮／双指可缩放，拖动可平移。</div>
     <div class="searchbox">
       <input id="placeSearch" type="search" placeholder="搜索地标，如 王府井 / 国贸 / 三里屯" autocomplete="off">
       <button class="btn sm" id="searchClear" title="清除搜索">✕</button>
@@ -135,7 +134,7 @@ textarea{resize:vertical;min-height:56px}
     <div class="layout">
       <div class="card">
         <h3>北京市中心城区地图</h3>
-        <div class="mapempty" id="mapEmpty">还没有点位，点「加妆娘」开始</div>
+        <div class="mapempty" id="mapEmpty">还没有点位，点地图标记或「新增+」开始</div>
         <div class="mapwrap">
           <svg id="map" viewBox="0 0 3750 3361" preserveAspectRatio="xMidYMid meet" role="img" aria-label="北京市中心城区标准地图">
             <image href="/mua/beijing.webp" x="0" y="0" width="3750" height="3361" preserveAspectRatio="none"/>
@@ -144,8 +143,8 @@ textarea{resize:vertical;min-height:56px}
           <div class="maptools">
             <button id="zoomIn" title="放大" aria-label="放大">＋</button>
             <button id="zoomOut" title="缩小" aria-label="缩小">－</button>
-            <button id="zoomReset" title="复位全图" aria-label="复位全图">全</button>
-            <button id="fullscreenBtn" title="全屏显示" aria-label="全屏显示">⛶</button>
+            <button id="zoomReset" title="复位全图" aria-label="复位全图">复</button>
+            <button id="fullscreenBtn" title="全屏显示" aria-label="全屏显示">全</button>
           </div>
           <div class="mapcredit" id="mapCredit">审图号：京S(2026)037号 · 2026年版 1:9万 · 来源：天地图·北京</div>
         </div>
@@ -155,7 +154,7 @@ textarea{resize:vertical;min-height:56px}
         <div class="toolbar">
           <h3 style="margin:0" id="listTitle">我的妆娘</h3>
           <span class="grow"></span>
-          <button class="btn sm" id="addBtn2" hidden>+ 新增</button>
+          <button class="btn sm" id="addBtn2" hidden>新增+</button>
         </div>
         <div id="entryList"></div>
       </div>
@@ -387,7 +386,7 @@ async function init(){
   $('loginView').hidden=true; $('mainView').hidden=false;
   const a=Cal.getAcc();
   $('who').textContent=(isAdmin?'管理员 · ':'')+(a.username||a.account);
-  $('addBtn').hidden=false; $('addBtn2').hidden=false;
+  $('addBtn2').hidden=false;
   isAdmin=await Cal.isToolAdmin();
   if(isAdmin){
     $('adminBar').hidden=false;
@@ -495,6 +494,8 @@ function endPointer(e){
   const x=p.x/MAP_W*100, y=p.y/MAP_H*100;
   if(x>=0&&x<=100&&y>=0&&y<=100){
     picking={x:Math.round(x*10)/10,y:Math.round(y*10)/10};
+    // 全屏时弹窗在全屏元素之外不可见，先退出全屏再弹窗
+    if(document.fullscreenElement&&document.exitFullscreen){ try{document.exitFullscreen();}catch(_){} }
     openEntry(null);
   }
 }
@@ -529,7 +530,7 @@ $('fullscreenBtn').onclick=function(){
 };
 document.addEventListener('fullscreenchange',function(){
   var on=!!document.fullscreenElement, b=$('fullscreenBtn');
-  b.textContent=on?'✕':'⛶';
+  b.textContent=on?'✕':'全';
   b.title=on?'退出全屏':'全屏显示';
   b.setAttribute('aria-label',b.title);
 });
@@ -544,7 +545,6 @@ function openEntry(en){
   $('entryDel').hidden=!en;
   $('entryMask').hidden=false;
 }
-$('addBtn').onclick=function(){ picking=null; openEntry(null); };
 $('addBtn2').onclick=function(){ picking=null; openEntry(null); };
 $('entryCancel').onclick=function(){ $('entryMask').hidden=true; };
 $('entrySave').onclick=async function(){

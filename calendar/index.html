@@ -2107,11 +2107,38 @@ save();
 let dragData = null;
 let undoStack = [];
 let redoStack = [];
+// 撤回栈持久化（2026-12-01）：刷新后仍可撤回。步数从 100 降到 30 —— 每步是整份数据快照，
+// localStorage 一般只有 5MB，100 步会把正常存档也挤爆。写满时丢最旧一半再写。
+const UKEY = "plan_calendar_undo_v1";
+function loadHist(){
+  try{
+    const o = JSON.parse(localStorage.getItem(UKEY) || "null");
+    if(o && Array.isArray(o.u)){
+      const u=o.u.slice(-30), r=Array.isArray(o.r)?o.r.slice(-30):[];
+      return {u:u,r:r,changed:u.length!==o.u.length||r.length!==(o.r||[]).length};
+    }
+  }catch(e){}
+  return {u:[],r:[],changed:false};
+}
+function saveHist(){
+  const dump = () => JSON.stringify({u:undoStack.slice(-30), r:redoStack.slice(-30)});
+  try{ localStorage.setItem(UKEY, dump()); }
+  catch(e){
+    // 写满：丢掉最旧的一半再试；仍失败就放弃持久化（不影响本次会话的内存撤回）
+    try{
+      undoStack.splice(0,Math.ceil(undoStack.length/2));
+      redoStack.splice(0,Math.ceil(redoStack.length/2));
+      localStorage.setItem(UKEY, dump());
+      updateUndoBtn();
+    }catch(e2){ try{ warnStorage(); }catch(e3){} }
+  }
+}
+(function(){ const h=loadHist(); undoStack=h.u; redoStack=h.r; if(h.changed) saveHist(); })();
 let selDate = null;   // 点击高亮的日期（dk 形式），仅界面状态，不进存档
 
 function snapshot(){ return JSON.parse(JSON.stringify(state)); }
 function histEntry(){ return {st:snapshot(), ui:JSON.parse(JSON.stringify(ui))}; }
-function pushHistory(){ undoStack.push(histEntry()); if(undoStack.length>100) undoStack.shift(); redoStack.length=0; }
+function pushHistory(){ undoStack.push(histEntry()); if(undoStack.length>30) undoStack.shift(); redoStack.length=0; saveHist(); }
 function applyHistUi(h){
   if(!h||!h.ui) return;
   Object.assign(ui,JSON.parse(JSON.stringify(h.ui)));
@@ -2125,8 +2152,8 @@ function updateUndoBtn(){
   document.getElementById("undoFloatBtn").disabled = undoStack.length===0;
   document.getElementById("redoFloatBtn").disabled = redoStack.length===0;
 }
-function undo(){ if(!undoStack.length) return; if(batchMode) exitBatchMode(); redoStack.push(histEntry()); const h=undoStack.pop(); applyHistUi(h); state=(h&&h.st)?h.st:h; syncRangeSelects(); save(); render(); }
-function redo(){ if(!redoStack.length) return; if(batchMode) exitBatchMode(); undoStack.push(histEntry()); const h=redoStack.pop(); applyHistUi(h); state=(h&&h.st)?h.st:h; syncRangeSelects(); save(); render(); }
+function undo(){ if(!undoStack.length) return; if(batchMode) exitBatchMode(); redoStack.push(histEntry()); const h=undoStack.pop(); applyHistUi(h); state=(h&&h.st)?h.st:h; syncRangeSelects(); save(); render(); saveHist(); }
+function redo(){ if(!redoStack.length) return; if(batchMode) exitBatchMode(); undoStack.push(histEntry()); const h=redoStack.pop(); applyHistUi(h); state=(h&&h.st)?h.st:h; syncRangeSelects(); save(); render(); saveHist(); }
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
 // ===== 悬停备注卡片（仅电脑端，显示活动名 + 完整备注）=====
 let nhCard=null,nhEl=null;
@@ -5345,7 +5372,7 @@ function clearLocalData(){
   state=initState();
   ui=loadUi();
   fMonths=new Set(); fTypes=new Set();
-  undoStack.length=0; redoStack.length=0;
+  undoStack.length=0; redoStack.length=0; saveHist();
   selDate=null; pendSearch=""; sideSearchEl.value=""; sideSearchClear.hidden=true;
   batchMode=false; batchSel.clear(); saveBatch=false; saveSel.clear(); pendingSaveDel=null;
   document.body.classList.remove("batch-mode");
@@ -5803,7 +5830,7 @@ function applyCloudData(d){
     if(Array.isArray(ui.fMonths)) ui.fMonths=Array.from(fMonths);
     if(Array.isArray(ui.fTypes)) ui.fTypes=Array.from(fTypes);
     syncRangeSelects(); save(); render(); restoreScrollPos();
-    undoStack.length=0; redoStack.length=0; updateUndoBtn(); // 云端覆盖后旧撤回栈已失效，避免撤回把旧数据推回云端
+    undoStack.length=0; redoStack.length=0; saveHist(); updateUndoBtn(); // 云端覆盖后旧撤回栈已失效，避免撤回把旧数据推回云端
   }finally{ applyingCloud=false; }
 }
 // 登录后对齐数据：内容一致直接通过；只有一个方向有新改动时自动处理，两边不同才弹窗

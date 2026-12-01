@@ -61,3 +61,26 @@ alter table mua_entries add column if not exists addr text not null default '';
 
 -- 核对
 select tool_id, name, enabled_for_all from tools order by tool_id;
+
+-- 6. 2026-12-01 23:2x 增量：妆娘备注（跟条目走，创建者/管理员可写）与个人星标（每人各自收藏，互不可见）
+alter table mua_entries add column if not exists note text not null default '';
+
+create table if not exists mua_stars (
+  user_id uuid not null,
+  entry_id uuid not null references mua_entries(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, entry_id)
+);
+alter table mua_stars enable row level security;
+-- 只认本人：管理员也只看自己标的星，别人看不到你标了谁（用户拍板「个人收藏」）
+drop policy if exists mua_stars_read on mua_stars;
+create policy mua_stars_read on mua_stars for select using (user_id = auth.uid());
+drop policy if exists mua_stars_insert on mua_stars;
+create policy mua_stars_insert on mua_stars for insert with check (user_id = auth.uid());
+drop policy if exists mua_stars_delete on mua_stars;
+create policy mua_stars_delete on mua_stars for delete using (user_id = auth.uid());
+create index if not exists idx_mua_stars_entry on mua_stars(entry_id);
+
+-- 核对
+select column_name from information_schema.columns where table_schema='public' and table_name='mua_entries' and column_name='note';
+select tablename, policyname from pg_policies where tablename='mua_stars' order by policyname;

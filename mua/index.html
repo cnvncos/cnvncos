@@ -55,6 +55,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .mk{width:18px;height:18px;border-radius:50%;background:var(--danger);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer;transition:transform .12s}
 .mk:hover{transform:scale(1.3)}
 .mk.sel{background:var(--brand);transform:scale(1.35);box-shadow:0 0 0 3px rgba(99,102,241,.35)}
+/* 常驻名字标签：圆点旁直接显示妆娘名，不用悬停 */
+.mkname{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.mkname .mk{display:block;flex:0 0 auto}
+.mkname span{background:rgba(255,255,255,.95);color:#1e293b;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;box-shadow:0 1px 4px rgba(0,0,0,.25);max-width:140px;overflow:hidden;text-overflow:ellipsis}
+html[data-theme="dark"] .mkname span{background:rgba(30,41,59,.96);color:#e2e8f0}
 .mapfallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;min-height:240px;color:var(--sub);font-size:13px;text-align:center;padding:20px}
 .mapfallback[hidden]{display:none}
 .maptools{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:5px;z-index:3}
@@ -96,14 +101,29 @@ textarea{resize:vertical;min-height:56px}
 .timesel select{width:auto;flex:1 1 62px;min-width:58px;padding:7px 6px}
 .timesel select:disabled{opacity:.45}
 .timesel span{font-size:12px;color:var(--sub);flex:0 0 auto}
-.entry{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;cursor:default;transition:.15s}
+.entry{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;cursor:default;transition:.15s;position:relative}
 .entry:hover{border-color:var(--brand)}
 .entry.sel{border-color:var(--brand);background:rgba(99,102,241,.06)}
 .entry .nm{font-size:14px;font-weight:600;cursor:pointer}
 .entry .nm:hover{color:var(--brand)}
 .entry .ar{font-size:12px;color:var(--sub);margin-top:2px}
 .entry .ad{font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.entry .acts{float:right;display:flex;gap:5px}
+.entry .acts{float:right;display:flex;gap:5px;align-items:center}
+.entry .acts .starbtn{padding:4px 6px;font-size:14px;line-height:1;color:#d1a017}
+.entry .acts .starbtn.on{color:#f59e0b;background:rgba(245,158,11,.12);border-color:#f59e0b}
+.entrymenu{position:absolute;right:10px;top:38px;z-index:6;min-width:92px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px}
+.entrymenu[hidden]{display:none}
+.entrymenu button{border:0;background:transparent;color:var(--text);text-align:left;padding:6px 9px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit}
+.entrymenu button:hover{background:rgba(99,102,241,.1);color:var(--brand)}
+.entrymenu button.danger{color:var(--danger)}
+.entrymenu button.danger:hover{background:rgba(225,29,72,.1)}
+.entry .nt{font-size:12px;color:var(--sub);margin-top:4px;line-height:1.45;white-space:normal}
+.filters{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid var(--line);font-size:12px;color:var(--sub)}
+.filters select{width:auto;flex:1 1 100px;min-width:90px;padding:5px 7px;font-size:12px}
+.filters label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
+.filters input[type=checkbox]{width:auto;margin:0;accent-color:var(--brand)}
+.histbtn{padding:5px 8px;font-size:12px}
+.histbtn:disabled{opacity:.4;cursor:default}
 .booking{border-left:3px solid var(--brand);padding:8px 10px;margin-bottom:7px;background:var(--bg);border-radius:0 8px 8px 0;font-size:13px}
 .booking .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:3px}
 .booking .k{color:var(--sub)}
@@ -203,9 +223,15 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
         <div class="sidehead">
           <span class="sidetitle" id="listTitle">我的妆娘</span>
           <span class="grow"></span>
+          <button class="btn sm histbtn" id="undoBtn" disabled title="撤回上一步操作">↩</button>
+          <button class="btn sm histbtn" id="redoBtn" disabled title="恢复刚撤回的操作">↪</button>
           <button class="btn sm" id="addBtn2" hidden>新增+</button>
           <button class="dragbtn" id="widthDrag" type="button" title="按住左右拖动，调节清单宽度">↔</button>
           <button class="dragbtn ns" id="heightDrag" type="button" title="按住上下拖动，调节清单高度">↕</button>
+        </div>
+        <div class="filters">
+          <select id="areaFilter" aria-label="按地区筛选"><option value="">全部地区</option></select>
+          <label title="只显示我标了星标的妆娘"><input type="checkbox" id="starFilter"> 只看星标</label>
         </div>
         <div id="entryList"></div>
       </aside>
@@ -266,12 +292,27 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   </div>
 </div>
 
+<!-- 妆娘备注 -->
+<div class="mask" id="noteMask" hidden>
+  <div class="modal">
+    <h3 id="noteTitle">备注</h3>
+    <div class="field"><label>关于这位妆娘的备注（跟条目一起保存，创建者和管理员可见）</label><textarea id="noteText" maxlength="500" placeholder="如：擅长古风，需提前两周预约"></textarea></div>
+    <div class="msg" id="noteMsg"></div>
+    <div class="mfoot">
+      <button class="btn" id="noteCancel">取消</button>
+      <button class="btn primary" id="noteSave">保存</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function(){
 'use strict';
 const $=function(id){return document.getElementById(id);};
 const Cal=window.Cal;
 let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='', loadErr='';
+// 2026-12-01 列表增强：个人星标 / 地区筛选 / 星标筛选 / ⋯ 菜单 / 撤回栈
+let stars=new Set(), areaFilter='', starOnly=false, openMenuId=null, noting=null;
 
 // ---------- 在线底图（高德 JS API 2.0） ----------
 // key / 安全密钥在前端可见，靠控制台域名白名单兜底；2026-12-01 用户决定暂不配白名单。
@@ -768,22 +809,42 @@ async function api(action,x){
     return {rows:rows||[]};
   }
   if(action==='listEntries'){
-    let q='mua_entries?select=id,user_id,name,area,addr,px,py,lng,lat,created_at,updated_at&order=created_at.desc';
+    let q='mua_entries?select=id,user_id,name,area,addr,note,px,py,lng,lat,created_at,updated_at&order=created_at.desc';
     if(isAdmin&&x.viewerId) q+='&user_id=eq.'+enc(x.viewerId);
     const rows=await req(q);
     return {rows:rows||[]};
   }
   if(action==='addEntry'){
     const a=Cal.getAcc();
-    const rows=await req('mua_entries',{method:'POST',prefer:'return=representation',body:{user_id:a.uid,name:x.name,area:x.area,addr:x.addr,px:x.px,py:x.py,lng:x.lng,lat:x.lat}});
+    const rows=await req('mua_entries',{method:'POST',prefer:'return=representation',body:x.row||{user_id:a.uid,name:x.name,note:x.note||'',area:x.area,addr:x.addr,px:x.px,py:x.py,lng:x.lng,lat:x.lat}});
     return {row:rows&&rows[0]};
   }
   if(action==='updateEntry'){
-    await req('mua_entries?id=eq.'+enc(x.id),{method:'PATCH',body:{name:x.name,area:x.area,addr:x.addr,px:x.px,py:x.py,lng:x.lng,lat:x.lat,updated_at:new Date().toISOString()}});
+    await req('mua_entries?id=eq.'+enc(x.id),{method:'PATCH',body:{name:x.name,note:x.note||'',area:x.area,addr:x.addr,px:x.px,py:x.py,lng:x.lng,lat:x.lat,updated_at:new Date().toISOString()}});
+    return {ok:true};
+  }
+  if(action==='updateNote'){
+    await req('mua_entries?id=eq.'+enc(x.id),{method:'PATCH',body:{note:x.note||'',updated_at:new Date().toISOString()}});
     return {ok:true};
   }
   if(action==='deleteEntry'){
     await req('mua_entries?id=eq.'+enc(x.id),{method:'DELETE'});
+    return {ok:true};
+  }
+  // 个人星标：只读写自己的那一行，RLS 保证别人看不到
+  if(action==='listStars'){
+    const a=Cal.getAcc();
+    const rows=await req('mua_stars?select=entry_id&user_id=eq.'+enc(a.uid));
+    return {rows:rows||[]};
+  }
+  if(action==='addStar'){
+    const a=Cal.getAcc();
+    await req('mua_stars',{method:'POST',prefer:'return=minimal',body:{user_id:a.uid,entry_id:x.entryId}});
+    return {ok:true};
+  }
+  if(action==='delStar'){
+    const a=Cal.getAcc();
+    await req('mua_stars?user_id=eq.'+enc(a.uid)+'&entry_id=eq.'+enc(x.entryId),{method:'DELETE'});
     return {ok:true};
   }
   if(action==='listBookings'){
@@ -792,7 +853,7 @@ async function api(action,x){
   }
   if(action==='addBooking'){
     const a=Cal.getAcc();
-    const rows=await req('mua_bookings',{method:'POST',prefer:'return=representation',body:{entry_id:x.entryId,user_id:a.uid,meet_time:x.meetTime,place:x.place,role_name:x.roleName,note:x.note}});
+    const rows=await req('mua_bookings',{method:'POST',prefer:'return=representation',body:x.row||{entry_id:x.entryId,user_id:a.uid,meet_time:x.meetTime,place:x.place,role_name:x.roleName,note:x.note}});
     return {row:rows&&rows[0]};
   }
   if(action==='deleteBooking'){
@@ -817,7 +878,9 @@ async function init(){
     try{ await loadAdminUsers(); }
     catch(e){ $('adminBar').hidden=true; }            // 只收起管理员栏，其余功能照常
   }
+  await loadStars();
   await loadEntries();
+  updateHistBtns();
   initMap();   // 地图懒加载：容器显示后再初始化，未登录不消耗配额
   new MutationObserver(applyMapTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   // 闲置锁
@@ -842,14 +905,44 @@ async function loadEntries(){
     const r=await api('listEntries',{viewerId:curUserFilter});
     entries=r.rows||[]; loadErr='';
     $('listTitle').textContent=title;
+    rebuildAreaOptions(); closeMenus();
     renderMarkers(); renderList(); fitToEntries();
   }catch(e){
     // 失败必须说清楚，不能显示成「还没有点位」这种假空态
     entries=[]; loadErr=Cal.friendly(e);
     $('listTitle').textContent=title;
+    rebuildAreaOptions(); closeMenus();
     renderMarkers(); renderList();
   }
 }
+// 地区下拉从当前列表自动去重生成；筛选条件本身保持不动
+function rebuildAreaOptions(){
+  const sel=$('areaFilter');
+  const areas=Array.from(new Set(entries.map(function(en){return en.area||'';}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b,'zh-CN');});
+  sel.innerHTML='<option value="">全部地区</option>'+areas.map(function(a){return '<option value="'+esc(a)+'">'+esc(a)+'</option>';}).join('');
+  sel.value=(areaFilter&&areas.indexOf(areaFilter)>=0)?areaFilter:'';
+  areaFilter=sel.value;
+}
+function visibleEntries(){
+  return entries.filter(function(en){
+    if(areaFilter&&(en.area||'')!==areaFilter) return false;
+    if(starOnly&&!stars.has(en.id)) return false;
+    return true;
+  });
+}
+async function loadStars(){
+  try{ const r=await api('listStars'); stars=new Set((r.rows||[]).map(function(x){return x.entry_id;})); }
+  catch(e){ stars=new Set(); }   // 星标失败不拦住地图与清单
+}
+function closeMenus(){
+  document.querySelectorAll('#entryList .entrymenu').forEach(function(m){ m.hidden=true; });
+  openMenuId=null;
+}
+$('areaFilter').onchange=function(){ areaFilter=this.value; renderMarkers(); renderList(); fitToEntries(); };
+$('starFilter').onchange=function(){ starOnly=!!this.checked; renderMarkers(); renderList(); fitToEntries(); };
+document.addEventListener('click',function(e){
+  if(openMenuId&&!e.target.closest('.entrymenu')&&!e.target.closest('[data-more]')) closeMenus();
+});
 function entryLatLng(en){
   const lng=Number(en.lng), lat=Number(en.lat);
   if(isFinite(lng)&&isFinite(lat)&&lng!==0&&lat!==0) return [lng,lat];
@@ -861,22 +954,24 @@ function entryLatLng(en){
 }
 function renderMarkers(){
   const em=$('mapEmpty');
+  const shown=visibleEntries();
   if(loadErr){
     em.hidden=false;
     em.textContent='点位加载失败：'+loadErr+(isAdmin?' · 点上方「刷新」重试':' · 请刷新页面重试');
   }else{
-    em.textContent='还没有点位，点地图空白处或「新增+」开始';
-    em.hidden=entries.length>0;
+    em.textContent=(entries.length&&!shown.length)?'没有符合筛选条件的点位':'还没有点位，点地图空白处或「新增+」开始';
+    em.hidden=shown.length>0;
   }
   if(!amap||!mapReady) return;
   if(markers.length){ amap.remove(markers); markers=[]; }
-  entries.forEach(function(en){
+  shown.forEach(function(en){
     const ll=entryLatLng(en);
     if(!ll) return;
     const m=new AMap.Marker({
       position:ll,
       anchor:'center',
-      content:'<div class="mk'+(selected===en.id?' sel':'')+'"></div>',
+      // 名字常驻显示在圆点旁（不用悬停）；高德 content 是纯 HTML，名字必须转义
+      content:'<div class="mkname"><i class="mk'+(selected===en.id?' sel':'')+'"></i><span>'+esc(en.name)+'</span></div>',
       zIndex:(selected===en.id?120:100),
       title:en.name||''
     });
@@ -888,21 +983,42 @@ function renderMarkers(){
 function renderList(){
   const box=$('entryList'); box.innerHTML='';
   if(loadErr){ box.innerHTML='<div class="empty">加载失败：'+esc(loadErr)+'</div>'; return; }
-  if(!entries.length){ box.innerHTML='<div class="empty">还没有妆娘记录</div>'; return; }
-  entries.forEach(function(en){
+  const shown=visibleEntries();
+  if(!shown.length){ box.innerHTML='<div class="empty">'+(entries.length?'没有符合筛选条件的妆娘':'还没有妆娘记录')+'</div>'; return; }
+  shown.forEach(function(en){
     const d=document.createElement('div');
     d.className='entry'+(selected===en.id?' sel':'');
     d.setAttribute('data-id',en.id);
-    d.innerHTML='<div class="acts"><button class="btn sm" data-book="1">约妆</button><button class="btn sm" data-edit="1">改</button><button class="btn sm danger" data-del="1">删</button></div>'+
+    const on=stars.has(en.id);
+    d.innerHTML='<div class="acts">'+
+      '<button class="btn sm starbtn'+(on?' on':'')+'" data-star title="'+(on?'取消星标':'标星')+'" aria-label="'+(on?'取消星标':'标星')+'">'+(on?'★':'☆')+'</button>'+
+      '<button class="btn sm" data-book>约妆</button>'+
+      '<button class="btn sm" data-note>备注</button>'+
+      '<button class="btn sm" data-more title="更多操作（改 / 删）" aria-label="更多操作">⋯</button>'+
+      '</div>'+
+      '<div class="entrymenu" hidden><button type="button" data-edit>改</button><button type="button" class="danger" data-del>删</button></div>'+
       '<div class="nm" data-goto="1" title="点击定位到该点位">'+esc(en.name)+'</div>'+
       (en.area?'<div class="ar">'+esc(en.area)+'</div>':'')+
-      (en.addr?'<div class="ad" title="'+esc(en.addr)+'">'+esc(en.addr)+'</div>':'');
+      (en.addr?'<div class="ad" title="'+esc(en.addr)+'">'+esc(en.addr)+'</div>':'')+
+      (en.note?'<div class="nt">备注：'+esc(en.note)+'</div>':'');
     d.querySelector('[data-goto]').onclick=function(ev){ ev.stopPropagation(); focusEntry(en.id); };
+    d.querySelector('[data-star]').onclick=function(ev){ ev.stopPropagation(); toggleStar(en); };
     d.querySelector('[data-book]').onclick=function(ev){ ev.stopPropagation(); openBookings(en); };
-    d.querySelector('[data-edit]').onclick=function(ev){ ev.stopPropagation(); openEntry(en); };
-    d.querySelector('[data-del]').onclick=function(ev){ ev.stopPropagation(); delEntry(en); };
+    d.querySelector('[data-note]').onclick=function(ev){ ev.stopPropagation(); openNote(en); };
+    d.querySelector('[data-more]').onclick=function(ev){
+      ev.stopPropagation();
+      const menu=d.querySelector('.entrymenu'), was=!menu.hidden;
+      closeMenus();
+      if(!was){ menu.hidden=false; openMenuId=en.id; }
+    };
+    d.querySelector('[data-edit]').onclick=function(ev){ ev.stopPropagation(); closeMenus(); openEntry(en); };
+    d.querySelector('[data-del]').onclick=function(ev){ ev.stopPropagation(); closeMenus(); delEntry(en); };
     box.appendChild(d);
   });
+  if(openMenuId){
+    const cur=box.querySelector('[data-id="'+openMenuId+'"] .entrymenu');
+    if(cur) cur.hidden=false; else openMenuId=null;
+  }
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function selectEntry(id){ selected=id; renderMarkers(); renderList(); }
@@ -915,6 +1031,101 @@ function focusEntry(id){
   if(ll&&amap&&mapReady){ try{ amap.setZoomAndCenter(15,ll); }catch(_){} }
   document.body.classList.remove('sideOpen');
 }
+
+// ---------- 撤回（全部操作；记录存 localStorage + 内存，不进云端）----------
+// 每条记录 = 操作名 + 若干 step（before/after 是行快照）。撤回 = 反向写回云端，
+// 所以记录本身可以只放本机；换设备撤不了，这是用户定的取舍。
+const UKEY='mua_undo_v1';
+let undoStack=[], redoStack=[], undoBusy=false;
+function loadHist(){
+  try{
+    const o=JSON.parse(localStorage.getItem(UKEY)||'null');
+    if(o&&Array.isArray(o.u)){
+      const u=o.u.slice(-30), r=Array.isArray(o.r)?o.r.slice(-30):[];
+      return {u:u,r:r,changed:u.length!==o.u.length||r.length!==(o.r||[]).length};
+    }
+  }catch(e){}
+  return {u:[],r:[],changed:false};
+}
+function saveHist(){
+  const dump=function(){ return JSON.stringify({u:undoStack.slice(-30),r:redoStack.slice(-30)}); };
+  try{ localStorage.setItem(UKEY,dump()); }
+  catch(e){
+    // 写满（浏览器一般 5MB）：丢最旧一半再写，保证新记录一定能存下
+    try{
+      undoStack.splice(0,Math.ceil(undoStack.length/2));
+      redoStack.splice(0,Math.ceil(redoStack.length/2));
+      localStorage.setItem(UKEY,dump());
+    }catch(e2){}
+  }
+}
+(function(){ const h=loadHist(); undoStack=h.u; redoStack=h.r; if(h.changed) saveHist(); })();
+function updateHistBtns(){
+  const u=$('undoBtn'), r=$('redoBtn');
+  if(!u||!r) return;
+  u.disabled=undoStack.length===0||undoBusy;
+  r.disabled=redoStack.length===0||undoBusy;
+  u.title=undoStack.length?('撤回：'+undoStack[undoStack.length-1].label):'没有可撤回的操作';
+  r.title=redoStack.length?('恢复：'+redoStack[redoStack.length-1].label):'没有可恢复的操作';
+}
+function pushOp(label,steps){
+  if(!steps||!steps.length) return;
+  undoStack.push({label:label,steps:steps});
+  if(undoStack.length>30) undoStack.shift();
+  redoStack.length=0; saveHist(); updateHistBtns();
+}
+// t: entry / booking / star。row=正向结果，old=反向结果；星标只有开/关
+async function doStep(s,forward){
+  const row=forward?s.after:s.before, old=forward?s.before:s.after;
+  if(s.t==='star'){
+    const on=forward?!!s.on:!s.on;
+    if(on) await api('addStar',{entryId:s.eid}); else await api('delStar',{entryId:s.eid});
+    return;
+  }
+  if(s.t==='booking'){
+    if(row) await api('addBooking',{row:row});
+    else if(old) await api('deleteBooking',{id:old.id});
+    return;
+  }
+  if(row&&!old) await api('addEntry',{row:row});
+  else if(!row&&old) await api('deleteEntry',{id:old.id});
+  else if(row&&old) await api('updateEntry',row);
+}
+async function applyOp(op,forward){
+  const steps=forward?op.steps:op.steps.slice().reverse();
+  for(let i=0;i<steps.length;i++) await doStep(steps[i],forward);
+}
+async function undo(){
+  if(!undoStack.length||undoBusy) return;
+  undoBusy=true; updateHistBtns();
+  const op=undoStack.pop();
+  try{
+    await applyOp(op,false);
+    redoStack.push(op);
+    await loadStars(); await loadEntries();
+    if(!$('bookMask').hidden&&curEntry) await loadBookings();
+  }catch(e){
+    undoStack.push(op);
+    try{ alert('撤回失败：'+Cal.friendly(e)); }catch(_){}
+  }finally{ undoBusy=false; saveHist(); updateHistBtns(); }
+}
+async function redo(){
+  if(!redoStack.length||undoBusy) return;
+  undoBusy=true; updateHistBtns();
+  const op=redoStack.pop();
+  try{
+    await applyOp(op,true);
+    undoStack.push(op);
+    await loadStars(); await loadEntries();
+    if(!$('bookMask').hidden&&curEntry) await loadBookings();
+  }catch(e){
+    redoStack.push(op);
+    try{ alert('恢复失败：'+Cal.friendly(e)); }catch(_){}
+  }finally{ undoBusy=false; saveHist(); updateHistBtns(); }
+}
+$('undoBtn').onclick=undo;
+$('redoBtn').onclick=redo;
+updateHistBtns();
 
 // ---------- 地图控件（缩放/复位/重试）；平移、双指、滚轮缩放由高德 SDK 负责 ----------
 $('zoomIn').onclick=function(){ if(amap) amap.setZoom(amap.getZoom()+1); };
@@ -949,6 +1160,46 @@ document.addEventListener('fullscreenchange',function(){
   // 进出全屏后容器尺寸变了，必须让 SDK 重算，否则出灰块
   setTimeout(function(){ if(amap&&amap.resize) amap.resize(); },150);
 });
+
+// ---------- 星标（个人收藏，云端各存各的）----------
+async function toggleStar(en){
+  const on=!stars.has(en.id);
+  try{
+    if(on) await api('addStar',{entryId:en.id}); else await api('delStar',{entryId:en.id});
+    if(on) stars.add(en.id); else stars.delete(en.id);
+    pushOp((on?'标星':'取消星标')+'「'+en.name+'」',[{t:'star',eid:en.id,on:on}]);
+    renderMarkers(); renderList();
+  }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
+}
+
+// ---------- 妆娘备注（跟条目走）----------
+function openNote(en){
+  noting=en; msg('noteMsg','');
+  $('noteTitle').textContent='备注 · '+en.name;
+  $('noteText').value=en.note||'';
+  document.body.classList.remove('sideOpen');
+  if(document.fullscreenElement&&document.exitFullscreen){
+    try{ var pr=document.exitFullscreen(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){}
+  }
+  $('noteMask').hidden=false;
+}
+$('noteCancel').onclick=function(){ $('noteMask').hidden=true; };
+$('noteSave').onclick=async function(){
+  if(!noting) return;
+  const v=$('noteText').value.trim();
+  if(v.length>500) return msg('noteMsg','备注不能超过 500 字');
+  const before=Object.assign({},noting);
+  const after=Object.assign({},before,{note:v,updated_at:new Date().toISOString()});
+  this.disabled=true;
+  try{
+    await api('updateNote',{id:noting.id,note:v});
+    pushOp('修改「'+noting.name+'」的备注',[{t:'entry',before:before,after:after}]);
+    const idx=entries.findIndex(function(x){return x.id===noting.id;});
+    if(idx>=0) entries[idx]=after;
+    $('noteMask').hidden=true; renderList();
+  }catch(e){ msg('noteMsg',Cal.friendly(e)); }
+  finally{ this.disabled=false; }
+};
 
 function openEntry(en){
   editing=en||null; msg('entryMsg','');
@@ -991,17 +1242,41 @@ $('entrySave').onclick=async function(){
   const compat=lngToPxCompat(lng,lat);
   this.disabled=true;
   try{
-    if(editing) await api('updateEntry',{id:editing.id,name:name,area:area,addr:addr,px:compat.px,py:compat.py,lng:lng,lat:lat});
-    else await api('addEntry',{name:name,area:area,addr:addr,px:compat.px,py:compat.py,lng:lng,lat:lat});
+    if(editing){
+      const before=Object.assign({},editing);
+      const after=Object.assign({},before,{name:name,note:editing.note||'',area:area,addr:addr,px:compat.px,py:compat.py,lng:lng,lat:lat,updated_at:new Date().toISOString()});
+      await api('updateEntry',after);
+      pushOp('修改妆娘「'+name+'」',[{t:'entry',before:before,after:after}]);
+      const idx=entries.findIndex(function(x){return x.id===editing.id;});
+      if(idx>=0) entries[idx]=after;
+    }else{
+      const a=Cal.getAcc();
+      const row={user_id:a.uid,name:name,note:'',area:area,addr:addr,px:compat.px,py:compat.py,lng:lng,lat:lat};
+      const r=await api('addEntry',{row:row});
+      const after=Object.assign({},row,r.row||{});
+      pushOp('新增妆娘「'+name+'」',[{t:'entry',before:null,after:after}]);
+    }
     $('entryMask').hidden=true; await loadEntries();
   }catch(e){ msg('entryMsg',Cal.friendly(e)); }
   finally{ this.disabled=false; }
 };
-$('entryDel').onclick=async function(){
-  if(!editing||!confirm('确认删除「'+editing.name+'」及其全部约妆记录？')) return;
-  try{ await api('deleteEntry',{id:editing.id}); $('entryMask').hidden=true; selected=null; await loadEntries(); }
-  catch(e){ msg('entryMsg',Cal.friendly(e)); }
-};
+// 清单「删」和编辑弹窗「删除」共用；统一二次确认 + 记录撤回点
+async function delEntry(en){
+  if(!en) return;
+  if(!confirm('确认删除「'+en.name+'」？\n将同时删除 TA 的全部约妆记录；删错了可用「↩ 撤回」找回。')) return;
+  let bks=[];
+  try{ bks=(await api('listBookings',{entryId:en.id})).rows||[]; }catch(_){}
+  const steps=bks.map(function(b){ return {t:'booking',before:Object.assign({},b),after:null}; });
+  steps.push({t:'entry',before:Object.assign({},en),after:null});
+  try{
+    await api('deleteEntry',{id:en.id});
+    pushOp('删除妆娘「'+en.name+'」',steps);
+    $('entryMask').hidden=true; closeMenus(); selected=null;
+    if(!$('bookMask').hidden&&curEntry&&curEntry.id===en.id) $('bookMask').hidden=true;
+    await loadEntries();
+  }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
+}
+$('entryDel').onclick=function(){ if(editing) delEntry(editing); };
 
 // ---------- 约妆信息 ----------
 let curEntry=null;
@@ -1073,8 +1348,12 @@ async function loadBookings(){
         '<div class="row">'+parts.join('')+'</div>'+(b.note?'<div><span class="k">备注：</span>'+esc(b.note)+'</div>':'');
       const del=d.querySelector('[data-del]');
       if(del) del.onclick=async function(){
-        if(!confirm('确认删除这条约妆记录？')) return;
-        try{ await api('deleteBooking',{id:b.id}); await loadBookings(); }catch(e){ msg('bookMsg',Cal.friendly(e)); }
+        if(!confirm('确认删除这条约妆记录？删错了可用「↩ 撤回」找回。')) return;
+        try{
+          await api('deleteBooking',{id:b.id});
+          pushOp('删除约妆记录',[{t:'booking',before:Object.assign({},b),after:null}]);
+          await loadBookings();
+        }catch(e){ msg('bookMsg',Cal.friendly(e)); }
       };
       box.appendChild(d);
     });
@@ -1087,7 +1366,8 @@ $('bookAdd').onclick=async function(){
   const payload={entryId:curEntry.id,meetTime:meetTime,place:$('bPlace').value.trim(),roleName:$('bRole').value.trim(),note:$('bNote').value.trim()};
   this.disabled=true;
   try{
-    await api('addBooking',payload);
+    const r=await api('addBooking',payload);
+    if(r.row) pushOp('新增约妆记录',[{t:'booking',before:null,after:Object.assign({},r.row)}]);
     ['bPlace','bRole','bNote'].forEach(function(id){ $(id).value=''; });
     await loadBookings();
   }catch(e){ msg('bookMsg',Cal.friendly(e)); }

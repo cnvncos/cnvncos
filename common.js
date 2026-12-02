@@ -322,28 +322,84 @@
   }
   async function getToolEnabled(toolId) { return await toolOpen(toolId); }
 
-  // —— 闲置 24 小时（与日历同口径：只在页面不可见时累计）——
-  let lastActivity = Date.now(), hiddenAt = 0, idleCb = null;
+  // —— 本机锁（可选，默认关闭）：只遮挡，不退出、不清数据、永不过期 ——
+  const PIN_KEY = 'plan_calendar_pin_v1';
+  const LOCK_KEY = 'plan_calendar_lock_v1';
+  let lastActivity = Date.now(), idleCb = null, hiddenAt = 0;
+
   function loadIdleTs() { const n = Number(lsGet(IDLE_TS_KEY, '')); return Number.isFinite(n) && n > 0 ? n : Date.now(); }
   function touchIdle(force) {
     const now = Date.now(); lastActivity = now;
     if (force || now - (touchIdle._p || 0) > 30000) { touchIdle._p = now; lsSet(IDLE_TS_KEY, String(now)); }
   }
-  function checkIdle() {
-    if (!loggedIn()) return;
-    if (document.hidden && hiddenAt && Date.now() - hiddenAt >= IDLE_LIMIT) { if (typeof idleCb === 'function') idleCb(); }
-  }
+  // 兼容旧调用：本机不再自动退出，onIdleLock 注册后不会触发
   function onIdleLock(cb) { idleCb = cb; }
+  function idleExpired() { return false; }
   ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach(function (ev) {
     document.addEventListener(ev, function () { touchIdle(); }, { passive: true, capture: true });
   });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { hiddenAt = Date.now(); touchIdle(true); }
-    else { if (hiddenAt && Date.now() - hiddenAt >= IDLE_LIMIT) { if (typeof idleCb === 'function') idleCb(); } hiddenAt = 0; checkIdle(); if (loggedIn()) ensureToken().catch(function () {}); }
+    if (document.hidden) { hiddenAt = Date.now(); touchIdle(true); return; }
+    if (hiddenAt && Date.now() - hiddenAt >= 30000) checkIdle();
+    hiddenAt = 0;
+    if (loggedIn()) ensureToken().catch(function () {});
   });
-  setInterval(checkIdle, 60000);
   lastActivity = loadIdleTs();
-  function idleExpired() { return loggedIn() && Date.now() - lastActivity >= IDLE_LIMIT; }
+
+  function pinConfig() {
+    try {
+      const c = JSON.parse(lsGet(PIN_KEY, 'null'));
+      if (!c || !c.hash || !acc || c.uid !== acc.uid) return null;
+      return c;
+    } catch (e) { return null; }
+  }
+  function isLocked() { return lsGet(LOCK_KEY, '') === '1'; }
+  async function pinHash(pin, salt) {
+    const raw = 'cos::' + salt + '::' + pin;
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+      return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    } catch (e) {
+      // 非安全上下文（本地 file:// 打开）没有 crypto.subtle，退回轻量散列，仅防随手看
+      let h1 = 5381, h2 = 52711;
+      for (let i = 0; i < raw.length; i++) { const c = raw.charCodeAt(i); h1 = ((h1 * 33) ^ c) >>> 0; h2 = ((h2 * 31) + c) >>> 0; }
+      return 'fnv' + h1.toString(16) + h2.toString(16);
+    }
+  }
+  async function setPin(pin, idleMs) {
+    if (!acc || !acc.uid) throw new Error('未登录');
+    if (!/^\d{4}$/.test(pin)) throw new Error('PIN 需要 4 位数字');
+    const salt = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    const hash = await pinHash(pin, salt);
+    lsSet(PIN_KEY, JSON.stringify({ uid: acc.uid, hash: hash, salt: salt, idleMs: idleMs || 600000 }));
+    lsDel(LOCK_KEY);
+    hideLock();
+  }
+  async function checkPin(pin) {
+    const cfg = pinConfig();
+    if (!cfg) return false;
+    return (await pinHash(pin, cfg.salt)) === cfg.hash;
+  }
+  function setPinIdle(idleMs) {
+    const cfg = pinConfig();
+    if (!cfg) return;
+    cfg.idleMs = idleMs || 600000;
+    lsSet(PIN_KEY, JSON.stringify(cfg));
+  }
+  function clearPin() { lsDel(PIN_KEY); lsDel(LOCK_KEY); hideLock(); }
+  function checkIdle() {
+    if (!loggedIn() || isLocked()) return;
+    const cfg = pinConfig();
+    if (!cfg || !cfg.idleMs) return;
+    if (Date.now() - lastActivity >= cfg.idleMs) lockNow();
+  }
+  function lockNow() {
+    if (!pinConfig() || !loggedIn() || isLocked()) return;
+    lsSet(LOCK_KEY, '1');
+    showLock();
+  }
+  function unlockNow() { lsDel(LOCK_KEY); hideLock(); }
+  setInterval(checkIdle, 30000);
 
   // —— 多标签同步接收：BroadcastChannel 主通道 + storage 事件兜底 ——
   function handleAuthMessage(ev) {
@@ -492,6 +548,76 @@
     authBroadcast('logout');
   }
 
+  // —— 锁屏遮罩（本机锁开启后才出现）——
+  const LOCK_CSS = '.cl-mask{position:fixed;inset:0;background:rgba(15,23,42,.72);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:4000}'
+    + '.cl-mask[hidden]{display:none}'
+    + '.cl-box{background:var(--panel,#fff);color:var(--text,#1e293b);border:1px solid var(--line,#e2e8f0);border-radius:16px;width:100%;max-width:330px;padding:22px 18px;text-align:center;box-shadow:0 18px 50px rgba(15,23,42,.35);font-family:inherit}'
+    + '.cl-title{font-size:17px;font-weight:700;margin-bottom:4px}'
+    + '.cl-sub{font-size:12px;color:var(--sub,#94a3b8);margin-bottom:12px}'
+    + '.cl-input{width:100%;text-align:center;letter-spacing:10px;font-size:22px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f4f6fb);color:var(--text,#1e293b);border-radius:10px;padding:10px 8px;outline:none;font-family:inherit}'
+    + '.cl-input:focus{border-color:var(--brand,#6366f1)}'
+    + '.cl-msg{min-height:16px;font-size:12px;color:var(--danger,#e11d48);margin:6px 0}'
+    + '.cl-btn{width:100%;border:1px solid var(--line,#e2e8f0);background:var(--panel,#fff);color:var(--text,#1e293b);border-radius:9px;padding:10px;font-size:13px;cursor:pointer;font-family:inherit;margin-top:8px}'
+    + '.cl-btn.primary{background:var(--brand,#6366f1);border-color:var(--brand,#6366f1);color:#fff}'
+    + '.cl-btn:hover{border-color:var(--brand,#6366f1)}'
+    + 'html.dark .cl-box{background:#1e293b;color:#e2e8f0;border-color:#334155}'
+    + 'html.dark .cl-input{background:#0f172a;border-color:#334155;color:#e2e8f0}'
+    + 'html.dark .cl-btn{background:#1e293b;border-color:#334155;color:#e2e8f0}';
+  const LOCK_HTML = '<div class="cl-mask" id="cosLockMask" hidden><div class="cl-box">'
+    + '<div class="cl-title">已锁定</div><div class="cl-sub">输入 4 位 PIN 继续使用</div>'
+    + '<input class="cl-input" id="clInput" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····">'
+    + '<div class="cl-msg" id="clMsg"></div>'
+    + '<button class="cl-btn primary" id="clUnlock" type="button">解锁</button>'
+    + '<button class="cl-btn" id="clPwd" type="button">用账号密码解锁</button>'
+    + '</div></div>';
+  let lockReady = false;
+  function clMsg(t) { const e = document.getElementById('clMsg'); if (e) e.textContent = t || ''; }
+  function buildLock() {
+    if (lockReady) return;
+    const st = document.createElement('style');
+    st.textContent = LOCK_CSS;
+    document.head.appendChild(st);
+    const box = document.createElement('div');
+    box.innerHTML = LOCK_HTML;
+    document.body.appendChild(box.firstChild);
+    lockReady = true;
+    const input = document.getElementById('clInput');
+    document.getElementById('clUnlock').onclick = doUnlock;
+    document.getElementById('clPwd').onclick = function () {
+      clMsg('已退出登录，请用账号密码重新登录解锁');
+      logoutKeepData().then(function () { setTimeout(function () { location.reload(); }, 300); });
+    };
+    input.addEventListener('input', function () {
+      clMsg('');
+      this.value = this.value.replace(/\D/g, '').slice(0, 4);
+      if (this.value.length === 4) doUnlock();
+    });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') doUnlock(); });
+    // 其他标签锁定/解锁时同步
+    window.addEventListener('storage', function (ev) {
+      if (ev.key !== LOCK_KEY) return;
+      if (ev.newValue === '1') showLock(); else hideLock();
+    });
+  }
+  function showLock() {
+    buildLock();
+    const m = document.getElementById('cosLockMask');
+    if (!m) return;
+    m.hidden = false;
+    const input = document.getElementById('clInput');
+    if (input) { input.value = ''; setTimeout(function () { try { input.focus(); } catch (e) {} }, 30); }
+    clMsg('');
+  }
+  function hideLock() { const m = document.getElementById('cosLockMask'); if (m) m.hidden = true; }
+  async function doUnlock() {
+    const input = document.getElementById('clInput');
+    const v = ((input && input.value) || '').trim();
+    if (v.length !== 4) return clMsg('请输入 4 位 PIN');
+    if (!pinConfig()) { clMsg('本机锁已失效，请用账号密码解锁'); return; }
+    if (await checkPin(v)) { unlockNow(); }
+    else { clMsg('PIN 不正确'); if (input) { input.value = ''; input.focus(); } }
+  }
+
   // —— 账号面板：DOM 只建一次，三页共用 ——
   const PA_CSS = '.pa-mask{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:3000}'
     + '.pa-mask[hidden]{display:none}'
@@ -545,6 +671,7 @@
     + '<button class="pa-btn" id="paPwd" type="button">修改密码</button>'
     + '<button class="pa-btn" id="paQa" type="button">密保问题</button>'
     + '<button class="pa-btn" id="paRename" type="button">修改用户名</button>'
+    + '<button class="pa-btn" id="paLock" type="button">本机锁</button>'
     + '<button class="pa-btn pa-danger" id="paLogout" type="button">退出登录</button>'
     + '</div>'
     + '<div class="pa-pane" id="paPwdWrap" hidden>'
@@ -564,6 +691,13 @@
     + '<div class="pa-field"><label>新用户名（1~20 位中文、字母或数字，不能与他人重复）</label><input type="text" id="paRenameInput" maxlength="20"></div>'
     + '<div class="pa-row"><button class="pa-btn pa-primary" id="paRenameSave" type="button">保存用户名</button></div>'
     + '</div>'
+    + '<div class="pa-pane" id="paLockWrap" hidden>'
+    + '<div class="pa-info" id="paLockStatus">正在读取本机锁状态…</div>'
+    + '<div class="pa-field"><label id="paPin1Label">4 位数字 PIN</label><input type="password" inputmode="numeric" maxlength="4" id="paPin1" autocomplete="off" placeholder="4 位数字"></div>'
+    + '<div class="pa-field"><label id="paPin2Label">再输一遍 PIN</label><input type="password" inputmode="numeric" maxlength="4" id="paPin2" autocomplete="off" placeholder="4 位数字"></div>'
+    + '<div class="pa-field"><label>闲置多久自动锁屏</label><select id="paLockTime"><option value="300000">5 分钟</option><option value="600000">10 分钟</option><option value="1800000">30 分钟</option><option value="3600000">1 小时</option><option value="7200000">2 小时</option></select></div>'
+    + '<div class="pa-row"><button class="pa-btn pa-primary" id="paLockSave" type="button">保存本机锁</button><button class="pa-btn pa-danger" id="paLockOff" type="button">关闭本机锁</button></div>'
+    + '</div>'
     + '<div class="pa-pane" id="paLogoutWrap" hidden>'
     + '<div class="pa-info">退出登录后，本机数据是否一起清空？</div>'
     + '<div class="pa-row"><button class="pa-btn" id="paLogoutKeep" type="button">只退出（保留本机数据）</button><button class="pa-btn pa-danger" id="paLogoutClear" type="button">退出并清空本机数据</button></div>'
@@ -577,7 +711,7 @@
 
   function pa$(id) { return document.getElementById(id); }
   function paMsg(t, ok) { const e = pa$('paMsg'); if (!e) return; e.textContent = t || ''; e.className = 'pa-msg' + (ok ? ' ok' : ''); }
-  function paPane(id) { ['paPwdWrap', 'paQaWrap', 'paRenameWrap', 'paLogoutWrap'].forEach(function (x) { const e = pa$(x); if (e) e.hidden = x !== id; }); }
+  function paPane(id) { ['paPwdWrap', 'paQaWrap', 'paRenameWrap', 'paLockWrap', 'paLogoutWrap'].forEach(function (x) { const e = pa$(x); if (e) e.hidden = x !== id; }); }
 
   function buildAccountPanel() {
     if (paReady) return;
@@ -623,6 +757,37 @@
       setTimeout(function () { pa$('paRenameInput').focus(); }, 0);
     };
     pa$('paLogout').onclick = function () { paPane('paLogoutWrap'); paMsg(''); };
+    pa$('paLock').onclick = function () { paPane('paLockWrap'); paMsg(''); refreshLockPane(); };
+    pa$('paLockSave').onclick = async function () {
+      const cfg = pinConfig();
+      const v1 = (pa$('paPin1').value || '').trim();
+      const v2 = (pa$('paPin2').value || '').trim();
+      const ms = Number(pa$('paLockTime').value) || 600000;
+      try {
+        if (!cfg) {
+          if (!/^\d{4}$/.test(v1)) return paMsg('PIN 需要 4 位数字');
+          if (v1 !== v2) return paMsg('两次输入的 PIN 不一致');
+          await setPin(v1, ms);
+          paMsg('本机锁已开启：闲置 ' + lockTimeText(ms) + ' 后锁屏', true);
+        } else {
+          if (!(await checkPin(v1))) return paMsg('当前 PIN 不正确');
+          if (v2) {
+            if (!/^\d{4}$/.test(v2)) return paMsg('新 PIN 需要 4 位数字');
+            await setPin(v2, ms);
+          } else setPinIdle(ms);
+          paMsg('本机锁已更新', true);
+        }
+        refreshLockPane();
+      } catch (e) { paMsg(friendly(e)); }
+    };
+    pa$('paLockOff').onclick = async function () {
+      if (!pinConfig()) return;
+      const v1 = (pa$('paPin1').value || '').trim();
+      if (!(await checkPin(v1))) return paMsg('当前 PIN 不正确');
+      clearPin();
+      paMsg('本机锁已关闭', true);
+      refreshLockPane();
+    };
     pa$('paDelete').onclick = function () {
       if (typeof paOpts.onDeleteAccount === 'function') {
         pa$('paMask').hidden = true;
@@ -700,6 +865,29 @@
       c.hidden = this.value !== '__custom__';
       if (!c.hidden) setTimeout(function () { c.focus(); }, 0);
     });
+  }
+
+  function lockTimeText(ms) {
+    return ({ 300000: '5 分钟', 600000: '10 分钟', 1800000: '30 分钟', 3600000: '1 小时', 7200000: '2 小时' })[ms] || '10 分钟';
+  }
+  function refreshLockPane() {
+    const cfg = pinConfig();
+    const st = pa$('paLockStatus');
+    if (!st) return;
+    pa$('paPin1').value = ''; pa$('paPin2').value = '';
+    if (!cfg) {
+      st.textContent = '未开启：不锁屏、也不自动退出。设置 4 位 PIN 后，闲置达到设定时间会盖住页面，输 PIN 即可继续。';
+      pa$('paPin1Label').textContent = '4 位数字 PIN';
+      pa$('paPin2Label').textContent = '再输一遍 PIN';
+      pa$('paLockTime').value = '600000';
+      pa$('paLockOff').hidden = true;
+    } else {
+      st.textContent = '已开启：闲置 ' + lockTimeText(cfg.idleMs) + ' 后锁屏（不退出登录、不删除数据）';
+      pa$('paPin1Label').textContent = '当前 PIN';
+      pa$('paPin2Label').textContent = '新 PIN（留空表示不改）';
+      pa$('paLockTime').value = String(cfg.idleMs || 600000);
+      pa$('paLockOff').hidden = false;
+    }
   }
 
   function fillQaSelect() {
@@ -794,6 +982,11 @@
     if (opts.focusLogout) paPane('paLogoutWrap');
   }
 
+  // 页面加载时若处于锁定状态，立即显示遮罩
+  function bootLock() { if (isLocked()) showLock(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootLock);
+  else setTimeout(bootLock, 0);
+
   global.Cal = {
     SUPABASE_URL: SUPABASE_URL, SUPABASE_KEY: SUPABASE_KEY, CLOUD_ON: CLOUD_ON,
     ACC_KEY: ACC_KEY, IDLE_TS_KEY: IDLE_TS_KEY, IDLE_LIMIT: IDLE_LIMIT,
@@ -813,6 +1006,8 @@
     guardAccountSwitch: guardAccountSwitch,
     setSecurityQA: setSecurityQA, changePassword: changePassword, renameUser: renameUser, usernameExists: usernameExists,
     logoutKeepData: logoutKeepData, logoutClearData: logoutClearData,
+    setPin: setPin, checkPin: checkPin, clearPin: clearPin, pinConfig: pinConfig,
+    isLocked: isLocked, lockNow: lockNow, unlockNow: unlockNow,
     openAccount: openAccount
   };
 })(window);

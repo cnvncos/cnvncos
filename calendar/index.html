@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>饼</title>
+<script src="/common.js"></script>
+<script src="/sync.js"></script>
 <style>
 *{box-sizing:border-box}
 :root{
@@ -5333,6 +5335,14 @@ async function doRegister(name,pass,hint,username){
 let tokenRefreshing=null;
 async function ensureToken(){
   if(!loggedIn()) throw new Error("未登录");
+  // 首页/地图可能已经静默续期：优先采用本地最新凭证，避免用旧 refresh_token 触发轮换失败
+  try{
+    const _s=JSON.parse(localStorage.getItem(ACC_KEY)||"null");
+    if(_s&&_s.uid===acc.uid&&_s.access&&_s.access!==acc.access){
+      acc.access=_s.access; acc.refresh=_s.refresh||acc.refresh; acc.exp=_s.exp||acc.exp;
+      if(_s.username) acc.username=_s.username;
+    }
+  }catch(e){}
   if(acc.exp&&acc.exp-Date.now()>60000) return;
   if(tokenRefreshing) return tokenRefreshing; // 并发调用共用同一次刷新，避免 refresh_token 轮换冲突
   tokenRefreshing=(async function(){
@@ -6079,6 +6089,20 @@ function updateAccView(){
 }
 function openAccountModal(){
   if(!CLOUD_ON) return;
+  // 已登录：统一走公共账号面板（与首页、标记地图同一套）；未登录沿用本页登录/注册/找回密码
+  if(loggedIn()&&window.Cal&&Cal.openAccount){
+    Cal.openAccount({
+      page:'calendar',
+      calendarSync:async function(){
+        await afterLogin();
+        setSyncInfo();
+        if(syncPaused) throw new Error('发现数据差异，请先选择保留哪一份');
+      },
+      onClearLocal:function(){ try{ clearLocalData(); }catch(e){} },
+      onLogout:function(){ location.reload(); }
+    });
+    return;
+  }
   document.getElementById("accRenameWrap").hidden=true;
   document.getElementById("accRenameActions").hidden=true;
   document.getElementById("accPwdWrap").hidden=true;
@@ -6140,6 +6164,11 @@ async function accSubmit(){
       }
     }else{
       await doLogin(name,pass);
+      if(window.Cal&&Cal.guardAccountSwitch){
+        const _uid=acc&&acc.uid;
+        const _sw=Cal.guardAccountSwitch(_uid,clearLocalData);
+        if(_sw==="cleared"||_sw==="kept"){ location.reload(); return; }
+      }
       updateAccView();
       try{ await afterLogin(); setAccMsg2("",false,false); }
       catch(ae){ setAccMsg2("已登录，但同步失败："+friendly(ae)+"，可稍后点「立即同步」",true); }
@@ -6383,6 +6412,14 @@ if(CLOUD_ON&&loggedIn()) setTimeout(()=>{
     afterLogin().catch(()=>{});
   }
 },1500);
+// 统一云端备份（日历 + 地图）与跨页数据变更刷新
+if(window.CalSync){
+  setTimeout(function(){ CalSync.ensureDailyBackup({}).catch(function(){}); },3000);
+}
+try{
+  const _bc=new BroadcastChannel("cos_data_changed_v1");
+  _bc.onmessage=function(){ location.reload(); };
+}catch(e){}
 </script>
 </body>
 </html>

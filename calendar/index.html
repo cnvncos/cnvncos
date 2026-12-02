@@ -5418,7 +5418,7 @@ function idleLock(){
   document.querySelectorAll(".modal-mask").forEach(m=>{ m.hidden=true; }); // 关闭所有弹窗，避免与登录框叠加
   closeConflict();
   touchIdle(true);
-  setAccMsg("闲置已满 24 小时，已自动清空本机数据并退出登录；下次登录会从云端恢复",false,true);
+  setAccMsg("已清空本机数据并退出登录；下次登录会从云端恢复",false,true);
   openAccountModal();
   fillLastAccount();
 }
@@ -6386,34 +6386,11 @@ document.getElementById("conflictMask").addEventListener("click",e=>{ if(e.targe
 document.getElementById("syncWarnBtn").addEventListener("click",()=>{ if(conflictInfo) openConflict(conflictInfo.cloudAt,conflictInfo.localAt,conflictInfo.row); });
 
 // —— 闲置 24 小时自动锁定 ——
-let lastActivity=Date.now(), idlePersistAt=0, hiddenAt=0;
-function touchIdle(force){
-  const now=Date.now();
-  lastActivity=now;
-  if(force||now-idlePersistAt>30000){ idlePersistAt=now; try{ localStorage.setItem(IDLE_TS_KEY,String(now)); }catch(e){} }
-}
-function checkIdle(){
-  if(!loggedIn()) return;
-  // 只在页面不可见时累计闲置：页面一直可见（例如挂在副屏阅读）不会触发，避免误清空
-  if(document.hidden&&hiddenAt&&Date.now()-hiddenAt>=IDLE_LIMIT) idleLock();
-}
-["pointerdown","keydown","wheel","touchstart","input"].forEach(function(ev){
-  document.addEventListener(ev,()=>touchIdle(),{passive:true,capture:true});
-});
-document.addEventListener("visibilitychange",()=>{
-  if(document.hidden){ hiddenAt=Date.now(); touchIdle(true); }
-  else{
-    if(hiddenAt&&Date.now()-hiddenAt>=IDLE_LIMIT) idleLock();
-    hiddenAt=0; checkIdle();
-  }
-});
-setInterval(checkIdle,60000);
-lastActivity=loadIdleTs(); idlePersistAt=lastActivity;
+// —— 本机不再自动退出/自动清空；隐私保护改由公共层的「本机锁」负责 ——
 
 // —— 启动 ——
 updateAccBtn();
-if(loggedIn()&&Date.now()-lastActivity>=IDLE_LIMIT){ idleLock(); }
-else if(loggedIn()) resetSyncIfAccountChanged(acc.uid); // 本机上次登录的可能是另一个账号
+if(loggedIn()) resetSyncIfAccountChanged(acc.uid); // 本机上次登录的可能是另一个账号
 updateSyncWarn();
 fillLastAccount();
 // 已登录时打开页面静默对齐一次（换设备可直接拉到云端数据）

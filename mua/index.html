@@ -172,6 +172,13 @@ textarea{resize:vertical;min-height:56px}
 .filters select{width:auto;flex:1 1 100px;min-width:90px;padding:5px 7px;font-size:12px}
 .filters label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
 .filters input[type=checkbox]{width:auto;margin:0;accent-color:var(--brand)}
+/* 清单显示选项：隐藏地址 / 隐藏备注（只影响清单，不动数据） */
+.listopts{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 9px;font-size:12px;color:var(--sub)}
+.listopts label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
+.listopts input[type=checkbox]{width:auto;margin:0;accent-color:var(--brand)}
+/* 隐藏后该行不占位；条目同时收紧内边距与间距，让一屏能多放几条 */
+#entryList.noAddr .entry .ad,#entryList.noNote .entry .nt{display:none}
+#entryList.noAddr .entry,#entryList.noNote .entry{padding:7px 10px;margin-bottom:6px}
 .histbar{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
 .mapchk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--sub);cursor:pointer;user-select:none;white-space:nowrap;margin:0}
 .mapchk input{width:auto;margin:0;padding:0;accent-color:var(--brand);cursor:pointer;flex:0 0 auto}
@@ -312,6 +319,10 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <select id="kindFilter" aria-label="按种类筛选"><option value="">全部种类</option></select>
           <button class="btn sm" id="kindMgrBtn" type="button" title="管理标记种类">种类⚙</button>
           <label title="只显示我加了星标的标记"><input type="checkbox" id="starFilter"> 只看星标</label>
+        </div>
+        <div class="listopts">
+          <label title="隐藏清单里的地址行，条目更紧凑"><input type="checkbox" id="hideAddrChk"> 隐藏地址</label>
+          <label title="隐藏清单里的备注行，条目更紧凑"><input type="checkbox" id="hideNoteChk"> 隐藏备注</label>
         </div>
         <div id="entryList"></div>
       </aside>
@@ -487,7 +498,7 @@ let amap=null, markers=[], mapReady=false, markerClickTs=0, mapLoading=false;
 
 // ---------- 本机界面设置：清单宽高 / 自动定位（只存本机，不进云端、不进存档） ----------
 const UIKEY='mua_ui_v1';
-const MUI={w:340,h:null,autoFit:true,mbp:null,fbp:null,showNames:true,showMarks:true};  // mbp/fbp：两枚悬浮清单按钮的本机位置（归一化 0..1）；showNames/showMarks：地图上方两个显示开关
+const MUI={w:340,h:null,autoFit:true,mbp:null,fbp:null,showNames:true,showMarks:true,hideAddr:true,hideNote:false};  // mbp/fbp：两枚悬浮清单按钮的本机位置（归一化 0..1）；showNames/showMarks：地图上方两个显示开关；hideAddr/hideNote：清单里隐藏地址/备注行（默认隐藏地址）
 function loadUI(){
   try{
     const s=JSON.parse(localStorage.getItem(UIKEY)||'{}')||{};
@@ -498,6 +509,8 @@ function loadUI(){
     if(s.fbp&&typeof s.fbp.rx==='number'&&typeof s.fbp.ry==='number') MUI.fbp={rx:s.fbp.rx,ry:s.fbp.ry};
     if(typeof s.showNames==='boolean') MUI.showNames=s.showNames;
     if(typeof s.showMarks==='boolean') MUI.showMarks=s.showMarks;
+    if(typeof s.hideAddr==='boolean') MUI.hideAddr=s.hideAddr;
+    if(typeof s.hideNote==='boolean') MUI.hideNote=s.hideNote;
   }catch(_){}
 }
 function saveUI(){ try{ localStorage.setItem(UIKEY,JSON.stringify(MUI)); }catch(_){} }
@@ -513,6 +526,19 @@ function applyMapToggles(){
   if(nc) nc.checked=MUI.showNames!==false;
   if(mc) mc.checked=MUI.showMarks!==false;
   if(MUI.showMarks===false) closeEntryCard();   // 标记全藏起来时，卡片也没意义
+}
+
+// ---------- 清单上方两个勾选：隐藏地址 / 隐藏备注（只影响清单，不动数据与筛选） ----------
+// 用 class 控制显示，不重渲染列表，切换时清单滚动位置不跳。
+function applyListOpts(){
+  const box=$('entryList');
+  if(box){
+    box.classList.toggle('noAddr',MUI.hideAddr!==false);
+    box.classList.toggle('noNote',MUI.hideNote===true);
+  }
+  const a=$('hideAddrChk'), n=$('hideNoteChk');
+  if(a) a.checked=MUI.hideAddr!==false;
+  if(n) n.checked=MUI.hideNote===true;
 }
 
 // ---------- 手机两枚清单按钮：可拖动，位置只存本机 ----------
@@ -1844,6 +1870,10 @@ applyDevice();
 applyMapToggles();
 $('nameChk').onchange=function(){ MUI.showNames=!!this.checked; saveUI(); applyMapToggles(); };
 $('markChk').onchange=function(){ MUI.showMarks=!!this.checked; saveUI(); applyMapToggles(); };
+// 清单上方两个勾选（隐藏地址默认开、隐藏备注默认关），状态只存本机
+applyListOpts();
+$('hideAddrChk').onchange=function(){ MUI.hideAddr=!!this.checked; saveUI(); applyListOpts(); };
+$('hideNoteChk').onchange=function(){ MUI.hideNote=!!this.checked; saveUI(); applyListOpts(); };
 let rzTimer=null;
 window.addEventListener('resize',function(){
   clearTimeout(rzTimer);

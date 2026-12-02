@@ -774,7 +774,7 @@ async function initMap(){
   // 兜底：个别网络下 complete 可能不触发，3 秒后强制就绪
   setTimeout(function(){ if(!mapReady){ mapReady=true; renderMarkers(); fitToEntries(); } },3000);
   // 2026-12-02 起：点地图空白不再弹「新增标记」（用户要求任何时候都不弹）。
-  // 仍记录点选坐标到 picking，供清单「新增+」／「我的位置→在此新增」带入，不弹窗、不打断浏览。
+  // 仍记录点选坐标到 picking，供清单「新增+」带入，不弹窗、不打断浏览。
   amap.on('click',function(e){
     if(Date.now()-markerClickTs<350) return;   // 点在标记上，交给标记处理
     closeEntryCard();                          // 点空白处收起标记卡片

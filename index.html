@@ -138,7 +138,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       <button id="tabReset">忘记密码</button>
     </div>
     <h2 id="authTitle">登录</h2>
-    <p class="sub" id="authSub">账号密码登录，24 小时内免重复输入</p>
+    <p class="sub" id="authSub">账号密码登录，登录后长期保持</p>
 
     <div id="paneLogin">
       <div class="field"><label>账号</label><input id="accName" maxlength="20" autocomplete="username"></div>
@@ -394,13 +394,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     }finally{ b.disabled=false; b.textContent='移入回收站'; }
   };
 
-  // 闲置锁：清登录态并提示
-  Cal.onIdleLock(function(){
-    Cal.finishLogout().then(function(){
-      afterAuth(); alert('闲置已满 24 小时，已自动退出；下次登录会继续同步数据');
-    });
-  });
-  if(Cal.idleExpired()){ Cal.finishLogout(); }
+  // 本机不再自动退出，登录态长期保持；如需保护隐私可在账号面板开启「本机锁」
 
   async function refreshAdmin(){
     if(!Cal.loggedIn()){ const b=$('adminBtn'); if(b) b.remove(); return; }

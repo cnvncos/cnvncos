@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>cos工具集</title>
 <script src="/common.js"></script>
+<script src="/sync.js"></script>
 <style>
 :root{
   --bg:#f4f6fb; --panel:#ffffff; --text:#1e293b; --sub:#64748b; --line:#e2e8f0;
@@ -305,6 +306,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     const a=Cal.getAcc();
     $('userChip').hidden=!a; $('loginBtn').hidden=!!a; $('logoutBtn').hidden=!a; $('accBtn').hidden=!a;
     if(a) $('uname').textContent=a.username||a.account;
+    if(a && Cal.guardAccountSwitch) Cal.guardAccountSwitch(a.uid);
     refreshAdmin();
     refreshOwnerGuard();
   }
@@ -317,10 +319,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     $('accDelStart').hidden=owner;
     $('accSub').textContent=owner?'超级管理员账号不可删除':'删除账号会把云端数据移入回收站，30 天后自动清理';
   }
-  $('logoutBtn').onclick=async function(){
-    await Cal.finishLogout();
-    Cal.clearToolAdminCache();
-    afterAuth();
+  $('logoutBtn').onclick=function(){
+    Cal.openAccount({ page:'home', focusLogout:true });
   };
 
   // —— 我的账号 / 删除账号（移入回收站，30 天后自动清理）——
@@ -338,10 +338,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     accPane('accPaneMain');
     $('accMask').hidden=false;
   }
-  $('accBtn').onclick=openAccModal;
-  $('userChip').onclick=openAccModal;
+  function openAccountPanel(){
+    const a=Cal.getAcc();
+    if(!a) return;
+    Cal.openAccount({ page:'home', onDeleteAccount: openAccModal });
+  }
+  $('accBtn').onclick=openAccountPanel;
+  $('userChip').onclick=openAccountPanel;
   $('userChip').style.cursor='pointer';
-  $('userChip').title='打开我的账号';
+  $('userChip').title='打开账号设置';
   $('accCloseBtn').onclick=function(){ $('accMask').hidden=true; };
   $('accMask').addEventListener('click',function(e){ if(e.target===this) this.hidden=true; });
   $('accDelStart').onclick=function(){ accPane('accPaneWarn'); };
@@ -465,6 +470,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 
   afterAuth();
   applyToolAccess();
+  if(Cal.loggedIn() && window.CalSync){
+    setTimeout(function(){ CalSync.ensureDailyBackup({}); }, 2500);
+  }
 })();
 </script>
 </body>

@@ -10,7 +10,7 @@
 *{box-sizing:border-box}
 :root{
   --page-bg:#fff0f5;
-  --accent:#e91e63;--accent-dark:#c2185b;--accent-deep:#ad1457;
+  --accent:#e91e63;--accent-dark:#c2185b;--accent-deep:#ad1457;--brand:var(--accent);
   --accent-soft:#fce4ec;--accent-line:#f0c4d4;--accent-faint:#fff5f8;
   --pend-bg:#eef1f5;--pend-bg-hover:#e2e8f0;--pend-bd:#94a3b8;--pend-fg:#555f6d;
   --span-bg:#f3e8ff;--span-bg-hover:#ede9fe;--span-bd:#d8b4fe;--span-bar:#a78bfa;--span-fg:#6d28d9;
@@ -5346,7 +5346,21 @@ async function ensureToken(){
   if(acc.exp&&acc.exp-Date.now()>60000) return;
   if(tokenRefreshing) return tokenRefreshing; // 并发调用共用同一次刷新，避免 refresh_token 轮换冲突
   tokenRefreshing=(async function(){
-    const j=await api("/auth/v1/token?grant_type=refresh_token",{method:"POST",auth:false,body:{refresh_token:acc.refresh}});
+    let j=null;
+    try{
+      j=await api("/auth/v1/token?grant_type=refresh_token",{method:"POST",auth:false,body:{refresh_token:acc.refresh}});
+    }catch(_e){
+      // 首页/地图可能刚好完成续期并轮换了 refresh：改用本地最新凭证，不把用户踢下线
+      try{
+        const l=JSON.parse(localStorage.getItem(ACC_KEY)||"null");
+        if(l&&l.uid===acc.uid&&l.refresh&&l.refresh!==acc.refresh&&l.access&&(l.exp||0)-Date.now()>60000){
+          acc.access=l.access; acc.refresh=l.refresh; acc.exp=l.exp;
+          if(l.username) acc.username=l.username;
+          return;
+        }
+      }catch(_e2){}
+      throw _e;
+    }
     acc.access=j.access_token;
     acc.refresh=j.refresh_token||acc.refresh;
     acc.exp=Date.now()+((j.expires_in||3600)*1000);

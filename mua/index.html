@@ -1124,8 +1124,7 @@ async function init(){
   updateHistBtns();
   initMap();   // 地图懒加载：容器显示后再初始化，未登录不消耗配额
   new MutationObserver(applyMapTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-  // 闲置锁
-  Cal.onIdleLock(function(){ Cal.finishLogout().then(function(){ location.reload(); }); });
+  // 不再自动退出；隐私保护用账号面板里的「本机锁」
   if(window.CalSync) setTimeout(function(){ CalSync.ensureDailyBackup({}); }, 2500);
 }
 // —— 公共账号面板（与首页、日历同一套）——
@@ -1159,7 +1158,7 @@ async function loadAdminUsers(){
   sel.onchange=function(){ curUserFilter=this.value; loadEntries(); };
 }
 $('goLogin').onclick=function(){ location.href='/'; };
-if(Cal.idleExpired()){ Cal.finishLogout(); }
+// 不再自动退出（登录态长期保持）
 
 async function loadEntries(){
   const title=isAdmin?(curUserFilter?'该用户标记':'全部标记'):'我的标记';

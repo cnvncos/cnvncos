@@ -193,13 +193,17 @@
     if (manual || lsGet(mk, '') !== d) {
       try {
         const md = await muaSnapshot();
-        if (manual) await Cal.api('/rest/v1/mua_backups?user_id=eq.' + enc(u) + '&created_at=eq.' + enc(d), { method: 'DELETE' });
-        await Cal.api('/rest/v1/mua_backups?on_conflict=user_id,created_at', {
-          method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-          body: [{ user_id: u, data: md, created_at: d }]
-        });
-        lsSet(mk, d);
-        wrote = true;
+        // 自动备份时地图为空就不写，避免空快照占掉当天、之后新增数据不覆盖
+        const muaEmpty = !(md.entries || []).length && !(md.kinds || []).length && !(md.bookings || []).length && !(md.stars || []).length;
+        if (!muaEmpty || manual) {
+          if (manual) await Cal.api('/rest/v1/mua_backups?user_id=eq.' + enc(u) + '&created_at=eq.' + enc(d), { method: 'DELETE' });
+          await Cal.api('/rest/v1/mua_backups?on_conflict=user_id,created_at', {
+            method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+            body: [{ user_id: u, data: md, created_at: d }]
+          });
+          lsSet(mk, d);
+          wrote = true;
+        }
       } catch (e) {}
     }
     pruneBackups();
@@ -424,7 +428,12 @@
     + '.bk-diff .dl{color:var(--danger,#e11d48)}'
     + '.bk-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}'
     + '.bk-msg{min-height:16px;font-size:12px;color:var(--danger,#e11d48);line-height:1.5;margin-top:6px}'
-    + '.bk-msg.ok{color:var(--ok,#16a34a)}';
+    + '.bk-msg.ok{color:var(--ok,#16a34a)}'
+    + 'html.dark .bk-modal{background:#1e293b;color:#e2e8f0;border-color:#334155}'
+    + 'html.dark .bk-row{border-color:#334155}'
+    + 'html.dark .bk-info,html.dark .bk-sub{color:#94a3b8}'
+    + 'html.dark .bk-btn{background:#1e293b;border-color:#334155;color:#e2e8f0}'
+    + 'html.dark .bk-diff{background:#0f172a;border-color:#334155}';
   const BK_HTML = '<div class="bk-mask" id="bkMask" hidden><div class="bk-modal">'
     + '<div class="bk-head"><span>备份记录</span><button class="bk-x" id="bkClose" type="button" title="关闭">×</button></div>'
     + '<div class="bk-info" id="bkInfo">备份包含日历与标记地图，每天一份，保留 7 天。</div>'

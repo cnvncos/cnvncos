@@ -527,7 +527,13 @@
     + '.pa-diff b:first-child{margin-top:0}'
     + '.pa-diff .ad{color:var(--ok,#16a34a)}'
     + '.pa-diff .ch{color:#b45309}'
-    + '.pa-diff .dl{color:var(--danger,#e11d48)}';
+    + '.pa-diff .dl{color:var(--danger,#e11d48)}'
+    + 'html.dark .pa-modal{background:#1e293b;color:#e2e8f0;border-color:#334155}'
+    + 'html.dark .pa-user,html.dark .pa-pane,html.dark .pa-bk{border-color:#334155}'
+    + 'html.dark .pa-sub,html.dark .pa-info,html.dark .pa-field label{color:#94a3b8}'
+    + 'html.dark .pa-btn{background:#1e293b;border-color:#334155;color:#e2e8f0}'
+    + 'html.dark .pa-field input,html.dark .pa-field select{background:#0f172a;border-color:#334155;color:#e2e8f0}'
+    + 'html.dark .pa-diff{background:#0f172a;border-color:#334155}';
 
   const PA_HTML = '<div class="pa-mask" id="paMask" hidden><div class="pa-modal">'
     + '<div class="pa-head"><span>账号</span><button class="pa-x" id="paClose" type="button" title="关闭">×</button></div>'

@@ -68,8 +68,17 @@
   function legacyAccountEmail(name) { return sha256Hex('plan_calendar::' + name).slice(0, 32) + '@qq.com'; }
 
   // —— 网络层 ——
+  // 多个标签页共用同一份登录态：请求前从 localStorage 取最新 token，避免一边续期后另一边还在用旧凭证
+  function adoptFromStore() {
+    const l = readLocalAcc();
+    if (!l || !acc || !l.uid || l.uid !== acc.uid || !l.access) return;
+    acc.access = l.access;
+    acc.refresh = l.refresh || acc.refresh;
+    acc.exp = l.exp || acc.exp;
+  }
   async function api(path, opt) {
     opt = opt || {};
+    adoptFromStore();
     const ctl = new AbortController();
     const tid = setTimeout(function () { ctl.abort(); }, 15000);
     const headers = { apikey: SUPABASE_KEY };
@@ -165,10 +174,11 @@
     return true;
   }
   // 静默退出（广播过来的失效/退出）：各页面原有的 onIdleLock 回调负责 reload，这里不重复弹提示
-  function quietLogout() {
+  // lock=false 表示「退出但保留本机数据」：本机留着真实数据，不能上隐私锁，否则下次无法上行
+  function quietLogout(lock) {
     const had = !!acc;
     acc = null;
-    lsSet(PRIVACY_LOCK_KEY, '1');
+    if (lock !== false) lsSet(PRIVACY_LOCK_KEY, '1');
     lsDel(ACC_KEY);
     touchIdle(true);
     if (had && typeof idleCb === 'function') { try { idleCb(); } catch (e) {} }
@@ -229,6 +239,7 @@
 
   // —— 密保（security-qa，网关 Verify JWT 关闭，匿名可 get/reset）——
   async function qaApi(body, withAuth) {
+    adoptFromStore();
     const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_KEY };
     if (withAuth && acc && acc.access) headers.Authorization = 'Bearer ' + acc.access;
     const ctl = new AbortController();
@@ -339,7 +350,8 @@
     const d = ev && ev.data;
     if (!d || typeof d !== 'object') return;
     if (d.type === 'token') { adoptSharedAcc(d.acc); return; }
-    if (d.type === 'expire' || d.type === 'logout') { quietLogout(); }
+    if (d.type === 'expire' || d.type === 'logout') { quietLogout(); return; }
+    if (d.type === 'logout_keep') { quietLogout(false); }
   }
   if (authCh) { try { authCh.onmessage = handleAuthMessage; } catch (e) {} }
   window.addEventListener('storage', function (e) {
@@ -358,6 +370,424 @@
   function privacyLockOn() { try { return localStorage.getItem(PRIVACY_LOCK_KEY) === '1'; } catch (e) { return false; } }
   function privacyLockOff() { lsDel(PRIVACY_LOCK_KEY); }
 
+  // ================= 公共账号面板（首页 / 标记地图 / 日历共用） =================
+  const LAST_UID_KEY = 'plan_calendar_last_uid_v1';
+  const CAL_KEEP_KEYS = [ACC_KEY, LAST_ACC_KEY, IDLE_TS_KEY, HINT_KEY, LAST_UID_KEY];
+
+  // 本机是否存有日历业务数据（用于换账号提示、退出时是否提示清空）
+  function hasLocalCalendarData() {
+    const raw = lsGet('plan_calendar_v13', '');
+    if (raw && raw !== 'null' && raw !== '{}') return true;
+    const saves = lsGet('plan_calendar_saves_v1', '');
+    return !!(saves && saves !== '[]' && saves !== 'null');
+  }
+
+  // 清空本机业务数据：日历全部数据键 + 地图撤回栈/缓存；保留登录态、账号记忆、闲置计时、密码提示
+  function clearLocalDataKeys() {
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf('plan_calendar_') === 0 && CAL_KEEP_KEYS.indexOf(k) < 0) { localStorage.removeItem(k); return; }
+        if (k.indexOf('mua_') === 0) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  }
+
+  // 换账号检测：上次在本机登录的是另一个账号且本机有数据时，提示清空（默认清空）
+  function guardAccountSwitch(uid, clearFn) {
+    const last = lsGet(LAST_UID_KEY, '');
+    if (!last || !uid || last === uid) { if (uid) lsSet(LAST_UID_KEY, uid); return 'none'; }
+    const lastAcc = lsGet(LAST_ACC_KEY, '');
+    lsSet(LAST_UID_KEY, uid);
+    if (!hasLocalCalendarData()) return 'switched';
+    let clear = true;
+    try {
+      clear = window.confirm('本机存有另一个账号' + (lastAcc ? '「' + lastAcc + '」' : '') + '的日历数据。\n\n点「确定」：清空本机数据，从当前账号云端重新拉取（推荐）\n点「取消」：保留本机数据，可能与当前账号混淆');
+    } catch (e) { clear = true; }
+    if (clear) { try { (typeof clearFn === 'function' ? clearFn : clearLocalDataKeys)(); } catch (e) {} }
+    return clear ? 'cleared' : 'kept';
+  }
+
+  async function setSecurityQA(question, answer) {
+    if (!loggedIn()) throw new Error('未登录');
+    const r = await qaApi({ action: 'set', question: question, answer: answer }, true);
+    return !!(r && r.ok);
+  }
+
+  // 修改密码：先验旧密码拿新 token，再验密保，最后改密码（与日历同一口径）
+  async function changePassword(oldP, answer, newP) {
+    if (!oldP) throw new Error('请先输入旧密码');
+    if (!answer) throw new Error('请填写密保答案');
+    if (newP.length < 6 || newP.length > 20) throw new Error('新密码需要 6~20 位');
+    if (newP === oldP) throw new Error('新密码不能和旧密码相同');
+    const j = await tokenLogin(acc.account, oldP);
+    acc.access = j.access_token;
+    acc.refresh = j.refresh_token || acc.refresh;
+    acc.exp = Date.now() + ((j.expires_in || 3600) * 1000);
+    saveAccLocal();
+    let vr = null;
+    try { vr = await qaApi({ action: 'verify', answer: answer }, true); }
+    catch (ve) {
+      if (ve && ve.net) throw new Error('网络连不上服务器，请检查网络后重试');
+      if (ve && ve.status === 401) throw new Error('登录状态已过期，请退出后重新登录');
+      throw new Error('密保校验失败：' + ((ve && ve.message) || '请稍后重试'));
+    }
+    if (!vr || !vr.ok) {
+      if (vr && vr.result === 'no_qa') throw new Error('当前账号还没设置密保，请先在「密保问题」里设置后再改密码');
+      if (vr && vr.result === 'locked') throw new Error('密保尝试次数过多，请 10 分钟后再试');
+      throw new Error('密保答案不正确');
+    }
+    await api('/auth/v1/user', { method: 'PUT', body: { password: newP } });
+  }
+
+  async function usernameExists(name, selfUid) {
+    try {
+      const taken = await api('/rest/v1/rpc/username_exists', { method: 'POST', body: { p_name_lower: String(name).toLowerCase(), p_self: selfUid || null } });
+      return taken === true;
+    } catch (e) {
+      const m = String((e && e.message) || '');
+      if ((e && e.status === 404) || /does not exist|schema cache/i.test(m)) return false;
+      throw e;
+    }
+  }
+
+  async function renameUser(v) {
+    if (!USER_RE.test(v)) throw new Error('用户名需为 1~20 位中文、字母或数字');
+    if (acc && v === acc.username) throw new Error('新用户名和当前用户名相同');
+    if (await usernameExists(v, acc.uid)) throw new Error('用户名「' + v + '」已被使用，请换一个');
+    try {
+      await api('/rest/v1/profiles?on_conflict=user_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: [{ user_id: acc.uid, username: v, updated_at: new Date().toISOString() }]
+      });
+    } catch (pe) {
+      const pm = String((pe && pe.message) || '');
+      if ((pe && pe.status === 409) || /duplicate key|23505/i.test(pm)) throw new Error('用户名「' + v + '」已被使用，请换一个');
+      if (!((pe && pe.status === 404) || /does not exist|schema cache/i.test(pm))) throw pe;
+    }
+    const meta = Object.assign({}, (acc && acc.meta) || {}, { username: v, display_name: v });
+    await api('/auth/v1/user', { method: 'PUT', body: { data: meta } });
+    acc.meta = meta;
+    acc.username = v;
+    saveAccLocal();
+  }
+
+  // 退出登录：保留本机数据（不上隐私锁）/ 清空本机数据（上隐私锁）
+  async function logoutKeepData() {
+    const had = loggedIn();
+    if (had) { const tk = acc.access; api('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () {}); }
+    acc = null;
+    lsDel(ACC_KEY);
+    touchIdle(true);
+    authBroadcast('logout_keep');
+  }
+  async function logoutClearData() {
+    const had = loggedIn();
+    if (had) { const tk = acc.access; api('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () {}); }
+    clearLocalDataKeys();
+    acc = null;
+    lsSet(PRIVACY_LOCK_KEY, '1');
+    lsDel(ACC_KEY);
+    touchIdle(true);
+    authBroadcast('logout');
+  }
+
+  // —— 账号面板：DOM 只建一次，三页共用 ——
+  const PA_CSS = '.pa-mask{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:3000}'
+    + '.pa-mask[hidden]{display:none}'
+    + '.pa-modal{background:var(--panel,#fff);color:var(--text,#1e293b);border:1px solid var(--line,#e2e8f0);border-radius:16px;width:100%;max-width:430px;max-height:92vh;overflow:auto;box-shadow:0 12px 40px rgba(15,23,42,.25);padding:18px;font-family:inherit}'
+    + '.pa-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:16px;font-weight:700}'
+    + '.pa-x{border:0;background:transparent;color:var(--sub,#94a3b8);font-size:22px;line-height:1;cursor:pointer;padding:0 2px;font-family:inherit}'
+    + '.pa-user{padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:10px;margin-bottom:10px}'
+    + '.pa-name{font-size:16px;font-weight:700}'
+    + '.pa-sub{font-size:12px;color:var(--sub,#94a3b8);margin-top:3px;word-break:break-all}'
+    + '.pa-info{font-size:12px;color:var(--sub,#64748b);line-height:1.6;margin:6px 0}'
+    + '.pa-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}'
+    + '.pa-btn{border:1px solid var(--line,#e2e8f0);background:var(--panel,#fff);color:var(--text,#1e293b);border-radius:9px;padding:9px 10px;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}'
+    + '.pa-btn:hover{border-color:var(--brand,#6366f1);color:var(--brand,#6366f1)}'
+    + '.pa-btn:disabled{opacity:.6;cursor:default}'
+    + '.pa-btn.pa-primary{background:var(--brand,#6366f1);border-color:var(--brand,#6366f1);color:#fff}'
+    + '.pa-btn.pa-primary:hover{color:#fff;opacity:.92}'
+    + '.pa-btn.pa-danger{border-color:rgba(225,29,72,.5);color:var(--danger,#e11d48)}'
+    + '.pa-pane{border-top:1px solid var(--line,#e2e8f0);margin-top:10px;padding-top:10px}'
+    + '.pa-field{margin-bottom:9px}'
+    + '.pa-field label{display:block;font-size:12px;color:var(--sub,#64748b);margin-bottom:4px}'
+    + '.pa-field input,.pa-field select{width:100%;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f4f6fb);color:var(--text,#1e293b);border-radius:8px;padding:9px 10px;font-size:13px;font-family:inherit}'
+    + '.pa-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}'
+    + '.pa-row .pa-btn{flex:1}'
+    + '.pa-msg{min-height:16px;font-size:12px;margin-top:8px;color:var(--danger,#e11d48);line-height:1.5}'
+    + '.pa-msg.ok{color:var(--ok,#16a34a)}'
+    + '.pa-list{margin-top:8px;max-height:46vh;overflow:auto}'
+    + '.pa-bk{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line,#e2e8f0)}'
+    + '.pa-bk:last-child{border-bottom:0}'
+    + '.pa-bk-date{font-size:13px;font-weight:600}'
+    + '.pa-bk-sub{font-size:11px;color:var(--sub,#94a3b8);margin-top:2px}'
+    + '.pa-diff{background:var(--bg,#f4f6fb);border:1px solid var(--line,#e2e8f0);border-radius:9px;padding:9px 10px;margin-top:8px;font-size:12px;line-height:1.7;max-height:40vh;overflow:auto}'
+    + '.pa-diff b{display:block;margin-top:6px}'
+    + '.pa-diff b:first-child{margin-top:0}'
+    + '.pa-diff .ad{color:var(--ok,#16a34a)}'
+    + '.pa-diff .ch{color:#b45309}'
+    + '.pa-diff .dl{color:var(--danger,#e11d48)}';
+
+  const PA_HTML = '<div class="pa-mask" id="paMask" hidden><div class="pa-modal">'
+    + '<div class="pa-head"><span>账号</span><button class="pa-x" id="paClose" type="button" title="关闭">×</button></div>'
+    + '<div class="pa-user"><div class="pa-name" id="paName">—</div><div class="pa-sub" id="paSub">—</div></div>'
+    + '<div class="pa-info" id="paInfo"></div>'
+    + '<div class="pa-grid">'
+    + '<button class="pa-btn" id="paSync" type="button">立即同步</button>'
+    + '<button class="pa-btn" id="paBackup" type="button">备份记录</button>'
+    + '<button class="pa-btn" id="paPwd" type="button">修改密码</button>'
+    + '<button class="pa-btn" id="paQa" type="button">密保问题</button>'
+    + '<button class="pa-btn" id="paRename" type="button">修改用户名</button>'
+    + '<button class="pa-btn pa-danger" id="paLogout" type="button">退出登录</button>'
+    + '</div>'
+    + '<div class="pa-pane" id="paPwdWrap" hidden>'
+    + '<div class="pa-field"><label>旧密码</label><input type="password" id="paOldPass" maxlength="20" autocomplete="current-password"></div>'
+    + '<div class="pa-field"><label id="paQaLabel">密保问题：读取中…</label><input type="text" id="paPwdAnswer" maxlength="50" placeholder="密保答案（不区分大小写）"></div>'
+    + '<div class="pa-field"><label>新密码（6~20 位）</label><input type="password" id="paNewPass" maxlength="20" autocomplete="new-password"></div>'
+    + '<div class="pa-field"><label>再输一遍新密码</label><input type="password" id="paNewPass2" maxlength="20" autocomplete="new-password"></div>'
+    + '<div class="pa-row"><button class="pa-btn pa-primary" id="paPwdSave" type="button">确认修改密码</button></div>'
+    + '</div>'
+    + '<div class="pa-pane" id="paQaWrap" hidden>'
+    + '<div class="pa-info" id="paQaStatus">正在读取密保状态…</div>'
+    + '<div class="pa-field"><label>密保问题</label><select id="paQaSelect"></select><input type="text" id="paQaCustom" maxlength="60" placeholder="输入你的密保问题" hidden style="margin-top:6px"></div>'
+    + '<div class="pa-field"><label>密保答案（1~50 字，不区分大小写）</label><input type="text" id="paQaAnswer" maxlength="50"></div>'
+    + '<div class="pa-row"><button class="pa-btn pa-primary" id="paQaSave" type="button">保存密保</button></div>'
+    + '</div>'
+    + '<div class="pa-pane" id="paRenameWrap" hidden>'
+    + '<div class="pa-field"><label>新用户名（1~20 位中文、字母或数字，不能与他人重复）</label><input type="text" id="paRenameInput" maxlength="20"></div>'
+    + '<div class="pa-row"><button class="pa-btn pa-primary" id="paRenameSave" type="button">保存用户名</button></div>'
+    + '</div>'
+    + '<div class="pa-pane" id="paLogoutWrap" hidden>'
+    + '<div class="pa-info">退出登录后，本机数据是否一起清空？</div>'
+    + '<div class="pa-row"><button class="pa-btn" id="paLogoutKeep" type="button">只退出（保留本机数据）</button><button class="pa-btn pa-danger" id="paLogoutClear" type="button">退出并清空本机数据</button></div>'
+    + '</div>'
+    + '<div class="pa-row" id="paDeleteWrap" hidden style="margin-top:10px"><button class="pa-btn pa-danger" id="paDelete" type="button">删除账号</button></div>'
+    + '<div class="pa-msg" id="paMsg"></div>'
+    + '</div></div>';
+
+  const PA_QUESTIONS = ['你的出生城市是？', '你小学班主任姓什么？', '你第一只宠物叫什么？', '你童年最好的朋友叫什么？', '你最喜欢的书是哪一本？', '你母亲的生日是几月几日？'];
+  let paReady = false, paOpts = {};
+
+  function pa$(id) { return document.getElementById(id); }
+  function paMsg(t, ok) { const e = pa$('paMsg'); if (!e) return; e.textContent = t || ''; e.className = 'pa-msg' + (ok ? ' ok' : ''); }
+  function paPane(id) { ['paPwdWrap', 'paQaWrap', 'paRenameWrap', 'paLogoutWrap'].forEach(function (x) { const e = pa$(x); if (e) e.hidden = x !== id; }); }
+
+  function buildAccountPanel() {
+    if (paReady) return;
+    const st = document.createElement('style');
+    st.id = 'paStyle';
+    st.textContent = PA_CSS;
+    document.head.appendChild(st);
+    const box = document.createElement('div');
+    box.innerHTML = PA_HTML;
+    document.body.appendChild(box.firstChild);
+    paReady = true;
+
+    pa$('paClose').onclick = function () { pa$('paMask').hidden = true; };
+    pa$('paMask').addEventListener('click', function (e) { if (e.target === pa$('paMask')) pa$('paMask').hidden = true; });
+
+    pa$('paSync').onclick = doPanelSync;
+    pa$('paBackup').onclick = function () {
+      if (window.CalSync && CalSync.openBackups) CalSync.openBackups();
+      else paMsg('同步模块未加载，请刷新页面后重试');
+    };
+    pa$('paPwd').onclick = function () {
+      paPane('paPwdWrap');
+      paMsg('');
+      pa$('paOldPass').value = '';
+      pa$('paNewPass').value = '';
+      pa$('paNewPass2').value = '';
+      pa$('paPwdAnswer').value = '';
+      loadPwdQuestion();
+      setTimeout(function () { pa$('paOldPass').focus(); }, 0);
+    };
+    pa$('paQa').onclick = function () {
+      paPane('paQaWrap');
+      paMsg('');
+      fillQaSelect();
+      pa$('paQaAnswer').value = '';
+      loadQaStatus();
+    };
+    pa$('paRename').onclick = function () {
+      paPane('paRenameWrap');
+      paMsg('');
+      const a = acc || {};
+      pa$('paRenameInput').value = a.username || '';
+      setTimeout(function () { pa$('paRenameInput').focus(); }, 0);
+    };
+    pa$('paLogout').onclick = function () { paPane('paLogoutWrap'); paMsg(''); };
+    pa$('paDelete').onclick = function () {
+      if (typeof paOpts.onDeleteAccount === 'function') {
+        pa$('paMask').hidden = true;
+        try { paOpts.onDeleteAccount(); } catch (e) {}
+      }
+    };
+
+    pa$('paPwdSave').onclick = async function () {
+      const b = this;
+      const oldP = pa$('paOldPass').value || '';
+      const ans = (pa$('paPwdAnswer').value || '').trim();
+      const n1 = pa$('paNewPass').value || '';
+      const n2 = pa$('paNewPass2').value || '';
+      if (!oldP) return paMsg('请先输入旧密码');
+      if (!ans) return paMsg('请填写密保答案');
+      if (n1.length < 6 || n1.length > 20) return paMsg('新密码需要 6~20 位');
+      if (n1 !== n2) return paMsg('两次输入的新密码不一致');
+      b.disabled = true; b.textContent = '修改中…';
+      paMsg('');
+      try {
+        await changePassword(oldP, ans, n1);
+        pa$('paOldPass').value = ''; pa$('paNewPass').value = ''; pa$('paNewPass2').value = ''; pa$('paPwdAnswer').value = '';
+        paPane('');
+        paMsg('密码已修改，下次登录请用新密码', true);
+      } catch (e) {
+        const m = String((e && e.message) || '');
+        paMsg(/Invalid login credentials/i.test(m) ? '旧密码不正确' : friendly(e));
+      } finally { b.disabled = false; b.textContent = '确认修改密码'; }
+    };
+
+    pa$('paQaSave').onclick = async function () {
+      const b = this;
+      const q = readQaQuestion();
+      const a = (pa$('paQaAnswer').value || '').trim();
+      if (!q) return paMsg('请选择或填写密保问题');
+      if (a.length < 1 || a.length > 50) return paMsg('密保答案需要 1~50 字');
+      b.disabled = true; b.textContent = '保存中…';
+      paMsg('');
+      try {
+        const ok = await setSecurityQA(q, a);
+        if (!ok) return paMsg('保存失败：密保服务暂时不可用');
+        pa$('paQaAnswer').value = '';
+        pa$('paQaStatus').textContent = '当前密保问题：' + q;
+        paMsg('密保已保存', true);
+      } catch (e) { paMsg(friendly(e)); }
+      finally { b.disabled = false; b.textContent = '保存密保'; }
+    };
+
+    pa$('paRenameSave').onclick = async function () {
+      const b = this;
+      const v = (pa$('paRenameInput').value || '').trim();
+      b.disabled = true; b.textContent = '保存中…';
+      paMsg('');
+      try {
+        await renameUser(v);
+        pa$('paName').textContent = v;
+        paPane('');
+        paMsg('用户名已更新为「' + v + '」', true);
+        if (typeof paOpts.onRenamed === 'function') { try { paOpts.onRenamed(v); } catch (e) {} }
+      } catch (e) { paMsg(friendly(e)); }
+      finally { b.disabled = false; b.textContent = '保存用户名'; }
+    };
+
+    pa$('paLogoutKeep').onclick = async function () {
+      await logoutKeepData();
+      finishPanelLogout('keep');
+    };
+    pa$('paLogoutClear').onclick = async function () {
+      await logoutClearData();
+      finishPanelLogout('clear');
+    };
+
+    pa$('paQaSelect').addEventListener('change', function () {
+      const c = pa$('paQaCustom');
+      c.hidden = this.value !== '__custom__';
+      if (!c.hidden) setTimeout(function () { c.focus(); }, 0);
+    });
+  }
+
+  function fillQaSelect() {
+    const sel = pa$('paQaSelect');
+    if (!sel || sel.dataset.ready === '1') return;
+    sel.innerHTML = '<option value="">请选择密保问题</option>'
+      + PA_QUESTIONS.map(function (q) { return '<option value="' + q.replace(/"/g, '&quot;') + '">' + q + '</option>'; }).join('')
+      + '<option value="__custom__">自定义问题…</option>';
+    sel.dataset.ready = '1';
+  }
+  function readQaQuestion() {
+    const sel = pa$('paQaSelect'), c = pa$('paQaCustom');
+    if (!sel) return '';
+    if (sel.value === '__custom__') return c ? (c.value || '').trim() : '';
+    return sel.value || '';
+  }
+  function setQaSelectValue(question) {
+    fillQaSelect();
+    const sel = pa$('paQaSelect'), c = pa$('paQaCustom');
+    if (!sel) return;
+    c.value = ''; c.hidden = true;
+    if (!question) { sel.value = ''; return; }
+    if (PA_QUESTIONS.indexOf(question) >= 0) sel.value = question;
+    else { sel.value = '__custom__'; c.hidden = false; c.value = question; }
+  }
+  async function loadQaStatus() {
+    const el = pa$('paQaStatus');
+    const a = acc || {};
+    el.textContent = '正在读取密保状态…';
+    try {
+      const r = await qaApi({ action: 'get', account: a.account }, true);
+      const q = r && r.question;
+      if (q) { el.textContent = '当前密保问题：' + q; setQaSelectValue(q); }
+      else el.textContent = '还没有设置密保，忘记密码将无法自助重置';
+    } catch (e) { el.textContent = '密保服务未部署或读取失败'; }
+  }
+  async function loadPwdQuestion() {
+    const label = pa$('paQaLabel');
+    const a = acc || {};
+    label.textContent = '密保问题：读取中…';
+    try {
+      const r = await qaApi({ action: 'get', account: a.account }, true);
+      label.textContent = (r && r.question) ? ('密保问题：' + r.question) : '当前账号还没设置密保，请先点「密保问题」设置后再改密码';
+    } catch (e) { label.textContent = '密保服务未部署或读取失败'; }
+  }
+
+  function panelSyncInfo() {
+    const el = pa$('paInfo');
+    if (!el) return;
+    try {
+      el.textContent = (window.CalSync && CalSync.localStatus) ? CalSync.localStatus() : '尚未同步';
+    } catch (e) { el.textContent = ''; }
+  }
+
+  async function doPanelSync() {
+    const b = pa$('paSync');
+    b.disabled = true; b.textContent = '同步中…';
+    paMsg('');
+    try {
+      if (!(window.CalSync && CalSync.syncAll)) throw new Error('同步模块未加载，请刷新页面后重试');
+      const out = await CalSync.syncAll({ page: paOpts.page || '', calendarSync: paOpts.calendarSync, mapRefresh: paOpts.mapRefresh });
+      const bits = [];
+      if (out && out.calendar) bits.push('日历：' + out.calendar);
+      if (out && out.map) bits.push('地图：' + out.map);
+      paMsg(bits.join('；') || '同步完成', true);
+      panelSyncInfo();
+      if (typeof paOpts.onSynced === 'function') { try { paOpts.onSynced(out); } catch (e) {} }
+    } catch (e) { paMsg(friendly(e)); }
+    finally { b.disabled = false; b.textContent = '立即同步'; }
+  }
+
+  function finishPanelLogout(mode) {
+    const mask = pa$('paMask');
+    if (mask) mask.hidden = true;
+    if (typeof paOpts.onLogout === 'function') { try { paOpts.onLogout(mode); return; } catch (e) {} }
+    try { location.reload(); } catch (e) {}
+  }
+
+  function openAccount(opts) {
+    opts = opts || {};
+    paOpts = opts;
+    if (!loggedIn()) { if (typeof opts.onLogin === 'function') opts.onLogin(); return; }
+    buildAccountPanel();
+    const a = acc || {};
+    pa$('paName').textContent = a.username || a.account || '已登录';
+    pa$('paSub').textContent = '账号 ' + (a.account || '—') + ' · 数据仅本账号可读写';
+    paPane('');
+    paMsg('');
+    panelSyncInfo();
+    pa$('paDeleteWrap').hidden = !(typeof opts.onDeleteAccount === 'function');
+    pa$('paMask').hidden = false;
+    if (opts.focusLogout) paPane('paLogoutWrap');
+  }
+
   global.Cal = {
     SUPABASE_URL: SUPABASE_URL, SUPABASE_KEY: SUPABASE_KEY, CLOUD_ON: CLOUD_ON,
     ACC_KEY: ACC_KEY, IDLE_TS_KEY: IDLE_TS_KEY, IDLE_LIMIT: IDLE_LIMIT,
@@ -371,6 +801,12 @@
     isToolAdmin: isToolAdmin, clearToolAdminCache: clearToolAdminCache,
     getToolEnabled: getToolEnabled, listToolEnabled: listToolEnabled, toolOpen: toolOpen,
     touchIdle: touchIdle, idleExpired: idleExpired, onIdleLock: onIdleLock,
-    privacyLockOn: privacyLockOn, privacyLockOff: privacyLockOff
+    privacyLockOn: privacyLockOn, privacyLockOff: privacyLockOff,
+    LAST_UID_KEY: LAST_UID_KEY,
+    hasLocalCalendarData: hasLocalCalendarData, clearLocalDataKeys: clearLocalDataKeys,
+    guardAccountSwitch: guardAccountSwitch,
+    setSecurityQA: setSecurityQA, changePassword: changePassword, renameUser: renameUser, usernameExists: usernameExists,
+    logoutKeepData: logoutKeepData, logoutClearData: logoutClearData,
+    openAccount: openAccount
   };
 })(window);

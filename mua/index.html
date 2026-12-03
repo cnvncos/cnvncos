@@ -1340,10 +1340,15 @@ function hexA(hex,a){
 function pickRecentPlans(rows){
   const now=new Date(), p2=function(n){ return String(n).padStart(2,'0'); };
   const nk=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
+  // 只填日期、没填时刻的计划按当天 23:59 算，避免「今天的单日计划」被当成已过去
+  const key=function(b){
+    const k=planKey(b); if(!k) return '';
+    return /[ T]\d{2}:\d{2}/.test(String((b&&b.meet_time)||'')) ? k : k.slice(0,10)+' 23:59';
+  };
   const timed=[], noTime=[];
   (rows||[]).forEach(function(b){ (planKey(b)?timed:noTime).push(b); });
-  const future=timed.filter(function(b){ return planKey(b)>=nk; }).sort(function(a,b){ return planKey(a).localeCompare(planKey(b)); });
-  const past=timed.filter(function(b){ return planKey(b)<nk; }).sort(function(a,b){ return planKey(b).localeCompare(planKey(a)); });
+  const future=timed.filter(function(b){ return key(b)>=nk; }).sort(function(a,b){ return key(a).localeCompare(key(b)); });
+  const past=timed.filter(function(b){ return key(b)<nk; }).sort(function(a,b){ return key(b).localeCompare(key(a)); });
   noTime.sort(function(a,b){ return String(b.created_at||'').localeCompare(String(a.created_at||'')); });
   return future.concat(past,noTime);
 }

@@ -467,8 +467,19 @@ body.mobile .chip.tm{text-indent:0}
 .tinline .tmark{height:13px;min-width:13px;font-size:9px}
 .note-hover-card .nh-types{display:block;margin-top:3px;font-size:12px;color:var(--accent-deep)}
 html.dark .note-hover-card .nh-types{color:#93c5fd}
-.typefilter{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}
+.typefilter-row{display:flex;align-items:flex-start;gap:4px;margin:6px 0 2px}
+.typefilter{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0;margin:0}
 .typefilter[hidden]{display:none}
+.sidemenu-wrap{position:relative;flex:0 0 auto}
+.sidemenu-btn{font-size:15px;line-height:1;padding:3px 8px;border-radius:6px}
+.sidemenu{position:absolute;right:0;top:100%;margin-top:4px;min-width:152px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.14);padding:4px;z-index:60}
+.sidemenu[hidden]{display:none}
+.smitem{display:flex;align-items:center;gap:6px;width:100%;text-align:left;font-size:12px;padding:7px 9px;border:0;background:transparent;border-radius:6px;cursor:pointer;color:#334155;font-family:inherit}
+.smitem:hover{background:#f1f5f9}
+.smitem input{margin:0}
+html.dark .sidemenu{background:#16233a;border-color:#334155}
+html.dark .smitem{color:#e2e8f0}
+html.dark .smitem:hover{background:#1e293b}
 .tfchip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#475569;cursor:pointer}
 .tfchip em{font-style:normal;font-size:11px;opacity:.75}
 .tfchip.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;font-weight:600}
@@ -792,12 +803,22 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
           <div class="mspanel" id="fTypePanel" hidden></div>
         </div>
       </div>
-      <div class="autojumprow"><label class="autojump" title="勾选后，点击画饼清单里的活动会滚动到对应日期"><input type="checkbox" id="autoJumpChk"> 自动定位</label><label class="notehide" title="勾选后隐藏清单里每条活动的备注小字；电脑端悬停卡片不受影响"><input type="checkbox" id="hideNoteChk"> 隐藏备注</label><button class="tbtn starclear-btn" id="starClearBtn" title="清除所有活动的标星，活动本身不会删除；可用撤回恢复">清空所有星标</button></div>
+      <div class="autojumprow"><label class="autojump" title="勾选后，点击画饼清单里的活动会滚动到对应日期"><input type="checkbox" id="autoJumpChk"> 自动定位</label></div>
       <div class="searchrow">
         <input type="text" id="sideSearch" class="side-search" maxlength="40" placeholder="搜索活动名称…" autocomplete="off">
         <button class="tbtn search-clear" id="sideSearchClear" type="button" title="清空搜索" hidden>×</button>
       </div>
-      <div class="typefilter" id="typeFilterBar" hidden></div>
+      <div class="typefilter-row">
+        <div class="typefilter" id="typeFilterBar"></div>
+        <div class="sidemenu-wrap">
+          <button class="tbtn sidemenu-btn" id="sideMenuBtn" type="button" title="更多操作">⋯</button>
+          <div class="sidemenu" id="sideMenu" hidden>
+            <button class="smitem" id="sideTypeManage" type="button">管理活动类型</button>
+            <label class="smitem" title="勾选后隐藏清单里每条活动的备注小字；电脑端悬停卡片不受影响"><input type="checkbox" id="hideNoteChk"> 隐藏备注</label>
+            <button class="smitem" id="starClearBtn" type="button" title="清除所有活动的标星，活动本身不会删除；可用撤回恢复">清空所有星标</button>
+          </div>
+        </div>
+      </div>
       <div class="sidelist" id="sideList" data-pendpanel="1"></div>
       <div class="sideops">
         <button class="tbtn side-batch" id="batchBtn" title="勾选日历或清单里的活动后，可批量标星或删除">批量操作</button>
@@ -909,8 +930,16 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
       <div class="themerow"><span>时段条目</span><input type="color" id="thSpan"></div>
     </div>
     <div class="themesec"><div class="themlabel">活动色板（点色块改颜色）</div><div class="themegrid" id="evGrid"></div></div>
-    <div class="themesec"><div class="themlabel">活动类型（角标 / 默认颜色；先选的为主类型）</div><div class="typelist" id="typeList"></div><button class="tbtn" type="button" id="typeAddBtn">+ 新增类型</button></div>
     <div class="modal-actions"><button class="tbtn" id="themeResetBtn">恢复默认</button></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="typeMask" hidden>
+  <div class="modal">
+    <div class="modal-head"><span>活动类型管理</span><button class="modal-x" id="typeCloseBtn" title="关闭">×</button></div>
+    <p class="modal-sub">名称最多 10 字，角标 1 字；颜色决定活动底色（同一活动有多个类型时取第一个作为主类型）。删除类型后，相关活动会移除该类型。</p>
+    <div class="typelist" id="typeList"></div>
+    <button class="tbtn" type="button" id="typeAddBtn">+ 新增类型</button>
   </div>
 </div>
 
@@ -1491,8 +1520,10 @@ function buildThemeUI(){
   document.getElementById("themeGrid").innerHTML=THEME_PRESETS.map((p,i)=>'<button class="themebtn" data-theme="'+i+'" type="button"><i style="background:linear-gradient(135deg,'+p.accent+' 0 55%,'+p.span+' 55% 100%)"></i>'+p.name+'</button>').join("");
   document.getElementById("evGrid").innerHTML=currentTheme().ev.map((c,i)=>'<input type="color" class="evitem" data-ev="'+i+'" value="'+c+'" title="活动颜色 '+(i+1)+'">').join("");
 }
-function openTheme(){ syncThemeUI(); renderTypeList(); document.getElementById("themeMask").hidden=false; }
+function openTheme(){ syncThemeUI(); document.getElementById("themeMask").hidden=false; }
 function closeTheme(){ document.getElementById("themeMask").hidden=true; }
+function openTypeMask(){ renderTypeList(); document.getElementById("typeMask").hidden=false; }
+function closeTypeMask(){ document.getElementById("typeMask").hidden=true; }
 buildThemeUI(); applyTheme();
 // 外观按钮改为夜间模式开关：点一下进夜间，再点回日间
 document.getElementById("themeBtn").addEventListener("click",()=>{
@@ -1505,6 +1536,8 @@ document.getElementById("themeBtn").addEventListener("click",()=>{
 });
 document.getElementById("themeCloseBtn").addEventListener("click",closeTheme);
 document.getElementById("themeMask").addEventListener("click",e=>{ if(e.target.id==="themeMask") closeTheme(); });
+document.getElementById("typeCloseBtn").addEventListener("click",closeTypeMask);
+document.getElementById("typeMask").addEventListener("click",e=>{ if(e.target.id==="typeMask") closeTypeMask(); });
 document.getElementById("themeGrid").addEventListener("click",e=>{
   const b=e.target.closest("[data-theme]"); if(!b) return;
   const p=THEME_PRESETS[+b.dataset.theme];
@@ -2397,7 +2430,7 @@ function typeSelArr(k){ if(!TYPE_SELS[k]) TYPE_SELS[k]=[]; return TYPE_SELS[k]; 
 function renderTypePick(k){
   const box=document.getElementById(TYPE_PICKS[k]); if(!box) return;
   const sel=typeSelArr(k);
-  if(!state.types.length){ box.innerHTML='<span class="type-empty">暂无类型（可在「外观」里添加）</span>'; return; }
+  if(!state.types.length){ box.innerHTML='<span class="type-empty">暂无类型（可在「⋯」菜单里管理）</span>'; return; }
   const ids=state.types.map(t=>t.id);
   const ordered=sel.filter(id=>ids.indexOf(id)>=0).concat(ids.filter(id=>sel.indexOf(id)<0));
   box.innerHTML=ordered.map(id=>{
@@ -3030,8 +3063,6 @@ function filterActType(types){
 // 搜索框下方的活动类型筛选条（带条数，计数按所属关系重复计）
 function buildTypeFilter(doneGroups){
   const bar=document.getElementById("typeFilterBar"); if(!bar) return;
-  if(!state.types.length){ bar.hidden=true; bar.innerHTML=""; return; }
-  bar.hidden=false;
   const counts={};
   state.types.forEach(t=>{ counts[t.id]=0; });
   (doneGroups||collectDoneGroups()).forEach(g=>{ tidyTypes(g.types).forEach(id=>{ counts[id]=(counts[id]||0)+1; }); });
@@ -3930,6 +3961,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&!document.getElementById("importMask").hidden){ closeImportModal(); return; }
   if(e.key==="Escape"&&!document.getElementById("copyMask").hidden){ closeCopyModal(); return; }
   if(e.key==="Escape"&&!document.getElementById("exportMask").hidden){ closeExportModal(); return; }
+  if(e.key==="Escape"&&!document.getElementById("typeMask").hidden){ closeTypeMask(); return; }
   if(e.key==="Escape"&&!document.getElementById("themeMask").hidden){ closeTheme(); return; }
   if(e.key==="Escape"&&(!document.getElementById("fMonthPanel").hidden||!document.getElementById("fTypePanel").hidden||!document.getElementById("sortPanel").hidden)){ closeFilterPanels(); return; }
   if(e.key==="Escape"&&!document.getElementById("sideHint").hidden){ closeSideHint(); return; }
@@ -3955,6 +3987,16 @@ document.getElementById("typeFilterBar").addEventListener("click",e=>{
   else if(fActTypes.has(v)) fActTypes.delete(v);
   else fActTypes.add(v);
   saveFilters(); render();
+});
+// 清单「⋯」菜单：管理活动类型 / 隐藏备注 / 清空所有星标
+const sideMenuBtn=document.getElementById("sideMenuBtn"), sideMenu=document.getElementById("sideMenu");
+function closeSideMenu(){ if(sideMenu) sideMenu.hidden=true; }
+sideMenuBtn.addEventListener("click",e=>{ e.stopPropagation(); sideMenu.hidden=!sideMenu.hidden; });
+document.getElementById("sideTypeManage").addEventListener("click",()=>{ closeSideMenu(); openTypeMask(); });
+document.addEventListener("click",e=>{
+  if(!sideMenu||sideMenu.hidden) return;
+  if(e.target.closest&&(e.target.closest("#sideMenu")||e.target.closest("#sideMenuBtn"))) return;
+  closeSideMenu();
 });
 document.getElementById("fMonthPanel").addEventListener("click",e=>{
   if(e.target.closest("[data-msall]")){ allActiveMonths().forEach(([y,m])=>fMonths.add(y+"-"+m)); saveFilters(); render(); return; }
@@ -5358,7 +5400,7 @@ function doStarClear(){
   Object.keys(state.moved).forEach(dk=>(state.moved[dk]||[]).forEach(it=>delete it.star));
   save(); render();
 }
-document.getElementById("starClearBtn").addEventListener("click",openStarClearConfirm);
+document.getElementById("starClearBtn").addEventListener("click",()=>{ closeSideMenu(); openStarClearConfirm(); });
 document.getElementById("starCloseBtn").addEventListener("click",closeStarClearConfirm);
 document.getElementById("starCancelBtn").addEventListener("click",closeStarClearConfirm);
 document.getElementById("starConfirmBtn").addEventListener("click",doStarClear);
@@ -5407,7 +5449,7 @@ render();
 // 旧数据首次升级：按名称自动归类的提示（只提示一次）
 if(autoTagCount){
   const n=autoTagCount; autoTagCount=0;
-  setTimeout(()=>showRateTip("已按名称自动归类 "+n+" 条活动的类型，可在「外观 → 活动类型」里调整。"),1200);
+  setTimeout(()=>showRateTip("已按名称自动归类 "+n+" 条活动的类型，可在清单「⋯」菜单 →「管理活动类型」里调整。"),1200);
 }
 // 设备自适应：无手动选择、或手动时的档位与当前不同 → 按当前设备自动判定；同档手动选择则沿用
 (function(){

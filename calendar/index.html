@@ -359,6 +359,14 @@ html.dark .del-chip:hover{background:#0f172a;color:#f87171}
 .done-band .del-p{flex:0 0 auto}
 .done-band.selected{outline:2px solid #dc2626;outline-offset:1px}
 .done-band .handle{flex:0 0 auto;color:#4ade80;cursor:grab}
+/* 已结束：置灰、沉底；仍可编辑/标星/删除 */
+.done-band.ended{opacity:.5;filter:grayscale(.85);background:#f1f5f9;border-color:#cbd5e1;border-left-color:#94a3b8;color:#475569}
+.done-band.ended:hover{opacity:.85}
+.done-band.ended .ddate{color:#64748b}
+.done-band.ended.starred{box-shadow:inset 3px 0 0 #f59e0b}
+.end-tag{font-size:11px;line-height:1.5;padding:1px 5px;border-radius:4px;background:#e2e8f0;color:#475569;flex:0 0 auto;margin-top:1px;white-space:nowrap}
+html.dark .done-band.ended{background:#1e293b;border-color:#475569;border-left-color:#64748b;color:#94a3b8}
+html.dark .end-tag{background:#334155;color:#94a3b8}
 html.dark .done-band{color:#bbf7d0;background:#14372a;border-color:#256b4a;border-left-color:#22c55e}
 html.dark .dtag{background:#1f6b4a;color:#d1fae5}
 html.dark .ddate{color:#86efac}
@@ -532,6 +540,23 @@ html.dark .de-color-auto{background:#0f172a;border-color:#475569;color:#cbd5e1}
 .de-note-wrap{position:relative;margin-top:8px}
 .de-note{resize:vertical;min-height:44px;line-height:1.5;padding-bottom:18px}
 .de-note-count{position:absolute;right:8px;bottom:5px;font-size:11px;color:#94a3b8;pointer-events:none}
+/* 闹钟：编辑面板提前量输入 */
+.de-alarm-row{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:12px;color:#64748b;flex-wrap:wrap}
+.de-alarm-row .de-num{width:46px;padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;box-sizing:border-box}
+.de-alarm-row .de-num:focus{border-color:var(--accent);outline:none}
+.de-alarm-row .de-alarm-hint{font-size:11px;color:#94a3b8;margin-left:auto}
+.de-alarm-row[hidden]{display:none}
+html.dark .de-alarm-row{color:#94a3b8}
+/* 提醒标记（清单与日历格子） */
+.alarm-mark{font-size:11px;line-height:1;color:#d97706;flex:0 0 auto;cursor:help}
+html.dark .alarm-mark{color:#fbbf24}
+.alarm-list{max-height:50vh;overflow-y:auto;margin:10px 0}
+.alarm-item{display:flex;flex-direction:column;gap:2px;padding:8px 10px;margin-bottom:6px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px}
+html.dark .alarm-item{background:#3d3418;border-color:#6b5514}
+.alarm-item .an{font-weight:600;color:#92400e;word-break:break-word}
+html.dark .alarm-item .an{color:#fcd34d}
+.alarm-item .ad{font-size:12px;color:#b45309}
+html.dark .alarm-item .ad{color:#fbbf24}
 /* 清单里的备注小字 + 小图标 */
 .pnote{display:block;font-size:11px;line-height:1.45;color:var(--note-fg,#6b7280);margin-top:2px;opacity:.9}
 .pnote i{font-style:normal;opacity:.7;margin-right:3px}
@@ -840,8 +865,9 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
 </div>
 
 <div class="quick-add" id="quickAdd" hidden>
-  <div class="qa-title" id="qaTitle">添加活动</div>
+  <div class="qa-title"><span id="qaTitle">添加活动</span><button class="de-star-btn" id="qaStarBtn" type="button" title="标星" aria-pressed="false">☆</button></div>
   <input type="text" class="qa-in" id="qaName" placeholder="活动名称" maxlength="40">
+  <div class="de-note-wrap"><textarea class="qa-in de-note" id="qaNote" placeholder="备注（选填，最多 200 字）" maxlength="200" rows="2"></textarea><span class="de-note-count" id="qaNoteCount">0/200</span></div>
   <div class="qa-row qa-date-row"><span class="qa-label">日期</span>
     <select id="qaY"></select><span>年</span>
     <select id="qaM"></select><span>月</span>
@@ -906,6 +932,12 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
   <div class="period-pick" id="deDateBox">
     <div class="pp-row"><span class="pp-label">日期</span><select id="deY"></select><span>年</span><select id="deM"></select><span>月</span><select id="deD"></select><span>日</span></div>
     <div class="pp-row"><span class="pp-label">持续</span><input type="number" class="de-days" id="deDays" min="1" max="31" value="1"><span>天</span></div>
+  </div>
+  <div class="de-alarm-row" id="deAlarmBox">
+    <span class="de-colors-label">提醒</span>
+    <span>提前</span><input type="number" class="de-num" id="deAlarmD" min="0" max="365" value="0"><span>天</span>
+    <input type="number" class="de-num" id="deAlarmH" min="0" max="23" value="0"><span>小时</span>
+    <span class="de-alarm-hint">都填 0 = 不提醒</span>
   </div>
   <div class="ep-err" id="deErr"></div>
   <div class="qa-actions">
@@ -1224,6 +1256,17 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
     <div class="modal-actions">
       <button class="tbtn danger-btn" id="starCancelBtn">取消</button>
       <button class="tbtn" id="starConfirmBtn">确认清空</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="alarmMask" hidden>
+  <div class="modal">
+    <div class="modal-head"><span>⏰ 活动提醒</span><button class="modal-x" id="alarmCloseBtn" title="关闭">×</button></div>
+    <p class="modal-sub" id="alarmSub">以下活动即将开始：</p>
+    <div class="alarm-list" id="alarmList"></div>
+    <div class="modal-actions">
+      <button class="tbtn qa-ok" id="alarmOkBtn">知道了</button>
     </div>
   </div>
 </div>
@@ -2123,6 +2166,7 @@ function normalize(s){
   s.baseColor = s.baseColor || {};
   s.baseStar = s.baseStar || {};
   s.baseNote = s.baseNote || {};
+  s.baseAlarm = s.baseAlarm || {}; // 闹钟：内置节日的提醒设置（用户活动存 it.alarm）
   // 活动类型：旧存档没有 types 字段时注入预设并自动归类（用户主动删空数组则不重注）
   if(!Array.isArray(s.types)){
     s.types=JSON.parse(JSON.stringify(TYPE_DEFAULT));
@@ -2454,6 +2498,24 @@ document.addEventListener("click",e=>{
 // ===== 活动配色：同名同色、相邻不同名不同色、其余按序轮换 =====
 const CHIP_COLORS=["ev-red","ev-gold","ev-blue","ev-green","ev-purple","ev-pink","ev-sky"];
 function daySerial(y,m,d){ return Math.floor(Date.UTC(y,m-1,d)/86400000); }
+// ===== 北京时间（UTC+8）与「已结束」判定 =====
+// 统一按北京时间算，不受电脑系统时区影响。已结束 = 最后一天 23:59 之后（时刻严格晚于该点）。
+function bjNow(){
+  const t=new Date(Date.now()+8*3600*1000); // 把 UTC 时钟拨快 8 小时，再用 UTC 取值即北京时间
+  return {y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate(),hh:t.getUTCHours(),mm:t.getUTCMinutes()};
+}
+function bjSerialNow(){ const b=bjNow(); return daySerial(b.y,b.m,b.d); }
+// 活动是否「已结束」：最后一天 23:59 之后。待定活动无日期不参与；内置节日不参与（由调用方排除）。
+function groupEnded(g){
+  if(!g||!g.dks||!g.dks.length) return false;
+  const last=g.dks[g.dks.length-1].split("-").map(Number);
+  const lastEnd=daySerial(last[0],last[1],last[2])*1440+23*60+59; // 最后一天 23:59（分钟序列）
+  const b=bjNow();
+  const nowMin=daySerial(b.y,b.m,b.d)*1440+b.hh*60+b.mm;
+  return nowMin>lastEnd;
+}
+// 内置节日（纯预置、无用户改动）判定：只有 baseKeys、没有 ids
+function isPureBuiltin(g){ return !!(g.ids&&g.ids.length)===false && !!(g.baseKeys&&g.baseKeys.length); }
 // 收集所有已放置活动（内置未删 + moved），返回 {key,name,start,end,fixed}
 function collectPlaced(){
   const out=[];
@@ -2677,6 +2739,8 @@ function collectDoneGroups(){
     }
     g.star=isGroupStar(g);
     g.types=groupTypes(g);
+    // 已结束：实时按北京时间算，不存字段；内置节日永远不参与
+    g.ended=!isPureBuiltin(g)&&groupEnded(g);
   });
   groups.sort((a,b)=>_dayVal(a.dks[0])-_dayVal(b.dks[0]));
   return groups;
@@ -2687,7 +2751,8 @@ function doneBand(g){
   const ops=batchMode?"":`<button class="edit-p" data-edit-done="${esc(g.key)}" title="修改名称">✎</button><button class="del-p" data-del-done="${esc(g.key)}" title="删除这个活动">×</button>`;
   const starBtn=batchMode?"":`<button class="star-p${g.star?" on":""}" data-star-d="${esc(g.key)}" title="${g.star?"取消标星":"标星"}">${g.star?"★":"☆"}</button>`;
   const out=groupOutRange(g);
-  return `<div class="done-band${g.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="done:${esc(g.key)}" data-donekey="${esc(g.key)}" data-hover-name="${esc(g.text)}" data-hover-note="${esc(groupNote(g)||"")}" data-hover-types="${esc(typeNames(g.types))}" title="${esc(g.text)} · ${esc(g.range)}">${box}${starBtn}<span class="ddate">${esc(g.range)}</span><span class="ptext">${typeInlineHtml(g.types)}${esc(g.text)}${noteTag(groupNote(g))}</span>${out?'<span class="out-tag">范围外</span>':''}${ops}<span class="handle">⠿</span></div>`;
+const alarmHtml=(!batchMode&&alarmEnabled(g)&&groupAlarm(g))?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
+  return `<div class="done-band${g.star?" starred":""}${g.ended?" ended":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="done:${esc(g.key)}" data-donekey="${esc(g.key)}" data-hover-name="${esc(g.text)}" data-hover-note="${esc(groupNote(g)||"")}" data-hover-types="${esc(typeNames(g.types))}" title="${esc(g.text)} · ${esc(g.range)}${g.ended?" · 已结束":""}">${box}${starBtn}<span class="ddate">${esc(g.range)}</span><span class="ptext">${typeInlineHtml(g.types)}${esc(g.text)}${noteTag(groupNote(g))}</span>${alarmHtml}${g.ended?'<span class="end-tag">已结束</span>':''}${out?'<span class="out-tag">范围外</span>':''}${ops}<span class="handle">⠿</span></div>`;
 }
 // ===== 备注：清单条目按「同名+相邻日期」合并成组，备注在组内聚合读写 =====
 const NOTE_MAX=200;
@@ -2714,15 +2779,90 @@ function setGroupNote(g,note){
   }));
   (g.baseKeys||[]).forEach(bk=>{ if(note) state.baseNote[bk]=note; else delete state.baseNote[bk]; });
 }
+// ===== 闹钟：提前 N 天 M 小时，按「同名+相邻日期」成组读写 =====
+// 结构 {d:天数, h:小时}；d=h=0 或 null 表示不提醒。存 moved 的 it.alarm / 内置节日 state.baseAlarm[bk]
+function groupAlarm(g){
+  const ids=new Set(g.ids||[]);
+  for(const dk of Object.keys(state.moved)){
+    for(const it of (state.moved[dk]||[])) if(ids.has(it.id)&&it.alarm) return it.alarm;
+  }
+  for(const bk of (g.baseKeys||[])) if(state.baseAlarm&&state.baseAlarm[bk]) return state.baseAlarm[bk];
+  return null;
+}
+function setGroupAlarm(g,a){
+  // a 为 {d,h}（d/h 至少一项>0）或 null/falsy（清除）
+  const valid=a&&((+a.d||0)>0||(+a.h||0)>0);
+  const val=valid?{d:Math.max(0,parseInt(a.d,10)||0),h:Math.max(0,parseInt(a.h,10)||0)}:null;
+  const ids=new Set(g.ids||[]);
+  Object.keys(state.moved).forEach(dk=>(state.moved[dk]||[]).forEach(it=>{
+    if(ids.has(it.id)){ if(val) it.alarm=Object.assign({},val); else delete it.alarm; }
+  }));
+  (g.baseKeys||[]).forEach(bk=>{ if(val) state.baseAlarm[bk]=Object.assign({},val); else delete state.baseAlarm[bk]; });
+}
+// 提醒时点（北京时间分钟序列）：开始日 00:00 往前扣 d 天 h 小时
+function alarmDueMin(g,a){
+  if(!a) return null;
+  const d=+a.d||0, h=+a.h||0;
+  if(!d&&!h) return null;
+  const first=g.dks[0].split("-").map(Number);
+  const start=daySerial(first[0],first[1],first[2])*1440; // 开始日 00:00
+  return start-(d*1440+h*60);
+}
+// 内置节日（纯预置）不提醒；已结束不提醒；待定无日期不提醒
+function alarmEnabled(g){ return !isPureBuiltin(g)&&!g.ended; }
+// 已弹记录只存本机（换设备会再弹一次），指纹含组标识+起始日+提前量，改任一项都会重置
+const ALARM_FIRED_KEY="plan_calendar_alarm_fired_v1";
+function loadAlarmFired(){ try{ const o=JSON.parse(localStorage.getItem(ALARM_FIRED_KEY)); if(o&&typeof o==="object") return o; }catch(e){} return {}; }
+function saveAlarmFired(o){ try{ localStorage.setItem(ALARM_FIRED_KEY,JSON.stringify(o)); }catch(e){} }
+function alarmFingerprint(g,a){ return g.dks[0]+"|"+g.text+"|"+(a.d||0)+"d"+(a.h||0)+"h"; }
+// 当前是否已到某活动的提醒窗口（到点、未开始）
+function alarmIsDue(g){
+  if(!alarmEnabled(g)) return false;
+  const a=groupAlarm(g); if(!a) return false;
+  const due=alarmDueMin(g,a); if(due===null) return false;
+  const b=bjNow(), nowMin=daySerial(b.y,b.m,b.d)*1440+b.hh*60+b.mm;
+  const first=g.dks[0].split("-").map(Number);
+  const start=daySerial(first[0],first[1],first[2])*1440;
+  return nowMin>=due&&nowMin<start;
+}
+// 检查提醒：打开时一次 + 每 3 分钟一次；到点且没弹过的，弹一次
+function checkAlarms(){
+  const fired=loadAlarmFired();
+  const due=[];
+  collectDoneGroups().forEach(g=>{
+    if(!alarmIsDue(g)) return;
+    const a=groupAlarm(g), fp=alarmFingerprint(g,a);
+    if(fired[fp]) return;
+    due.push({g:g,a:a,fp:fp});
+  });
+  if(!due.length) return;
+  due.forEach(x=>{ fired[x.fp]=true; });
+  saveAlarmFired(fired);
+  const list=document.getElementById("alarmList");
+  list.innerHTML=due.map(x=>{
+    const a=x.a, parts=[];
+    if(+a.d) parts.push(a.d+" 天");
+    if(+a.h) parts.push(a.h+" 小时");
+    const biz=x.g.range;
+    return '<div class="alarm-item"><span class="an">'+esc(x.g.text)+'</span><span class="ad">'+esc(biz)+' · 提前 '+esc(parts.join(" "))+' 提醒</span></div>';
+  }).join("");
+  document.getElementById("alarmMask").hidden=false;
+}
+function closeAlarms(){ document.getElementById("alarmMask").hidden=true; }
+document.getElementById("alarmOkBtn").addEventListener("click",closeAlarms);
+document.getElementById("alarmCloseBtn").addEventListener("click",closeAlarms);
+document.getElementById("alarmMask").addEventListener("click",e=>{ if(e.target.id==="alarmMask") closeAlarms(); });
+setInterval(checkAlarms,3*60*1000); // 页面开着时每 3 分钟查一次
 function findDoneGroup(key){ return collectDoneGroups().find(g=>g.key===key)||null; }
 function moveDoneTo(dk,key){
   const g=findDoneGroup(key); if(!g) return;
-  const gc=groupColorOf(g), gn=groupNote(g), gt=groupTypes(g);
+  const gc=groupColorOf(g), gn=groupNote(g), gt=groupTypes(g), gal=groupAlarm(g);
   pushHistory();
-  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; });
+  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; if(state.baseAlarm) delete state.baseAlarm[k]; });
   g.ids.forEach(id=>removeMoveById(id));
   placeMove(dk,g.text,"moved",Math.max(1,g.dks.length),null,(gc&&gc!=="auto")?gc:null,null,gt);
-  if(gn){ const gg=collectDoneGroups().find(x=>x.text===g.text&&x.dks.indexOf(dk)>=0); if(gg) setGroupNote(gg,gn); }
+  const gg=collectDoneGroups().find(x=>x.text===g.text&&x.dks.indexOf(dk)>=0);
+  if(gg){ if(gn) setGroupNote(gg,gn); if(gal) setGroupAlarm(gg,gal); }
   save(); render();
 }
 let deCtx=null;
@@ -2819,6 +2959,8 @@ function setEvMode(m){
   if(dc) dc.hidden=(m!=="date"||!deCtx||deCtx.src!=="done");
   const sr=document.getElementById("deStarBtn");
   if(sr) sr.hidden=(m!=="date"||!deCtx||deCtx.src!=="done");
+  const ab=document.getElementById("deAlarmBox");
+  if(ab) ab.hidden=(m!=="date"||!deCtx||deCtx.src!=="done");
   document.getElementById("deErr").textContent="";
 }
 function noteCount(){ const el=document.getElementById("deNoteCount"); if(el) el.textContent=(document.getElementById("deNote").value.length)+"/"+NOTE_MAX; }
@@ -2835,6 +2977,9 @@ function openDoneEdit(key, el){
   setDeColor(groupColorOf(g));
   setTypeSel("de",groupTypes(g));
   setDeStarBtn(!!g.star);
+  const ga=groupAlarm(g);
+  document.getElementById("deAlarmD").value=ga?(+ga.d||0):0;
+  document.getElementById("deAlarmH").value=ga?(+ga.h||0):0;
   setEvMode("date");
   showDoneEdit(el);
   setTimeout(()=>document.getElementById("deName").focus({preventScroll:true}),0);
@@ -2858,7 +3003,7 @@ function openEvEditPend(i, el){
 function evRemoveSource(c){
   if(c.src==="pend"){ state.items.splice(c.idx,1); return; }
   const g=findDoneGroup(c.key); if(!g) return;
-  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; });
+  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; if(state.baseAlarm) delete state.baseAlarm[k]; });
   g.ids.forEach(id=>removeMoveById(id));
 }
 function confirmDoneEdit(){
@@ -2912,7 +3057,7 @@ function confirmDoneEdit(){
           applyGroupColor(g,deColor);
           setGroupTypes(g,tps);
         }else{
-          g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; });
+          g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; if(state.baseAlarm) delete state.baseAlarm[k]; });
           g.ids.forEach(id=>removeMoveById(id));
           placeMove(dk,name,"moved",days,null,(deColor==="auto"?null:deColor),null,tps);
         }
@@ -2923,6 +3068,8 @@ function confirmDoneEdit(){
     if(gg){
       if(c.src==="done") setGroupStar(gg,deStarOn());
       setGroupNote(gg,note);
+      // 闹钟：仅已定活动（date 模式）可设；待定条目没有日期不设闹钟
+      setGroupAlarm(gg,{d:document.getElementById("deAlarmD").value,h:document.getElementById("deAlarmH").value});
     }
   }
   save(); render(); closeDoneEdit();
@@ -2940,7 +3087,7 @@ function delDoneGroup(key){
   if(!g.ids.length&&!g.baseKeys.length) return;
   pushHistory();
   g.ids.forEach(id=>removeMoveById(id));
-  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; });
+  g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; if(state.baseAlarm) delete state.baseAlarm[k]; });
   save(); render();
 }
 function monthCard(y,m){
@@ -2970,10 +3117,11 @@ function monthCard(y,m){
         const btypes=state.baseTypes[`${mk}#${idx}`]||[];
         btypes.forEach(id=>{ if(dayTypes.indexOf(id)<0) dayTypes.push(id); });
         const bmarks=typeMarksHtml(btypes);
+        const balarm=(state.baseAlarm&&state.baseAlarm[`${mk}#${idx}`])?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
         const box=batchMode?`<input class="bsel" type="checkbox" data-bsel="${esc(bkey)}" ${batchSel.has(bkey)?"checked":""}>`:"";
         const selCls=batchMode&&batchSel.has(bkey)?" selected":"";
         const starBtn=batchMode?"":`<button class="star-chip${starred?" on":""}" data-star-base="${mk}#${idx}" title="${starred?"取消标星":"标星"}">${starred?"★":"☆"}</button>`;
-        labels+=`<span class="chip ${col}${starred?" starred":""}${selCls}${bmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(full)}" data-hover-note="${esc(bnote||"")}" data-hover-types="${esc(typeNames(btypes))}" title="${btip}" data-drag="${bkey}">${box}${starBtn}${bmarks}${shown}${batchMode?"":`<button class="del-chip" data-del="${bkey}" title="删除活动">×</button>`}</span>`;
+        labels+=`<span class="chip ${col}${starred?" starred":""}${selCls}${bmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(full)}" data-hover-note="${esc(bnote||"")}" data-hover-types="${esc(typeNames(btypes))}" title="${btip}" data-drag="${bkey}">${box}${starBtn}${bmarks}${balarm}${shown}${batchMode?"":`<button class="del-chip" data-del="${bkey}" title="删除活动">×</button>`}</span>`;
       }
     });
     (state.moved[dk]||[]).forEach((it,idx)=>{
@@ -2984,8 +3132,9 @@ function monthCard(y,m){
       const starBtn=batchMode?"":`<button class="star-chip${it.star?" on":""}" data-star-id="${esc(it.id)}" title="${it.star?"取消标星":"标星"}">${it.star?"★":"☆"}</button>`;
       const mtip=esc(it.text)+(it.note?"\n备注："+esc(it.note):"");
       const mmarks=typeMarksHtml(it.types);
+      const malarm=it.alarm?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
       (it.types||[]).forEach(id=>{ if(dayTypes.indexOf(id)<0) dayTypes.push(id); });
-      labels+=`<span class="chip ${col} moved${it.star?" starred":""}${selCls}${mmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${mmarks}${esc(it.text)}${batchMode?"":`<button class="del-chip" data-del="${mkey}" title="删除活动">×</button>`}</span>`;
+      labels+=`<span class="chip ${col} moved${it.star?" starred":""}${selCls}${mmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${mmarks}${malarm}${esc(it.text)}${batchMode?"":`<button class="del-chip" data-del="${mkey}" title="删除活动">×</button>`}</span>`;
     });
     const we=(new Date(y,m-1,d).getDay()===0||new Date(y,m-1,d).getDay()===6);
     const ftxt=festMap[d]?`<span class="fest">${esc(festMap[d])}</span>`:"";
@@ -3022,7 +3171,7 @@ function getMonths(){
   return res;
 }
 // ===== 筛选：月份/类型均支持多选，空集合 = 全部 =====
-const FILTER_TYPES={pending:"待定",done:"已定",star:"标星"};
+const FILTER_TYPES={pending:"待定",done:"已定",star:"标星",ongoing:"未结束",ended:"已结束"};
 let fMonths=new Set(ui.fMonths||[]), fTypes=new Set(ui.fTypes||[]), fActTypes=new Set(ui.fActTypes||[]);
 // 筛选条件跟着界面设定一起保存（刷新与载入存档都还原）
 function saveFilters(){ ui.fMonths=[...fMonths]; ui.fTypes=[...fTypes]; ui.fActTypes=[...fActTypes]; saveUi(); }
@@ -3035,14 +3184,18 @@ function filterMonthMatchDays(dks){
   return (dks||[]).some(dk=>fMonths.has(_dkMonth(dk)));
 }
 // 类型筛选多选取并集：勾了「标星」时，标星活动无论未定/已定都会显示
+// 状态维度：「未结束」= 待定 + 所有未到期的已定（含内置节日）；「已结束」= 过期的已定
 function filterTypeMatchPending(it){
   if(!fTypes.size) return true;
   if(fTypes.has("pending")) return true;
+  if(fTypes.has("ongoing")) return true; // 待定活动没有日期，按确认口径算「未结束」
   return fTypes.has("star") && !!(it&&it.star);
 }
 function filterTypeMatchDone(g){
   if(!fTypes.size) return true;
   if(fTypes.has("done")) return true;
+  if(fTypes.has("ongoing")&&!g.ended) return true;
+  if(fTypes.has("ended")&&g.ended) return true;
   return fTypes.has("star") && !!(g&&g.star);
 }
 // 活动类型筛选：空集合 = 全部；多选取并集（多类型活动在每个所属筛选里都出现）
@@ -3121,10 +3274,11 @@ function render(){
   // 两种排序都按时间混排：已定用首日、待定用时段起点，未定时段的排最后；
   // 「星标优先」多一层：标星的整段提到最上方，两段内部仍按时间
   const entries=[];
-  shownDone.forEach(g=>entries.push({html:doneBand(g),star:!!g.star,t:_dayVal(g.dks[0])}));
-  filtered.forEach(o=>entries.push({html:itemBand(o.it,o.i,"side-band"),star:!!o.it.star,t:o.it.period?periodDayVal(o.it.period):Infinity}));
-  if(ui.sortMode==="priority") entries.sort((a,b)=>(b.star?1:0)-(a.star?1:0)||a.t-b.t);
-  else entries.sort((a,b)=>a.t-b.t);
+  shownDone.forEach(g=>entries.push({html:doneBand(g),star:!!g.star,t:_dayVal(g.dks[0]),ended:!!g.ended}));
+  filtered.forEach(o=>entries.push({html:itemBand(o.it,o.i,"side-band"),star:!!o.it.star,t:o.it.period?periodDayVal(o.it.period):Infinity,ended:false}));
+  // 已结束永远沉到最底部（在两种排序模式里都最后排）；组内仍按原排序规则
+  if(ui.sortMode==="priority") entries.sort((a,b)=>(a.ended?1:0)-(b.ended?1:0)||(b.star?1:0)-(a.star?1:0)||a.t-b.t);
+  else entries.sort((a,b)=>(a.ended?1:0)-(b.ended?1:0)||a.t-b.t);
   const listHtml=entries.map(e=>e.html).join("");
   document.getElementById("sideList").innerHTML=(filtered.length||shownDone.length)
     ? listHtml
@@ -3415,6 +3569,17 @@ document.addEventListener("touchcancel",()=>{ if(doneLp){ clearTimeout(doneLp.ti
 // ===== 点日期格空白处直接添加活动 =====
 let qaDate=null, qaColor="auto";
 const qaBox=document.getElementById("quickAdd");
+// 快速添加的星标与备注（复用编辑面板同一套 NOTE_MAX / 按组写入）
+function qaStarOn(){ const b=document.getElementById("qaStarBtn"); return !!(b&&b.classList.contains("on")); }
+function setQaStar(v){
+  const b=document.getElementById("qaStarBtn"); if(!b) return;
+  b.classList.toggle("on",!!v); b.textContent=v?"★":"☆";
+  b.setAttribute("aria-pressed",v?"true":"false"); b.title=v?"取消标星":"标星";
+}
+function qaNoteCount(){ const el=document.getElementById("qaNoteCount"); if(el) el.textContent=(document.getElementById("qaNote").value.length)+"/"+NOTE_MAX; }
+function setQaNote(v){ const el=document.getElementById("qaNote"); if(el){ el.value=String(v||""); qaNoteCount(); } }
+document.getElementById("qaNote").addEventListener("input",qaNoteCount);
+document.getElementById("qaStarBtn").addEventListener("click",e=>{ e.stopPropagation(); setQaStar(!qaStarOn()); });
 function closeQuickAdd(){
   qaBox.hidden=true; qaDate=null;
   // 取消添加时同步撤掉高亮（不重建 DOM，避免打断后续点击逻辑）
@@ -3468,6 +3633,8 @@ function openQuickAdd(cell,ev){
   fillQaDate(y,m,d);
   document.getElementById("qaName").value="";
   document.getElementById("qaDays").value="1";
+  setQaNote("");
+  setQaStar(false);
   qaColor="auto";
   setTypeSel("qa",[]);
   qaBox.querySelectorAll("[data-color]").forEach(b=>b.classList.toggle("active",b.dataset.color==="auto"));
@@ -3505,6 +3672,12 @@ function confirmQuickAdd(){
   const fixed=(qaColor==="auto")?null:qaColor;
   const dk=qaDate;
   placeMove(dk, name, fixed||"moved", days, null, fixed, null, getTypeSel("qa"));
+  // 快速添加的备注与星标：按「同名+起始日」定位刚建的组，复用编辑面板同一套按组写入逻辑（多天活动每天都有）
+  const qg=collectDoneGroups().find(x=>x.text===name&&x.dks.indexOf(dk)>=0);
+  if(qg){
+    setGroupNote(qg, document.getElementById("qaNote").value);
+    setGroupStar(qg, qaStarOn());
+  }
   closeQuickAdd();
   selDate=dk; // 高亮跟随本次添加的日期
   save(); render();
@@ -4178,6 +4351,7 @@ function autoCore(st){
     baseColor:_autoSortObj(st&&st.baseColor),
     baseStar:_autoSortObj(st&&st.baseStar),
     baseNote:_autoSortObj(st&&st.baseNote),
+    baseAlarm:_autoSortObj(st&&st.baseAlarm),
     baseTypes:_autoSortObj(st&&st.baseTypes)
   });
 }
@@ -5398,6 +5572,7 @@ document.getElementById("rangeBtn").addEventListener("click",applyRange);
 initRangeOptions();
 applyUi();
 render();
+setTimeout(checkAlarms,600); // 打开日历时检查一次提醒（数据渲染完成后）
 // 旧数据首次升级：按名称自动归类的提示（只提示一次）
 if(autoTagCount){
   const n=autoTagCount; autoTagCount=0;

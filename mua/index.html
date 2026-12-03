@@ -317,6 +317,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <button class="btn sm fsfold" id="fsSideClose" type="button" title="收起清单" aria-label="收起清单">✕</button>
         </div>
         <div class="filters">
+          <select id="entrySort" aria-label="清单排序方式"><option value="created">最新添加</option><option value="plan">最近计划</option><option value="name">名称</option></select>
           <select id="areaFilter" aria-label="按地区筛选"><option value="">全部地区</option></select>
           <select id="kindFilter" aria-label="按种类筛选"><option value="">全部种类</option></select>
           <button class="btn sm" id="kindMgrBtn" type="button" title="管理标记种类">种类⚙</button>
@@ -1089,6 +1090,10 @@ async function api(action,x){
     const rows=await req('mua_bookings?select=id,entry_id,user_id,meet_time,place,role_name,note,created_at&entry_id=eq.'+enc(x.entryId)+'&order=created_at.desc');
     return {rows:rows||[]};
   }
+  if(action==='listAllBookings'){
+    const rows=await req('mua_bookings?select=id,entry_id,meet_time,created_at&order=meet_time.asc');
+    return {rows:rows||[]};
+  }
   if(action==='addBooking'){
     const a=Cal.getAcc();
     const rows=await req('mua_bookings',{method:'POST',prefer:'return=representation',body:x.row||{entry_id:x.entryId,user_id:a.uid,meet_time:x.meetTime,place:x.place,role_name:x.roleName,note:x.note}});
@@ -1165,6 +1170,7 @@ async function loadEntries(){
   try{
     const r=await api('listEntries',{viewerId:curUserFilter});
     entries=r.rows||[]; loadErr='';
+    if(entrySort==='plan'&&planMap===null) await loadPlanMap();
     $('listTitle').textContent=title;
     rebuildAreaOptions(); rebuildKindOptions(); closeMenus();
     renderMarkers(); renderList(); fitToEntries();
@@ -1276,10 +1282,58 @@ function renderMarkers(){
   });
   if(markers.length) amap.add(markers);
 }
+// ---------- 清单排序：最新添加（默认）/ 最近计划 / 名称 ----------
+let entrySort='created', planMap=null;
+try{ const s=localStorage.getItem('mua_sort_v1'); if(s==='created'||s==='plan'||s==='name') entrySort=s; }catch(_){}
+async function loadPlanMap(){
+  try{
+    const r=await api('listAllBookings');
+    const rows=(r&&r.rows)||[], m={};
+    rows.forEach(function(b){ const k=b.entry_id; if(!k) return; (m[k]=m[k]||[]).push(b); });
+    planMap=m;
+  }catch(_){ planMap={}; }
+}
+let planLoading=false;
+function ensurePlanMap(){
+  if(entrySort!=='plan'||planMap!==null||planLoading) return;
+  planLoading=true;
+  loadPlanMap().then(function(){ planLoading=false; renderList(); });
+}
+function orderedEntries(list){
+  if(entrySort==='name') return list.slice().sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||''),'zh-CN'); });
+  if(entrySort==='plan'){
+    const now=new Date(), p2=function(n){ return String(n).padStart(2,'0'); };
+    const nk=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
+    const fut=[], past=[], none=[];
+    list.forEach(function(en){
+      const ks=((planMap&&planMap[en.id])||[]).map(planSortValue).filter(Boolean);
+      const f=ks.filter(function(k){ return k>=nk; }).sort()[0];
+      if(f){ fut.push([f,en]); return; }
+      const p=ks.filter(function(k){ return k<nk; }).sort().pop();
+      if(p){ past.push([p,en]); return; }
+      none.push(en);
+    });
+    fut.sort(function(a,b){ return a[0].localeCompare(b[0]); });
+    past.sort(function(a,b){ return b[0].localeCompare(a[0]); });
+    return fut.map(function(x){ return x[1]; }).concat(past.map(function(x){ return x[1]; }), none);
+  }
+  return list.slice().sort(function(a,b){ return String(b.created_at||'').localeCompare(String(a.created_at||'')); }); // 创建时间倒序（与接口 order 一致，显式排一次更稳）
+}
+(function(){
+  const sel=$('entrySort'); if(!sel) return;
+  sel.value=entrySort;
+  sel.addEventListener('change', async function(){
+    entrySort=this.value;
+    try{ localStorage.setItem('mua_sort_v1',entrySort); }catch(_){}
+    if(entrySort==='plan'&&planMap===null){ await loadPlanMap(); }
+    renderList();
+  });
+})();
 function renderList(){
+  ensurePlanMap();
   const box=$('entryList'); box.innerHTML='';
   if(loadErr){ box.innerHTML='<div class="empty">加载失败：'+esc(loadErr)+'</div>'; return; }
-  const shown=visibleEntries();
+  const shown=orderedEntries(visibleEntries());
   if(!shown.length){ box.innerHTML='<div class="empty">'+(entries.length?'没有符合筛选条件的标记':'还没有标记记录')+'</div>'; return; }
   shown.forEach(function(en){
     const d=document.createElement('div');
@@ -1336,15 +1390,16 @@ function hexA(hex,a){
   if(!/^[0-9a-fA-F]{6}$/.test(h)) return 'rgba(148,163,184,'+a+')';
   return 'rgba('+parseInt(h.slice(0,2),16)+','+parseInt(h.slice(2,4),16)+','+parseInt(h.slice(4,6),16)+','+a+')';
 }
+// 计划排序值：只填日期、没填时刻的按当天 23:59 算，避免「今天的单日计划」被当成已过去
+function planSortValue(b){
+  const k=planKey(b); if(!k) return '';
+  return /[ T]\d{2}:\d{2}/.test(String((b&&b.meet_time)||'')) ? k : k.slice(0,10)+' 23:59';
+}
 // 排序口径：未来最近的在最前 → 过去的由近及远 → 没填时间的最后
 function pickRecentPlans(rows){
   const now=new Date(), p2=function(n){ return String(n).padStart(2,'0'); };
   const nk=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
-  // 只填日期、没填时刻的计划按当天 23:59 算，避免「今天的单日计划」被当成已过去
-  const key=function(b){
-    const k=planKey(b); if(!k) return '';
-    return /[ T]\d{2}:\d{2}/.test(String((b&&b.meet_time)||'')) ? k : k.slice(0,10)+' 23:59';
-  };
+  const key=planSortValue;
   const timed=[], noTime=[];
   (rows||[]).forEach(function(b){ (planKey(b)?timed:noTime).push(b); });
   const future=timed.filter(function(b){ return key(b)>=nk; }).sort(function(a,b){ return key(a).localeCompare(key(b)); });
@@ -1462,7 +1517,7 @@ async function doStep(s,forward){
     return;
   }
   if(s.t==='booking'){
-    if(row) await api('addBooking',{row:row});
+    if(row){ await api('addBooking',{row:row}); planMap=null; }
     else if(old) await api('deleteBooking',{id:old.id});
     return;
   }
@@ -1884,6 +1939,7 @@ $('bookAdd').onclick=async function(){
   try{
     const r=await api('addBooking',payload);
     if(r.row) pushOp('新增计划记录',[{t:'booking',before:null,after:Object.assign({},r.row)}]);
+    planMap=null;                                      // 计划有变，清单按「最近计划」排序时下次渲染重新拉取
     resetBookForm();                                   // 时间/地点/角色/备注一起复位，避免下一条沿用旧时段
     await loadBookings();
   }catch(e){ msg('bookMsg',Cal.friendly(e)); }

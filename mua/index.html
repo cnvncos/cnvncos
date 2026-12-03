@@ -96,7 +96,10 @@ html[data-theme="dark"] .mkname span{background:rgba(30,41,59,.96);color:#e2e8f0
 .maptools button{width:34px;height:34px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;font-size:17px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.14);font-family:inherit;padding:0}
 .maptools button:hover{border-color:var(--brand);color:var(--brand)}
 .maptools button:active{transform:scale(.94)}
-.mapempty{background:var(--danger);color:#fff;font-size:13px;font-weight:700;text-align:center;padding:9px 12px;border-radius:9px;margin-bottom:10px;box-shadow:0 2px 8px rgba(225,29,72,.28)}
+.mapempty{background:var(--danger);color:#fff;font-size:13px;font-weight:700;text-align:center;padding:9px 12px;border-radius:9px;margin-bottom:10px;box-shadow:0 2px 8px rgba(225,29,72,.28);display:flex;align-items:center;justify-content:center;gap:10px}
+.mapempty.loading{background:var(--brand);box-shadow:none}
+.mapempty #mapRetryData{flex:0 0 auto;padding:4px 12px;border:1px solid rgba(255,255,255,.85);background:rgba(255,255,255,.18);color:#fff;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.mapempty #mapRetryData:hover{background:rgba(255,255,255,.32)}
 .mapempty[hidden]{display:none}
 .searchbox{display:flex;gap:8px;align-items:center;margin:10px 0 0}
 .searchbox input{flex:1;min-width:0}
@@ -205,7 +208,7 @@ textarea{resize:vertical;min-height:56px}
 .adminbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;padding:8px;background:var(--bg);border-radius:8px;font-size:12px}
 /* 手机版：清单收成右侧抽屉，右下角悬浮按钮开关（照日历口径） */
 .mobileSideBtn,.mobileMask,.drawerArrow{display:none}
-body.mobile .side{position:fixed;top:0;right:0;bottom:0;left:auto;width:88vw;max-width:400px;height:100%!important;max-height:none!important;z-index:70;margin:0;border-radius:0;transform:translateX(103%);transition:transform .24s ease;pointer-events:none;overflow-y:auto;box-shadow:-10px 0 30px rgba(15,23,42,.2)}
+body.mobile .side{position:fixed;top:0;right:0;bottom:0;left:auto;width:88vw;max-width:400px;height:100%!important;max-height:none!important;z-index:70;margin:0;border-radius:0;transform:translateX(103%);transition:transform .24s ease;pointer-events:none;overflow-y:auto;box-shadow:-10px 0 30px rgba(15,23,42,.2);touch-action:pan-y;overscroll-behavior:contain}
 body.mobile.sideOpen .side{transform:translateX(0);pointer-events:auto}
 body.mobile.sideOpen{overflow:hidden}
 body.mobile .side .dragbtn{display:none}
@@ -289,7 +292,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
             <label class="mapchk" title="在地图上显示/隐藏标记名称"><input type="checkbox" id="nameChk" checked> 名称</label>
             <label class="mapchk" title="在地图上显示/隐藏标记（关闭后点、名字都不显示）"><input type="checkbox" id="markChk" checked> 标记</label>
           </div>
-          <div class="mapempty" id="mapEmpty">还没有点位，点地图空白处或「新增+」开始</div>
+          <div class="mapempty" id="mapEmpty" hidden><span id="mapEmptyText"></span><button class="btn sm" id="mapRetryData" type="button">重试</button></div>
           <div class="mapwrap">
             <div id="map" role="application" aria-label="北京市中心城区在线地图"></div>
             <button class="fsbtn" id="exitFsBtn" type="button" title="退出全屏" aria-label="退出全屏">✕</button>
@@ -334,7 +337,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   </div>
 </div>
 <!-- 手机版清单抽屉开关 -->
-<button class="mobileSideBtn" id="mobileSideBtn" type="button" aria-label="打开标记清单">☰ 标记</button>
+<button class="mobileSideBtn" id="mobileSideBtn" type="button" aria-label="打开标记清单">☰ 清单</button>
 <button class="mobileMask" id="mobileMask" type="button" aria-label="收起清单"></button>
 <button class="drawerArrow" id="drawerArrow" type="button" aria-label="收起清单">‹</button>
 
@@ -436,6 +439,9 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
 const $=function(id){return document.getElementById(id);};
 const Cal=window.Cal;
 let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='', loadErr='';
+// 2026-12-03 网络提示：区分「加载中」与「失败」，数据未回来前不显示成空态（用户误以为数据丢失）
+let dataLoading=false;
+const NET_TIMEOUT_MS=12000;   // 单个数据请求超时：网差时不再无限挂起导致整页空白
 // 2026-12-01 列表增强：个人星标 / 地区筛选 / 星标筛选 / ⋯ 菜单 / 撤回栈
 let stars=new Set(), areaFilter='', starOnly=false, openMenuId=null, noting=null;
 // 2026-12-02 种类：个人种类列表（云端，换设备同步）；内置四种首次进入幂等初始化
@@ -629,6 +635,34 @@ makeFloatDraggable('fsListBtn','fbp');
 $('mobileSideBtn').onclick=function(){ document.body.classList.toggle('sideOpen'); };
 $('mobileMask').onclick=function(){ document.body.classList.remove('sideOpen'); };
 $('drawerArrow').onclick=function(){ document.body.classList.remove('sideOpen'); };
+// 右滑关闭清单抽屉：从抽屉内部向右滑超过阈值即收起清单、露出地图。
+// touch-action:pan-y + overscroll-behavior:contain 抑制横向手势传导给浏览器后退；
+// iPhone 从屏幕最左边缘的系统返回手势网页拦不住，靠上面的关闭箭头/遮罩兜底。
+(function(){
+  const drawer=$('sidePanel');
+  if(!drawer) return;
+  let sx=0, sy=0, tracking=false, horiz=false;
+  const TH=60;
+  drawer.addEventListener('touchstart',function(e){
+    if(!document.body.classList.contains('sideOpen')) return;
+    if(e.touches.length!==1){ tracking=false; return; }
+    sx=e.touches[0].clientX; sy=e.touches[0].clientY;
+    tracking=true; horiz=false;
+  },{passive:true});
+  drawer.addEventListener('touchmove',function(e){
+    if(!tracking||e.touches.length!==1) return;
+    const dx=e.touches[0].clientX-sx, dy=e.touches[0].clientY-sy;
+    if(!horiz && Math.abs(dx)>12 && Math.abs(dx)>Math.abs(dy)*1.4) horiz=true;
+  },{passive:true});
+  drawer.addEventListener('touchend',function(e){
+    if(!tracking) return;
+    tracking=false;
+    if(!horiz) return;
+    const dx=(e.changedTouches[0].clientX||sx)-sx;
+    if(dx>TH) document.body.classList.remove('sideOpen');   // 向右滑关闭
+  },{passive:true});
+  drawer.addEventListener('touchcancel',function(){ tracking=false; },{passive:true});
+})();
 // ---------- 清单宽高拖拽（↔ ↕，照日历口径） ----------
 let sideWD=null, sideHD=null;
 $('widthDrag').addEventListener('mousedown',function(e){
@@ -1008,10 +1042,23 @@ async function req(path,opt){
   const headers={'apikey':Cal.SUPABASE_KEY,Authorization:'Bearer '+(a&&a.access||'')};
   if(opt.body!==undefined) headers['Content-Type']='application/json';
   if(opt.prefer) headers['Prefer']=opt.prefer;
-  const res=await fetch(Cal.SUPABASE_URL+'/rest/v1/'+path,{
-    method:opt.method||'GET',headers:headers,
-    body:opt.body!==undefined?JSON.stringify(opt.body):undefined
-  });
+  // 12 秒超时兜底：网差时 fetch 可能永远 pending，之前会让整页卡在空白。
+  // 超时后 abort 并抛带 net 标记的错误，loadEntries 据此显示「网络原因、数据没丢」。
+  const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  const timer=ctl?setTimeout(function(){ try{ctl.abort();}catch(_){} },NET_TIMEOUT_MS):null;
+  let res;
+  try{
+    res=await fetch(Cal.SUPABASE_URL+'/rest/v1/'+path,{
+      method:opt.method||'GET',headers:headers,
+      body:opt.body!==undefined?JSON.stringify(opt.body):undefined,
+      signal:ctl?ctl.signal:undefined
+    });
+  }catch(e){
+    const netErr=new Error('网络连接超时或中断，数据没有丢失，请重试');
+    netErr.net=true; throw netErr;
+  }finally{
+    if(timer) clearTimeout(timer);
+  }
   const txt=await res.text();
   let data=null; try{ data=txt?JSON.parse(txt):null; }catch(e){}
   if(!res.ok){
@@ -1107,6 +1154,15 @@ async function api(action,x){
   throw new Error('未知操作');
 }
 function msg(id,t,ok){ const e=$(id); e.textContent=t||''; e.className='msg'+(ok?' ok':''); }
+// 通用超时包装：网差时不让辅助请求（管理员判定等）无限挂住整个 init
+function withTimeout(p,ms,fallback){
+  return new Promise(function(res){
+    let done=false;
+    const t=setTimeout(function(){ if(!done){ done=true; res(fallback); } },ms);
+    Promise.resolve(p).then(function(v){ if(!done){ done=true; clearTimeout(t); res(v); } },
+                            function(){ if(!done){ done=true; clearTimeout(t); res(fallback); } });
+  });
+}
 
 async function init(){
   if(!Cal.loggedIn()){ $('loginView').hidden=false; $('mainView').hidden=true; return; }
@@ -1115,20 +1171,23 @@ async function init(){
   $('addBtn2').hidden=false;
   $('accOpen').hidden=false;
   if(Cal.guardAccountSwitch) Cal.guardAccountSwitch(a.uid);
-  // 管理员判定或用户列表失败都不能拦住地图/点位加载（以前接口 500 会让整页只剩空白与兜底缺失）
-  try{ isAdmin=await Cal.isToolAdmin(); }catch(e){ isAdmin=false; }
+  // 一进页面就显示加载态：网差等待期间用户看到「正在加载」，不会误以为是数据丢失
+  dataLoading=true;
+  renderMarkers(); renderList();
+  initMap();   // 底图与数据并行加载：高德 SDK 不依赖数据，先出地图
+  // 管理员判定加超时兜底；失败/超时都按普通用户处理，不拦住后续加载
+  isAdmin=await withTimeout(Cal.isToolAdmin(),NET_TIMEOUT_MS,false);
   $('who').textContent=(isAdmin?'管理员 · ':'')+(a.username||a.account);   // 判定之后再渲染，前缀才出得来
   if(isAdmin){
     $('adminBar').hidden=false;
     $('refreshBtn').onclick=loadEntries;              // 先绑定，用户列表拉取失败时也要有刷新入口
-    try{ await loadAdminUsers(); }
+    try{ await withTimeout(loadAdminUsers(),NET_TIMEOUT_MS,null); }
     catch(e){ $('adminBar').hidden=true; }            // 只收起管理员栏，其余功能照常
   }
-  await loadStars();
-  await loadKinds();
+  // 星标与种类互不依赖，并行拉取以缩短网差时的总等待；两者内部已吞错，不会抛
+  await Promise.all([loadStars(),loadKinds()]);
   await loadEntries();
   updateHistBtns();
-  initMap();   // 地图懒加载：容器显示后再初始化，未登录不消耗配额
   new MutationObserver(applyMapTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   // 不再自动退出；隐私保护用账号面板里的「本机锁」
   if(window.CalSync) setTimeout(function(){ CalSync.ensureDailyBackup({}); }, 2500);
@@ -1168,16 +1227,22 @@ $('goLogin').onclick=function(){ location.href='/'; };
 
 async function loadEntries(){
   const title=isAdmin?(curUserFilter?'该用户标记':'全部标记'):'我的标记';
+  dataLoading=true;
+  // 先渲染加载态，避免网差等待期间显示成「还没有点位」的空态误导用户
+  $('listTitle').textContent=title;
+  renderMarkers(); renderList();
   try{
     const r=await api('listEntries',{viewerId:curUserFilter});
     entries=r.rows||[]; loadErr='';
     if(entrySort==='plan'&&planMap===null) await loadPlanMap();
     $('listTitle').textContent=title;
     rebuildAreaOptions(); rebuildKindOptions(); closeMenus();
+    dataLoading=false;
     renderMarkers(); renderList(); fitToEntries();
   }catch(e){
-    // 失败必须说清楚，不能显示成「还没有点位」这种假空态
-    entries=[]; loadErr=Cal.friendly(e);
+    // 失败必须说清楚是网络原因、数据没丢，不能显示成「还没有点位」这种假空态
+    entries=[]; dataLoading=false;
+    loadErr=Cal.friendly(e);
     $('listTitle').textContent=title;
     rebuildAreaOptions(); rebuildKindOptions(); closeMenus();
     renderMarkers(); renderList();
@@ -1255,13 +1320,20 @@ function entryLatLng(en){
   return null;
 }
 function renderMarkers(){
-  const em=$('mapEmpty');
+  const em=$('mapEmpty'), emt=$('mapEmptyText'), rbtn=$('mapRetryData');
   const shown=visibleEntries();
   if(loadErr){
-    em.hidden=false;
-    em.textContent='点位加载失败：'+loadErr+(isAdmin?' · 点上方「刷新」重试':' · 请刷新页面重试');
+    em.hidden=false; em.classList.remove('loading');
+    emt.textContent='网络原因，标记数据未能加载（数据没有丢失）。'+loadErr;
+    if(rbtn) rbtn.hidden=false;
+  }else if(dataLoading){
+    em.hidden=false; em.classList.add('loading');
+    emt.textContent='正在加载标记数据，请稍候…（数据没有丢失）';
+    if(rbtn) rbtn.hidden=true;
   }else{
-    em.textContent=(entries.length&&!shown.length)?'没有符合筛选条件的点位':'还没有点位，点地图空白处或「新增+」开始';
+    em.classList.remove('loading');
+    if(rbtn) rbtn.hidden=true;
+    emt.textContent=(entries.length&&!shown.length)?'没有符合筛选条件的点位':'还没有点位，点地图空白处或「新增+」开始';
     em.hidden=shown.length>0;
   }
   if(!amap||!mapReady) return;
@@ -1333,7 +1405,8 @@ function orderedEntries(list){
 function renderList(){
   ensurePlanMap();
   const box=$('entryList'); box.innerHTML='';
-  if(loadErr){ box.innerHTML='<div class="empty">加载失败：'+esc(loadErr)+'</div>'; return; }
+  if(loadErr){ box.innerHTML='<div class="empty">网络原因，数据未能加载（数据没有丢失）。'+esc(loadErr)+'</div>'; return; }
+  if(dataLoading){ box.innerHTML='<div class="empty">正在加载标记数据，请稍候…</div>'; return; }
   const shown=orderedEntries(visibleEntries());
   if(!shown.length){ box.innerHTML='<div class="empty">'+(entries.length?'没有符合筛选条件的标记':'还没有标记记录')+'</div>'; return; }
   shown.forEach(function(en){
@@ -1567,6 +1640,7 @@ $('zoomIn').onclick=function(){ if(amap) amap.setZoom(amap.getZoom()+1); };
 $('zoomOut').onclick=function(){ if(amap) amap.setZoom(amap.getZoom()-1); };
 $('zoomReset').onclick=function(){ if(amap) amap.setZoomAndCenter(HOME.zoom,[HOME.lng,HOME.lat]); };
 $('mapRetry').onclick=function(){ mapFail(false); initMap(); };
+$('mapRetryData').onclick=function(){ loadEntries(); };   // 数据加载失败重试（网络原因，数据没丢）
 // 地点搜索（高德关键字搜索 + 本地缓存）
 $('searchGo').onclick=runSearch;
 $('placeSearch').addEventListener('keydown',function(e){

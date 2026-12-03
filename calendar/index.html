@@ -77,6 +77,8 @@ html.dark .pband.starred:hover,html.dark .done-band.starred:hover{background:#3d
 .sideops{display:flex;flex-wrap:wrap;gap:6px;margin:8px -12px -12px;padding:8px 12px 12px;position:sticky;bottom:-12px;z-index:5;background:var(--card-bg);border-top:1px solid #eef2f7}
 .sideops .tbtn{flex:1;font-size:13px;padding:6px 4px;white-space:nowrap}
 .sideops .side-batch{flex:0 0 100%;margin-bottom:2px}
+.side-note{flex:0 0 100%;margin:-2px 0 2px;font-size:11px;line-height:1.5;color:#94a3b8}
+html.dark .side-note{color:#64748b}
 .sideops .tbtn.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-deep);font-weight:600}
 .head-right{display:flex;align-items:center;gap:6px}
 .sizereset-btn{font-size:11px;padding:2px 6px}
@@ -800,6 +802,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
       <div class="sideops">
         <button class="tbtn side-batch" id="batchBtn" title="勾选日历或清单里的活动后，可批量标星或删除">批量操作</button>
         <button class="tbtn readbtn side-batch" id="sideReadBtn" title="复制当前日历的可读文本，方便直接发给别人看">一键转为可读文本</button>
+        <div class="side-note">只含活动时间与活动名称，不含备注、类型、颜色、星标。</div>
       </div>
     </aside>
     <div class="main">
@@ -1223,8 +1226,8 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
     <div class="export-list">
       <button class="tbtn" id="expJsonBtn">下载 .json 备份<small>存到电脑，最稳妥</small></button>
       <button class="tbtn" id="expTxtBtn">下载 .txt 备份<small>同样是可恢复的备份，方便传到手机</small></button>
-      <button class="tbtn" id="expCopyBtn">复制备份文本<small>复制计划到粘贴板，发给别人导入可直接用</small></button>
-      <button class="tbtn" id="expReadBtn">一键转为可读文本<small>人话列表，可粘贴回导入；不含颜色星标存档备注</small></button>
+      <button class="tbtn" id="expCopyBtn">复制备份文本<small>包含全部信息：备注、类型、颜色、星标、存档与设置，导入可完整恢复</small></button>
+      <button class="tbtn" id="expReadBtn">一键转为可读文本<small>只含活动时间与活动名称，不含备注、类型、颜色、星标、存档</small></button>
     </div>
   </div>
 </div>

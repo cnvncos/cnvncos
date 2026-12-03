@@ -610,7 +610,7 @@ body.mobile .main{order:0;flex:none!important;display:block!important;width:auto
 /* 手机版固定单列，不再提供列数切换 */
 body.mobile .months,body.mobile .months[data-cols="2"]{grid-template-columns:1fr!important}
 /* 清单改为右侧抽屉：默认收起，点标题旁「☰ 清单」滑出 */
-body.mobile .sidebar{position:fixed;top:0;right:0;bottom:0;left:auto;width:88vw;max-width:400px;height:100%!important;max-height:none!important;z-index:70;margin:0;border-radius:0;background:var(--card-bg);box-shadow:-10px 0 30px rgba(15,23,42,.2);transform:translateX(103%);transition:transform .24s ease;overflow-y:auto;overflow-x:hidden;pointer-events:none;display:block!important;touch-action:pan-y;overscroll-behavior:contain}
+body.mobile .sidebar{position:fixed;top:0;right:0;bottom:0;left:auto;width:88vw;max-width:400px;height:100%!important;max-height:none!important;z-index:70;margin:0;border-radius:0;background:var(--card-bg);box-shadow:-10px 0 30px rgba(15,23,42,.2);transform:translateX(103%);transition:transform .24s ease;overflow-y:auto;overflow-x:hidden;pointer-events:none;display:block!important}
 /* 长按已定活动定位：抑制系统长按菜单 */
 body.mobile .done-band{-webkit-touch-callout:none}
 body.mobile.sideOpen .sidebar{transform:translateX(0);pointer-events:auto}
@@ -1964,35 +1964,6 @@ document.getElementById("mobileSideBtn").addEventListener("click",()=>{
 document.getElementById("mobileMask").addEventListener("click",closeDrawer);
 document.getElementById("drawerClose").addEventListener("click",closeDrawer);
 document.getElementById("drawerArrow").addEventListener("click",e=>{ e.stopPropagation(); closeDrawer(); });
-// 右滑关闭抽屉：从抽屉内部向右滑超过阈值即收起清单、露出日历。
-// touch-action:pan-y + overscroll-behavior:contain 抑制横向手势传导给浏览器的后退；
-// iPhone 从屏幕最左边缘的系统返回手势网页拦不住，靠上面的关闭箭头/遮罩兜底。
-(function(){
-  const drawer=document.querySelector(".sidebar");
-  if(!drawer) return;
-  let sx=0, sy=0, tracking=false, horiz=false;
-  const TH=60;   // 右滑超过 60px 才算关闭，避免点击误触
-  drawer.addEventListener("touchstart",function(e){
-    if(!document.body.classList.contains("sideOpen")) return;
-    if(e.touches.length!==1){ tracking=false; return; }
-    sx=e.touches[0].clientX; sy=e.touches[0].clientY;
-    tracking=true; horiz=false;
-  },{passive:true});
-  drawer.addEventListener("touchmove",function(e){
-    if(!tracking||e.touches.length!==1) return;
-    const dx=e.touches[0].clientX-sx, dy=e.touches[0].clientY-sy;
-    // 水平位移明显大于垂直位移才算横向手势；否则交给抽屉自身纵向滚动
-    if(!horiz && Math.abs(dx)>12 && Math.abs(dx)>Math.abs(dy)*1.4) horiz=true;
-  },{passive:true});
-  drawer.addEventListener("touchend",function(e){
-    if(!tracking) return;
-    tracking=false;
-    if(!horiz) return;
-    const dx=(e.changedTouches[0].clientX||sx)-sx;
-    if(dx>TH) closeDrawer();   // 向右滑（正方向）关闭
-  },{passive:true});
-  drawer.addEventListener("touchcancel",function(){ tracking=false; },{passive:true});
-})();
 // ===== 清单悬浮球：可自由拖动，贴左右边时半隐藏 =====
 let fabDragP=null, fabMoved=false;
 function placeFab(){

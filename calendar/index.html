@@ -461,6 +461,12 @@ body.cal1 .layout{justify-content:center}
 /* 手机版格子极窄：角标会让活动名几乎无法显示，改为只靠类型色区分，角标保留在清单与编辑面板 */
 body.mobile .chip .tmarks{display:none}
 body.mobile .chip.tm{text-indent:0}
+/* 手机版：类型角标放到日期右侧空位（当天所有活动类型去重，最多 2 个） */
+.dnum-types{display:none}
+body.mobile .dnum-types{display:inline-flex;align-items:center;margin-left:2px;align-self:center}
+body.mobile .dnum-types .tmarks{display:inline-flex;gap:1px}
+body.mobile .dnum-types .tmark{height:11px;min-width:11px;font-size:8px;padding:0 1px;box-shadow:none}
+body.mobile .dnum-types .tmark.more{display:none}
 .tmark{display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:9px;line-height:1;height:12px;min-width:12px;padding:0 2px;border-radius:3px;font-weight:700;box-shadow:0 0 0 1px rgba(255,255,255,.75)}
 .tmarks .tmark.more{background:#94a3b8;color:#fff}
 .tinline{display:inline-flex;gap:3px;vertical-align:middle;margin-right:3px}
@@ -2970,6 +2976,7 @@ function monthCard(y,m){
     if(d<1||d>days){ cells+='<div class="cell out"></div>'; continue; }
     const dk=dkey(y,m,d);
     let labels="";
+    let dayTypes=[];
     (BASE_EVENTS[mk]||[]).forEach(([s,e,t,c],idx)=>{
       if(d>=s&&d<=e&&!state.deletedBase[`${mk}#${idx}`]){
         const nm=state.baseName[`${mk}#${idx}`];
@@ -2981,6 +2988,7 @@ function monthCard(y,m){
         const bnote=state.baseNote&&state.baseNote[`${mk}#${idx}`];
         const btip=esc(full)+(bnote?"\n备注："+esc(bnote):"");
         const btypes=state.baseTypes[`${mk}#${idx}`]||[];
+        btypes.forEach(id=>{ if(dayTypes.indexOf(id)<0) dayTypes.push(id); });
         const bmarks=typeMarksHtml(btypes);
         const box=batchMode?`<input class="bsel" type="checkbox" data-bsel="${esc(bkey)}" ${batchSel.has(bkey)?"checked":""}>`:"";
         const selCls=batchMode&&batchSel.has(bkey)?" selected":"";
@@ -2996,12 +3004,14 @@ function monthCard(y,m){
       const starBtn=batchMode?"":`<button class="star-chip${it.star?" on":""}" data-star-id="${esc(it.id)}" title="${it.star?"取消标星":"标星"}">${it.star?"★":"☆"}</button>`;
       const mtip=esc(it.text)+(it.note?"\n备注："+esc(it.note):"");
       const mmarks=typeMarksHtml(it.types);
+      (it.types||[]).forEach(id=>{ if(dayTypes.indexOf(id)<0) dayTypes.push(id); });
       labels+=`<span class="chip ${col} moved${it.star?" starred":""}${selCls}${mmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${mmarks}${esc(it.text)}${batchMode?"":`<button class="del-chip" data-del="${mkey}" title="删除活动">×</button>`}</span>`;
     });
     const we=(new Date(y,m-1,d).getDay()===0||new Date(y,m-1,d).getDay()===6);
     const ftxt=festMap[d]?`<span class="fest">${esc(festMap[d])}</span>`:"";
     const selCls=(dk===selDate)?" sel-date":"";
-    cells+=`<div class="cell${we?" weekend":""}${selCls}" data-date="${dk}"><div class="dnum">${d}${ftxt}</div>${labels}</div>`;
+    const dtHtml=dayTypes.length?'<span class="dnum-types">'+typeMarksHtml(dayTypes)+'</span>':"";
+    cells+=`<div class="cell${we?" weekend":""}${selCls}" data-date="${dk}"><div class="dnum">${d}${dtHtml}${ftxt}</div>${labels}</div>`;
   }
   const inMonth=state.items.map((it,i)=>({it,i})).filter(o=>shownInMonth(o.it,mk));
   inMonth.sort((a,b)=> (b.it.period?1:0)-(a.it.period?1:0));

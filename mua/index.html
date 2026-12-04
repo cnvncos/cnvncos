@@ -326,6 +326,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <select id="kindFilter" aria-label="按种类筛选"><option value="">全部种类</option></select>
           <button class="btn sm" id="kindMgrBtn" type="button" title="管理标记种类">种类⚙</button>
           <label title="只显示我加了星标的标记"><input type="checkbox" id="starFilter"> 只看星标</label>
+          <label title="只显示有计划记录的标记"><input type="checkbox" id="planFilter"> 只看计划</label>
         </div>
         <div class="listopts">
           <label title="隐藏清单里的地址行，条目更紧凑"><input type="checkbox" id="hideAddrChk"> 隐藏地址</label>
@@ -444,7 +445,7 @@ let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUse
 let dataLoading=false;
 const NET_TIMEOUT_MS=12000;   // 单个数据请求超时：网差时不再无限挂起导致整页空白
 // 2026-12-01 列表增强：个人星标 / 地区筛选 / 星标筛选 / ⋯ 菜单 / 撤回栈
-let stars=new Set(), areaFilter='', starOnly=false, openMenuId=null, noting=null;
+let stars=new Set(), areaFilter='', starOnly=false, planOnly=false, openMenuId=null, noting=null;
 // 2026-12-02 种类：个人种类列表（云端，换设备同步）；内置四种首次进入幂等初始化
 let kinds=[], kindFilter='', pickingKindEntry=null;
 const DEFAULT_KINDS=[
@@ -1294,6 +1295,7 @@ function visibleEntries(){
     if(areaFilter&&(en.area||'')!==areaFilter) return false;
     if(kindFilter&&(en.kind||'')!==kindFilter) return false;
     if(starOnly&&!stars.has(en.id)) return false;
+    if(planOnly&&!(planMap&&planMap[en.id]&&planMap[en.id].length)) return false;
     return true;
   });
 }
@@ -1308,6 +1310,7 @@ function closeMenus(){
 $('areaFilter').onchange=function(){ areaFilter=this.value; renderMarkers(); renderList(); fitToEntries(); };
 $('kindFilter').onchange=function(){ kindFilter=this.value; renderMarkers(); renderList(); fitToEntries(); };
 $('starFilter').onchange=function(){ starOnly=!!this.checked; renderMarkers(); renderList(); fitToEntries(); };
+$('planFilter').onchange=function(){ planOnly=!!this.checked; ensurePlanMap(); renderMarkers(); renderList(); fitToEntries(); };
 document.addEventListener('click',function(e){
   if(openMenuId&&!e.target.closest('.entrymenu')&&!e.target.closest('[data-more]')) closeMenus();
 });
@@ -1369,9 +1372,10 @@ async function loadPlanMap(){
 }
 let planLoading=false;
 function ensurePlanMap(){
-  if(entrySort!=='plan'||planMap!==null||planLoading) return;
+  if(entrySort!=='plan'&&!planOnly) return;
+  if(planMap!==null||planLoading) return;
   planLoading=true;
-  loadPlanMap().then(function(){ planLoading=false; renderList(); });
+  loadPlanMap().then(function(){ planLoading=false; renderMarkers(); renderList(); if(planOnly) fitToEntries(); });
 }
 function orderedEntries(list){
   if(entrySort==='name') return list.slice().sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||''),'zh-CN'); });

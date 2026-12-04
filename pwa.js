@@ -10,13 +10,19 @@
  *   真删会连带坏掉。菜单项点击时 .click() 原按钮，文案每次打开现读，
  *   所以「手机版↔电脑版」「隐藏↔显示」会跟着状态变。点完自动关菜单。
  *   日历：手机版/电脑版、一列/二列（互斥只显示能切的那个）、隐藏日历/清单
- *        （沿用原互斥）、导出/导入/清空(红)、加到主屏。
+ *        （沿用原互斥）、导出/导入/清空(红)、加到主屏（仅手机 + 手机版布局）。
  *   手机端日历：省掉一列/二列、隐藏日历/清单（手机版固定单列 + 抽屉清单，
  *        那两组按钮本来就被 CSS 隐藏，放菜单里点了也没效果）。
- *   首页 / 地图：只有「加到主屏」。
+ *   首页 / 地图：只有「加到主屏」，桌面浏览器整页无菜单项时 ⋯ 也不显示。
+ *
+ * ── 主屏入口显示条件 ──
+ *   只在「手机设备 + 手机版布局」给入口：桌面浏览器打开（非触屏）不给，
+ *   日历手动切到电脑布局也不给（用户 2026-12-05 拍板）。
+ *   设备判定沿用日历 detectDeviceClass 口径：触屏 + screen.width<700；
+ *   非触屏一律电脑，窗口拉窄不误判。
  *
  * ── 主屏按钮行为 ──
- *   未添加 → 二次确认 → 系统安装框 / iOS 图文引导；
+ *   未添加 → 二次确认 → 系统安装框 / iOS 图文引导 / 其他浏览器图文引导；
  *   已添加 → 只飘轻提示，不弹确认（按用户要求，装完按钮不变灰态）。
  *   判断「已添加」只能近似：本机标记 + 是否 App 全屏。已知边界：只装了
  *   「cos工具集」时从 App 内进日历页会误判（浏览器无查询接口）。
@@ -46,6 +52,25 @@
   var ua = navigator.userAgent;
   var isIOS = /iPad|iPhone|iPod/.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  /* 设备判定：与日历 detectDeviceClass 同口径——非触屏一律电脑，拉窄窗口不误判 */
+  function isTouchDevice() {
+    try { if (navigator.maxTouchPoints > 0) return true; } catch (e) {}
+    try { if ('ontouchstart' in window) return true; } catch (e) {}
+    try { if (window.matchMedia && matchMedia('(pointer: coarse)').matches) return true; } catch (e) {}
+    return false;
+  }
+  function isPhoneDevice() {
+    if (!isTouchDevice()) return false;
+    var sw = (screen && screen.width) || window.innerWidth || 0;
+    return sw < 700;
+  }
+  /* 主屏入口只在手机设备给；日历还要求是手机版布局（手动切电脑版就收起） */
+  function showHomeEntry() {
+    if (!isPhoneDevice()) return false;
+    if (APP.kind === 'cal' && !document.body.classList.contains('mobile')) return false;
+    return true;
+  }
 
   var deferred = null;
   var cssDone = false;
@@ -170,6 +195,21 @@
     );
   }
 
+  /* 安卓自带浏览器（如 vivo）不主动给安装事件，弹图文引导教从浏览器菜单添加 */
+  function openBrowserGuide() {
+    openModal(
+      '<h4>用浏览器菜单把「' + APP.name + '」放到主屏</h4>' +
+      '<ol>' +
+      '<li>点浏览器底部或右上角的「菜单」按钮（通常是三条线或一个点）</li>' +
+      '<li>在菜单里找「添加到桌面」或「添加到主屏幕」，点它</li>' +
+      '<li>按提示确认，桌面上就会出现入口</li>' +
+      '</ol>' +
+      '<div class="pwa-tip">不同浏览器的菜单位置和叫法不一样；若找不到，换 Chrome 打开本页再试。</div>' +
+      '<div class="pwa-acts"><button type="button" class="pwa-btn p" data-x="1">知道了</button></div>',
+      function (card) { card.querySelector('[data-x]').onclick = closeModal; }
+    );
+  }
+
   function doInstall() {
     closeModal();
     if (deferred) {
@@ -189,7 +229,7 @@
       return;
     }
     if (isIOS) { openIosGuide(); return; }
-    toast('这个浏览器没给安装入口，请从右上角菜单选「添加到主屏幕」', 4200);
+    openBrowserGuide();
   }
 
   function onPwaClick() {
@@ -227,8 +267,11 @@
       if ($('importBtn')) items.push({ id: 'importBtn', label: '导入' });
       if ($('resetBtn')) items.push({ id: 'resetBtn', label: '清空所有计划', danger: true });
     }
-    if (items.length) items.push({ sep: true });
-    items.push({ id: '__pwa__', label: '加到主屏' });
+    // 桌面浏览器 / 日历电脑布局：不给主屏入口（首页地图若因此一项全空，⋯ 也一并隐藏）
+    if (showHomeEntry()) {
+      if (items.length) items.push({ sep: true });
+      items.push({ id: '__pwa__', label: '加到主屏' });
+    }
     return items;
   }
 
@@ -280,6 +323,8 @@
   function mountMenu() {
     var btn = $('moreBtn');
     if (!btn) return;
+    // 首页/地图在桌面无任何菜单项：连 ⋯ 一起隐藏，免得点开空菜单
+    if (!menuItems().length) { btn.hidden = true; return; }
     btn.hidden = false;
     btn.addEventListener('click', function (e) {
       e.stopPropagation();

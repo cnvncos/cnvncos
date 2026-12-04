@@ -5958,7 +5958,7 @@ async function doLogin(name,pass){
   const uname=meta.username||meta.display_name||"";
   acc={uid:j.user.id,account:name,username:uname,meta:meta,access:j.access_token,refresh:j.refresh_token,exp:Date.now()+((j.expires_in||3600)*1000),hint:(loadHints()[name]||"")};
   rememberAccount(name);
-  touchIdle(true);
+  if (window.Cal && Cal.touchIdle) Cal.touchIdle(true);
   saveAccLocal();
   resetSyncIfAccountChanged(acc.uid);
   // 老账号只有 username：补写 display_name，让 Supabase 后台也能看到名字
@@ -5974,7 +5974,7 @@ async function doRegister(name,pass,hint,username){
   if(j&&j.access_token){
     clearPrivacyLock(); // 全新账号首次注册：上传本机数据是预期行为
     acc={uid:j.user.id,account:name,username:meta.username,meta:meta,access:j.access_token,refresh:j.refresh_token,exp:Date.now()+((j.expires_in||3600)*1000),hint:hint||""};
-    rememberAccount(name); touchIdle(true);
+    rememberAccount(name); if (window.Cal && Cal.touchIdle) Cal.touchIdle(true);
     saveAccLocal(); resetSyncIfAccountChanged(acc.uid); return;
   }
   // 没拿到会话（例如仍要求邮箱确认）时，再尝试直接登录一次
@@ -6064,7 +6064,7 @@ async function finishLogout(){
   // 不等待注销请求，避免网络慢时卡住退出；失败也不影响本机清空
   if(loggedIn()){ const tk=acc.access; api("/auth/v1/logout",{method:"POST",headers:{Authorization:"Bearer "+tk}}).catch(()=>{}); }
   clearLocalData();
-  touchIdle(true);
+  if (window.Cal && Cal.touchIdle) Cal.touchIdle(true);
   setAccMsg("已退出登录，本机计划数据已清空；下次登录会从云端恢复",false,true);
   fillLastAccount();
 }

@@ -1906,9 +1906,9 @@ $('entryDel').onclick=function(){ if(editing) delEntry(editing); };
 // ---------- 计划信息 ----------
 let curEntry=null;
 // 时间下拉：起始年月日必填，时分可留空（=全天）；结束只选时分、可留空（=单个时间点）
-// 分钟固定 10/20/30/40/50 五档；仍存一条文本（如 2027-03-15 14:10-16:50），不动数据库结构
+// 分钟 00–55 每 5 分钟一档（12 档）；仍存一条文本（如 2027-03-15 14:00-16:55），不动数据库结构
 function pad2(n){ return String(n).padStart(2,'0'); }
-const MIN_OPTS=['10','20','30','40','50'];
+const MIN_OPTS=['00','05','10','15','20','25','30','35','40','45','50','55'];
 function minOptions(){ let s=''; MIN_OPTS.forEach(function(m){ s+='<option value="'+m+'">'+m+'</option>'; }); return s; }
 function initTimeSelects(){
   const y=$('bYear'), mo=$('bMonth'), h=$('bHour'), mi=$('bMin'), now=new Date(), yr=now.getFullYear();
@@ -1922,7 +1922,7 @@ function initTimeSelects(){
   const eh=$('bEH'), em=$('bEM');
   s='<option value="">不填</option>'; for(var i=0;i<=23;i++) s+='<option value="'+pad2(i)+'">'+pad2(i)+'</option>';
   eh.innerHTML=s; eh.value='';
-  em.innerHTML=minOptions(); em.value='10';
+  em.innerHTML=minOptions(); em.value='00';
   fillDays(); $('bDay').value=pad2(now.getDate()); syncMin(); syncEndMin();
   y.onchange=fillDays; mo.onchange=fillDays; h.onchange=syncMin; eh.onchange=syncEndMin;
 }
@@ -1937,28 +1937,28 @@ function fillDays(){
 function syncMin(){
   const h=$('bHour').value, mi=$('bMin');
   mi.disabled=!h;
-  if(!h) mi.value=''; else if(!mi.value) mi.value='10';
+  if(!h) mi.value=''; else if(!mi.value) mi.value='00';
 }
 function syncEndMin(){
   const mi=$('bEM');
   mi.disabled=!$('bEH').value;
-  if(!mi.value) mi.value='10';
+  if(!mi.value) mi.value='00';
 }
 function buildMeetTime(){
   const y=$('bYear').value, mo=$('bMonth').value, d=$('bDay').value;
   if(!y||!mo||!d) return '';
   const base=y+'-'+mo+'-'+d, h=$('bHour').value;
   if(!h) return base;                                  // 全天
-  let out=base+' '+h+':'+($('bMin').value||'10');
+  let out=base+' '+h+':'+($('bMin').value||'00');
   const eh=$('bEH').value;
-  if(eh) out+='-'+eh+':'+($('bEM').value||'10');       // 结束只有时分，沿用起始日期
+  if(eh) out+='-'+eh+':'+($('bEM').value||'00');       // 结束只有时分，沿用起始日期
   return out;
 }
 function meetTimeErr(){
   const h=$('bHour').value, eh=$('bEH').value;
   if(eh&&!h) return '选了结束时间，也要选开始的时分';
   if(h&&eh){
-    const a=h+':'+($('bMin').value||'10'), b=eh+':'+($('bEM').value||'10');
+    const a=h+':'+($('bMin').value||'00'), b=eh+':'+($('bEM').value||'00');
     if(b<=a) return '结束时间必须晚于开始时间';
   }
   return '';

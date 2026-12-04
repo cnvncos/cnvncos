@@ -23,7 +23,9 @@
  *
  * ── 主屏按钮行为 ──
  *   未添加 → 二次确认 → 系统安装框 / iOS 图文引导 / 其他浏览器图文引导；
- *   已添加 → 只飘轻提示，不弹确认（按用户要求，装完按钮不变灰态）。
+ *   已添加 → 弹切换框「取消标记 / 重新添加」（用户 2026-12-05 拍板）：
+ *     浏览器不给查询/删除主屏图标的接口，网页只能清自己的标记，
+ *     真删图标要用户在桌面长按手动删；切换框里明确说明这一点。
  *   判断「已添加」只能近似：本机标记 + 是否 App 全屏。已知边界：只装了
  *   「cos工具集」时从 App 内进日历页会误判（浏览器无查询接口）。
  */
@@ -82,6 +84,7 @@
   function flagKey() { return 'pwa_home_v1:' + APP.id; }
   function isMarked() { try { return localStorage.getItem(flagKey()) === '1'; } catch (e) { return false; } }
   function markInstalled() { try { localStorage.setItem(flagKey(), '1'); } catch (e) { /* 隐私模式 */ } }
+  function unmarkInstalled() { try { localStorage.removeItem(flagKey()); } catch (e) { /* 隐私模式 */ } }
   function isStandalone() {
     try {
       if (window.matchMedia('(display-mode: standalone)').matches) return true;
@@ -210,6 +213,31 @@
     );
   }
 
+  /* 已添加态：给「取消标记 / 重新添加」二选一。网页无权删主屏图标，话术说清。 */
+  function openToggle() {
+    openModal(
+      '<h4>「' + APP.name + '」已加到主屏</h4>' +
+      '<p>网页没法直接删主屏图标。桌上找不到的话，可以先取消这里的标记再重新添加；真要删图标，得在手机桌面长按图标手动删。</p>' +
+      '<div class="pwa-acts">' +
+      '<button type="button" class="pwa-btn" data-x="1">取消</button>' +
+      '<button type="button" class="pwa-btn" data-clear="1">取消标记</button>' +
+      '<button type="button" class="pwa-btn p" data-again="1">重新添加</button>' +
+      '</div>',
+      function (card) {
+        card.querySelector('[data-x]').onclick = closeModal;
+        card.querySelector('[data-clear]').onclick = function () {
+          unmarkInstalled();
+          closeModal();
+          toast('已取消主屏标记，下次点「加到主屏」可重新走添加', 3200);
+        };
+        card.querySelector('[data-again]').onclick = function () {
+          unmarkInstalled();
+          doInstall();
+        };
+      }
+    );
+  }
+
   function doInstall() {
     closeModal();
     if (deferred) {
@@ -233,8 +261,8 @@
   }
 
   function onPwaClick() {
-    if (isAdded()) { toast('已经加到主屏了，不用重复添加'); return; }
     injectCss();
+    if (isAdded()) { openToggle(); return; }
     openConfirm();
   }
 

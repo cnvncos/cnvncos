@@ -394,6 +394,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   <div class="modal">
     <h3 id="bookTitle">计划信息</h3>
     <div id="bookList"></div>
+    <div style="margin:8px 0 0;text-align:right"><button class="btn sm" id="bookIcs" type="button">导出到手机日历</button></div>
     <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
     <h4 id="bookFormTitle" style="margin:0 0 8px;font-size:14px">新增一条</h4>
     <div class="field"><label>时间（起始：年月日必填，时分不选＝全天；结束：只选时分，可留空）</label>
@@ -1139,7 +1140,7 @@ async function api(action,x){
     return {rows:rows||[]};
   }
   if(action==='listAllBookings'){
-    const rows=await req('mua_bookings?select=id,entry_id,meet_time,created_at&order=meet_time.asc');
+    const rows=await req('mua_bookings?select=id,entry_id,meet_time,place,role_name,note,created_at&order=meet_time.asc');
     return {rows:rows||[]};
   }
   if(action==='addBooking'){
@@ -2003,6 +2004,71 @@ async function loadBookings(){
     });
   }catch(e){ msg('bookMsg',Cal.friendly(e)); }
 }
+// ---------- 导出到手机日历（.ics）----------
+// 导出当前账号的全部计划记录：有时间就按定时事件，只有日期就按全天；结束时间早于开始视为跨午夜。
+function icsPad2(n){ return String(n).padStart(2,'0'); }
+function icsEsc(s){ return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'); }
+function icsStampNow(){
+  const d=new Date();
+  return d.getUTCFullYear()+icsPad2(d.getUTCMonth()+1)+icsPad2(d.getUTCDate())+'T'+
+    icsPad2(d.getUTCHours())+icsPad2(d.getUTCMinutes())+icsPad2(d.getUTCSeconds())+'Z';
+}
+function entryName(id){ const e=(entries||[]).find(function(x){ return x.id===id; }); return e?e.name:''; }
+function bookingVevent(b,stamp,idx){
+  const s=String(b.meet_time||'').trim();
+  const m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?(?:-(\d{2}):(\d{2}))?/);
+  if(!m) return null;
+  const y=+m[1], mo=+m[2], d=+m[3];
+  const who=entryName(b.entry_id);
+  const title=[who,b.role_name].filter(Boolean).join(' · ')||'计划';
+  const L=['BEGIN:VEVENT','UID:mua-'+String(b.id||idx)+'@cnvn.top','DTSTAMP:'+stamp];
+  if(m[4]===undefined){
+    const nxt=new Date(y,mo-1,d+1);
+    L.push('DTSTART;VALUE=DATE:'+y+icsPad2(mo)+icsPad2(d));
+    L.push('DTEND;VALUE=DATE:'+nxt.getFullYear()+icsPad2(nxt.getMonth()+1)+icsPad2(nxt.getDate()));
+  }else{
+    let eh,em,ed;
+    if(m[6]===undefined){
+      const e=new Date(y,mo-1,d,+m[4],+m[5]+60);   // 没填结束时间，按 1 小时
+      eh=e.getHours(); em=e.getMinutes(); ed=e;
+    }else{
+      eh=+m[6]; em=+m[7];
+      const cross=(eh*60+em)<=(+m[4])*60+(+m[5]);  // 结束不晚于开始＝跨到第二天
+      ed=cross?new Date(y,mo-1,d+1):new Date(y,mo-1,d);
+    }
+    L.push('DTSTART:'+y+icsPad2(mo)+icsPad2(d)+'T'+m[4]+m[5]+'00');
+    L.push('DTEND:'+ed.getFullYear()+icsPad2(ed.getMonth()+1)+icsPad2(ed.getDate())+'T'+icsPad2(eh)+icsPad2(em)+'00');
+  }
+  if(b.place) L.push('LOCATION:'+icsEsc(b.place));
+  const desc=[b.note||'',who?'妆娘：'+who:''].filter(Boolean).join('\n');
+  if(desc) L.push('DESCRIPTION:'+icsEsc(desc));
+  L.push('SUMMARY:'+icsEsc(title),'END:VEVENT');
+  return L.join('\r\n');
+}
+async function exportBookingsIcs(){
+  const btn=$('bookIcs');
+  if(btn) btn.disabled=true;
+  try{
+    const r=await api('listAllBookings',{});
+    const rows=(r.rows||[]).filter(function(b){ return b&&b.meet_time; });
+    if(!rows.length){ msg('bookMsg','还没有带日期的计划记录'); return; }
+    const stamp=icsStampNow();
+    const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//cnvn.top//Mua Plan//CN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:妆娘计划'];
+    let n=0;
+    rows.forEach(function(b,i){ const ev=bookingVevent(b,stamp,i); if(ev){ L.push(ev); n++; } });
+    L.push('END:VCALENDAR');
+    const blob=new Blob([L.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='妆娘计划_'+new Date().toISOString().slice(0,10)+'.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+    msg('bookMsg','已导出 '+n+' 条，点开文件即可加到手机日历',true);
+  }catch(e){ msg('bookMsg',Cal.friendly(e)); }
+  finally{ if(btn) btn.disabled=false; }
+}
+$('bookIcs').onclick=exportBookingsIcs;
 $('bookClose').onclick=function(){ $('bookMask').hidden=true; detachModal('bookMask'); };
 $('bookAdd').onclick=async function(){
   const meetTime=buildMeetTime();

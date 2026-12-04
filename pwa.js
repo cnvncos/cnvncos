@@ -1,25 +1,322 @@
-/* 主屏入口用：注册一个「零缓存」service worker。
+/* 主屏入口 + 三页「⋯ 更多」菜单。
  *
- * 为什么需要它：
- *   Android Chrome 判定一个站点「可安装」（真 App 窗口打开、而不是书签快捷方式）
- *   的条件之一，是页面注册了带 fetch 监听的 service worker。
- *   没有 SW 时，「添加到主屏幕」只是加了个书签，点开仍然是浏览器界面。
+ * ── SW ──
+ *   Android Chrome 判定「可安装」的条件之一是注册带 fetch 监听的 SW。
+ *   本站依赖 Supabase / 高德，离线用不了；sw.js 故意零缓存，避免发版后
+ *   用户长期拿到旧页面（连 Ctrl+F5 都刷不掉）。
  *
- * 为什么不缓存：
- *   本站依赖 Supabase 与高德，离线本来就用不了；一旦缓存，改版后用户会长期
- *   拿到旧页面（连 Ctrl+F5 都刷不掉），这是比「离线可用」大得多的代价。
- *   所以 sw.js 故意不写任何 cache 逻辑，只做「存在」这一件事。
+ * ── 「⋯ 更多」菜单 ──
+ *   原按钮从界面移除、DOM 保留并隐藏：三页的既有事件绑定都挂在原节点上，
+ *   真删会连带坏掉。菜单项点击时 .click() 原按钮，文案每次打开现读，
+ *   所以「手机版↔电脑版」「隐藏↔显示」会跟着状态变。点完自动关菜单。
+ *   日历：手机版/电脑版、一列/二列（互斥只显示能切的那个）、隐藏日历/清单
+ *        （沿用原互斥）、导出/导入/清空(红)、加到主屏。
+ *   手机端日历：省掉一列/二列、隐藏日历/清单（手机版固定单列 + 抽屉清单，
+ *        那两组按钮本来就被 CSS 隐藏，放菜单里点了也没效果）。
+ *   首页 / 地图：只有「加到主屏」。
  *
- * 注册失败不影响页面任何功能（见 pwa.js）。
+ * ── 主屏按钮行为 ──
+ *   未添加 → 二次确认 → 系统安装框 / iOS 图文引导；
+ *   已添加 → 只飘轻提示，不弹确认（按用户要求，装完按钮不变灰态）。
+ *   判断「已添加」只能近似：本机标记 + 是否 App 全屏。已知边界：只装了
+ *   「cos工具集」时从 App 内进日历页会误判（浏览器无查询接口）。
  */
 (function () {
-  if (!('serviceWorker' in navigator)) return;
-  var h = location.hostname;
-  var localOk = h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
-  if (location.protocol !== 'https:' && !localOk) return;   // file:// 等直接跳过，不留报错
-  window.addEventListener('load', function () {
-    navigator.serviceWorker
-      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
-      .catch(function () { /* 静默失败 */ });
+  /* ───────── 一、service worker ───────── */
+  (function registerSw() {
+    if (!('serviceWorker' in navigator)) return;
+    var h = location.hostname;
+    var localOk = h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
+    if (location.protocol !== 'https:' && !localOk) return;   // file:// 跳过
+    window.addEventListener('load', function () {
+      navigator.serviceWorker
+        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+        .catch(function () { /* 静默失败 */ });
+    });
+  })();
+
+  /* ───────── 二、页面身份 ───────── */
+  var APP = (function () {
+    var p = (location.pathname || '/').replace(/\/+$/, '') || '/';
+    if (/^\/calendar(\/|$)/.test(p)) return { id: '/calendar/', name: 'cos日历', kind: 'cal' };
+    if (/^\/mua(\/|$)/.test(p)) return { id: '/mua/', name: 'cos地图', kind: 'mua' };
+    return { id: '/', name: 'cos工具集', kind: 'home' };
+  })();
+
+  var ua = navigator.userAgent;
+  var isIOS = /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  var deferred = null;
+  var cssDone = false;
+  var modalEl = null;
+  var toastEl = null, toastTimer = null;
+  var menuEl = null;
+
+  /* 已添加判断 */
+  function flagKey() { return 'pwa_home_v1:' + APP.id; }
+  function isMarked() { try { return localStorage.getItem(flagKey()) === '1'; } catch (e) { return false; } }
+  function markInstalled() { try { localStorage.setItem(flagKey(), '1'); } catch (e) { /* 隐私模式 */ } }
+  function isStandalone() {
+    try {
+      if (window.matchMedia('(display-mode: standalone)').matches) return true;
+      if (window.matchMedia('(display-mode: minimal-ui)').matches) return true;
+    } catch (e) { /* 老浏览器 */ }
+    return window.navigator.standalone === true;
+  }
+  function isAdded() { return isMarked() || isStandalone(); }
+
+  /* ── 样式 ── */
+  function injectCss() {
+    if (cssDone) return;
+    cssDone = true;
+    var st = document.createElement('style');
+    st.id = 'pwaCss';
+    st.textContent = [
+      '.pwa-mask{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px;z-index:2600}',
+      '.pwa-mask[hidden]{display:none}',
+      '.pwa-card{width:100%;max-width:340px;background:#fff;color:#1e293b;border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.32);padding:20px 18px 14px;font-size:14px;line-height:1.6;text-align:left}',
+      '.pwa-card h4{margin:0 0 8px;font-size:16px;font-weight:700;color:#0f172a}',
+      '.pwa-card p{margin:0;color:#475569}',
+      '.pwa-card .pwa-tip{margin-top:10px;color:#94a3b8;font-size:12px;line-height:1.55}',
+      '.pwa-card ol{margin:10px 0 0;padding-left:20px;color:#475569}',
+      '.pwa-card ol li{margin:6px 0}',
+      '.pwa-acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}',
+      '.pwa-btn{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:9px;padding:9px 16px;font-size:14px;font-family:inherit;cursor:pointer;line-height:1.2}',
+      '.pwa-btn:hover{border-color:#94a3b8}',
+      '.pwa-btn.p{background:#DB2777;border-color:#DB2777;color:#fff}',
+      '.pwa-btn.p:hover{background:#BE185D;border-color:#BE185D}',
+      '.pwa-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%) translateY(8px);z-index:2700;background:rgba(15,23,42,.93);color:#fff;font-size:13px;line-height:1.5;padding:10px 16px;border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.3);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;max-width:min(86vw,420px);text-align:center}',
+      '.pwa-toast.on{opacity:1;transform:translateX(-50%) translateY(0)}',
+      /* 更多菜单：小号按钮 + 绝对定位面板，不抢主按钮视觉 */
+      '#moreBtn{padding:5px 9px;font-size:15px;line-height:1;min-height:0;font-weight:600;letter-spacing:1px;opacity:.8;white-space:nowrap}',
+      '#moreBtn:hover{opacity:1}',
+      '.pwa-more{position:fixed;z-index:2500;min-width:150px;max-width:min(88vw,240px);background:#fff;color:#334155;border:1px solid #e2e8f0;border-radius:11px;box-shadow:0 14px 40px rgba(15,23,42,.22);padding:6px;font-size:13px;line-height:1.4;max-height:70vh;overflow:auto}',
+      '.pwa-more[hidden]{display:none}',
+      'html.dark .pwa-more{background:#1e293b;color:#cbd5e1;border-color:#475569}',
+      '.pwa-more button{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;padding:9px 11px;border-radius:7px;cursor:pointer;white-space:nowrap}',
+      '.pwa-more button:hover,.pwa-more button:focus{background:#f1f5f9;outline:none}',
+      'html.dark .pwa-more button:hover,html.dark .pwa-more button:focus{background:#334155}',
+      '.pwa-more button.danger{color:#dc2626}',
+      'html.dark .pwa-more button.danger{color:#fca5a5}',
+      '.pwa-more hr{border:0;border-top:1px solid #e2e8f0;margin:5px 4px}',
+      'html.dark .pwa-more hr{border-top-color:#475569}'
+    ].join('');
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function toast(msg, ms) {
+    injectCss();
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.className = 'pwa-toast';
+      toastEl.setAttribute('role', 'status');
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = msg;
+    void toastEl.offsetWidth;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, ms || 2400);
+  }
+
+  function closeModal() {
+    if (modalEl) { modalEl.hidden = true; modalEl.innerHTML = ''; }
+  }
+
+  function openModal(html, bind) {
+    injectCss();
+    if (!modalEl) {
+      modalEl = document.createElement('div');
+      modalEl.className = 'pwa-mask';
+      modalEl.hidden = true;
+      modalEl.addEventListener('click', function (e) {
+        if (e.target === modalEl) closeModal();
+      });
+      document.body.appendChild(modalEl);
+    }
+    modalEl.innerHTML = '<div class="pwa-card" role="dialog" aria-modal="true">' + html + '</div>';
+    modalEl.hidden = false;
+    bind(modalEl.querySelector('.pwa-card'));
+  }
+
+  function openConfirm() {
+    openModal(
+      '<h4>把「' + APP.name + '」加到主屏？</h4>' +
+      '<p>以后从主屏点开就是全屏，不用再输网址。</p>' +
+      (isIOS ? '<div class="pwa-tip">iPhone 不能一键添加，确认后我会告诉你在哪儿点。</div>' : '') +
+      '<div class="pwa-acts">' +
+      '<button type="button" class="pwa-btn" data-x="1">取消</button>' +
+      '<button type="button" class="pwa-btn p" data-ok="1">添加</button>' +
+      '</div>',
+      function (card) {
+        card.querySelector('[data-x]').onclick = closeModal;
+        card.querySelector('[data-ok]').onclick = doInstall;
+      }
+    );
+  }
+
+  function openIosGuide() {
+    openModal(
+      '<h4>在 iPhone 上添加「' + APP.name + '」</h4>' +
+      '<ol>' +
+      '<li>点屏幕底部中间的「分享」按钮（方框带向上箭头）</li>' +
+      '<li>在弹出的菜单里往下滑，选「添加到主屏幕」</li>' +
+      '<li>右上角点「添加」</li>' +
+      '</ol>' +
+      '<div class="pwa-tip">必须用 Safari 打开。若是在微信里点开的，先点右上「…」→「在 Safari 中打开」。</div>' +
+      '<div class="pwa-acts"><button type="button" class="pwa-btn p" data-x="1">知道了</button></div>',
+      function (card) { card.querySelector('[data-x]').onclick = closeModal; }
+    );
+  }
+
+  function doInstall() {
+    closeModal();
+    if (deferred) {
+      var ev = deferred;
+      deferred = null;
+      try {
+        ev.prompt();
+        ev.userChoice.then(function (res) {
+          if (res && res.outcome === 'accepted') {
+            markInstalled();
+            toast('已添加到主屏');
+          }
+        }).catch(function () { /* 忽略 */ });
+      } catch (e) {
+        toast('没能唤起安装，请从浏览器菜单选「添加到主屏幕」', 4000);
+      }
+      return;
+    }
+    if (isIOS) { openIosGuide(); return; }
+    toast('这个浏览器没给安装入口，请从右上角菜单选「添加到主屏幕」', 4200);
+  }
+
+  function onPwaClick() {
+    if (isAdded()) { toast('已经加到主屏了，不用重复添加'); return; }
+    injectCss();
+    openConfirm();
+  }
+
+  /* ───────── 三、更多菜单 ───────── */
+  function $(id) { return document.getElementById(id); }
+
+  // 菜单项来源：原按钮（DOM 保留但隐藏）。文案现读，状态现判。
+  // { id, label, danger?, sep? }；id='__pwa__' 走主屏逻辑。
+  function menuItems() {
+    var items = [];
+    if (APP.kind === 'cal') {
+      var mb = $('mobileBtn');
+      if (mb) items.push({ id: 'mobileBtn', label: mb.textContent || '手机版' });
+
+      var inMobile = document.body.classList.contains('mobile');
+      if (!inMobile) {
+        // 一列 / 二列：只显示「能切过去的那个」
+        var b1 = $('calCol1Btn'), b2 = $('calCol2Btn');
+        if (b1 && b2) {
+          var cur2 = b2.classList.contains('on');
+          items.push({ id: cur2 ? 'calCol1Btn' : 'calCol2Btn', label: cur2 ? '一列显示' : '两列显示' });
+        }
+        // 隐藏日历 / 隐藏清单：沿用原互斥（syncViewToggles 把当前不可用的那个 display:none）
+        var cb = $('toggleCalBtn'), sb = $('toggleSideBtn');
+        if (cb && cb.style.display !== 'none') items.push({ id: 'toggleCalBtn', label: (cb.title || '隐藏日历') });
+        if (sb && sb.style.display !== 'none') items.push({ id: 'toggleSideBtn', label: (sb.title || '隐藏清单') });
+      }
+      items.push({ sep: true });
+      if ($('exportBtn')) items.push({ id: 'exportBtn', label: '导出' });
+      if ($('importBtn')) items.push({ id: 'importBtn', label: '导入' });
+      if ($('resetBtn')) items.push({ id: 'resetBtn', label: '清空所有计划', danger: true });
+    }
+    if (items.length) items.push({ sep: true });
+    items.push({ id: '__pwa__', label: '加到主屏' });
+    return items;
+  }
+
+  function closeMenu() {
+    if (menuEl) menuEl.hidden = true;
+  }
+
+  function placeMenu(btn) {
+    if (!menuEl) return;
+    var r = btn.getBoundingClientRect();
+    menuEl.style.visibility = 'hidden';
+    menuEl.hidden = false;
+    var w = menuEl.offsetWidth, h = menuEl.offsetHeight;
+    var left = Math.min(Math.max(8, r.right - w), Math.max(8, window.innerWidth - w - 8));
+    var top = r.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    menuEl.style.left = left + 'px';
+    menuEl.style.top = top + 'px';
+    menuEl.style.visibility = '';
+  }
+
+  function openMenu(btn) {
+    injectCss();
+    var list = menuItems();
+    if (!menuEl) {
+      menuEl = document.createElement('div');
+      menuEl.className = 'pwa-more';
+      menuEl.hidden = true;
+      menuEl.setAttribute('role', 'menu');
+      menuEl.addEventListener('click', function (e) {
+        var el = e.target && e.target.closest ? e.target.closest('button[data-target]') : null;
+        if (!el) return;
+        var target = el.getAttribute('data-target');
+        closeMenu();                       // 点完立刻收起
+        if (target === '__pwa__') { onPwaClick(); return; }
+        var orig = $(target);
+        if (orig) orig.click();
+      });
+      document.body.appendChild(menuEl);
+    }
+    menuEl.innerHTML = list.map(function (it) {
+      if (it.sep) return '<hr>';
+      return '<button type="button" role="menuitem" data-target="' + it.id + '"' +
+        (it.danger ? ' class="danger"' : '') + '>' + it.label + '</button>';
+    }).join('');
+    placeMenu(btn);
+  }
+
+  function mountMenu() {
+    var btn = $('moreBtn');
+    if (!btn) return;
+    btn.hidden = false;
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (menuEl && !menuEl.hidden) { closeMenu(); return; }
+      openMenu(btn);
+    });
+    document.addEventListener('click', function (e) {
+      if (menuEl && !menuEl.hidden && !menuEl.contains(e.target) && e.target !== btn) closeMenu();
+    });
+    window.addEventListener('resize', closeMenu);
+    window.addEventListener('scroll', closeMenu, true);
+  }
+
+  /* ───────── 四、挂载 ───────── */
+  function mount() {
+    var b = $('pwaAddBtn');
+    if (b) {
+      b.hidden = true;                 // 界面上不显示，DOM 保留给事件绑定
+      b.addEventListener('click', onPwaClick);
+    }
+    mountMenu();
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e;
   });
+
+  window.addEventListener('appinstalled', function () {
+    markInstalled();
+    deferred = null;
+    toast('已添加到主屏');
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mount);
+  } else {
+    mount();
+  }
 })();

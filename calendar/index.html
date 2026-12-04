@@ -68,6 +68,7 @@ body.hideCal .sidebar{max-height:none;overflow:visible;position:static}
 .viewtgl[aria-pressed="true"]{background:var(--accent-deep);border-color:var(--accent-deep);color:#fff}
 html.dark .tbtn.viewtgl[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#0b1220}
 .iconbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 10px;font-size:13px}
+.iconbtn[hidden]{display:none}
 .iconbtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .star-p{border:0;background:none;padding:0 2px;font-size:13px;line-height:1;color:#c3c9d4;cursor:pointer;flex:0 0 auto}
 .star-p:hover{color:#f59e0b}
@@ -799,8 +800,8 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
         <select id="rangeToM"></select><span>月</span>
       </span>
       <button class="tbtn" id="rangeBtn">应用</button>
-      <button class="tbtn calcolbtn" id="calCol1Btn" type="button" title="日历一列显示">一列显示</button>
-      <button class="tbtn calcolbtn" id="calCol2Btn" type="button" title="日历两列显示">两列显示</button>
+      <button class="tbtn calcolbtn" id="calCol1Btn" type="button" hidden title="日历一列显示">一列显示</button>
+      <button class="tbtn calcolbtn" id="calCol2Btn" type="button" hidden title="日历两列显示">两列显示</button>
       <button class="widthdrag" id="calWidthDrag" title="按住左右拖动，调节日历宽度">↔</button>
       <button class="widthdrag heightdrag" id="calHeightDrag" title="点击切换高度（自动/600/900/1200）；按住上下拖动可微调">↕</button>
       <button class="tbtn sizereset-btn" id="calSizeReset" title="恢复日历默认宽度和高度">恢复默认尺寸</button>
@@ -808,20 +809,22 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
     </div>
   </div>
   <div class="toolbar actions">
-    <button class="tbtn iconbtn viewtgl" id="toggleCalBtn" title="隐藏日历" aria-pressed="false" aria-label="隐藏或显示日历"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span class="iconbtn-label" id="calBtnLabel">隐藏日历</span></button>
-    <button class="tbtn iconbtn viewtgl" id="toggleSideBtn" title="隐藏清单" aria-pressed="false" aria-label="隐藏或显示画饼清单"><svg viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h11"/></svg><span class="iconbtn-label" id="sideBtnLabel">隐藏清单</span></button>
+    <button class="tbtn iconbtn viewtgl" id="toggleCalBtn" title="隐藏日历" aria-pressed="false" aria-label="隐藏或显示日历" hidden><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span class="iconbtn-label" id="calBtnLabel">隐藏日历</span></button>
+    <button class="tbtn iconbtn viewtgl" id="toggleSideBtn" title="隐藏清单" aria-pressed="false" aria-label="隐藏或显示画饼清单" hidden><svg viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h11"/></svg><span class="iconbtn-label" id="sideBtnLabel">隐藏清单</span></button>
     <button class="tbtn" id="themeBtn" title="自定义页面颜色与夜间模式">外观</button>
     <span class="save-wrap"><button class="tbtn" id="saveBtn">存档</button><span class="save-toast" id="saveToast" hidden>✓ 保存成功</span><span class="save-toast" id="loadToast" hidden>✓ 已载入该存档</span></span>
+    <button class="tbtn" id="pwaAddBtn" type="button" hidden title="把 cos日历 加到手机主屏">📲 主屏</button>
     <button class="tbtn" id="accountBtn" title="登录后把活动、存档和界面设置同步到云端">☁ 账号</button>
     <label class="autosave-toggle" title="开启后每隔设定的时间自动存档一次"><input type="checkbox" id="autoSaveChk"> 自动存档</label>
     <span class="autosave-int">每 <input type="number" id="autoInterval" min="1" max="999" value="5"> 分钟</span>
     <span class="autosave-last" id="autoLastText"></span>
-    <span class="save-wrap"><button class="tbtn" id="exportBtn" title="把所有数据导出成一个备份文件">导出</button><span class="save-toast" id="exportToast" hidden>✓ 已导出</span></span>
-    <button class="tbtn" id="importBtn" title="从备份文件恢复所有数据">导入</button>
+    <span class="save-wrap"><button class="tbtn" id="exportBtn" title="把所有数据导出成一个备份文件" hidden>导出</button><span class="save-toast" id="exportToast" hidden>✓ 已导出</span></span>
+    <button class="tbtn" id="importBtn" title="从备份文件恢复所有数据" hidden>导入</button>
     <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
     <input type="file" id="importIcsFile" accept=".ics,text/calendar" hidden>
-    <button class="tbtn" id="resetBtn">清空所有计划</button>
-    <button class="tbtn" id="mobileBtn" title="在电脑版与手机版布局之间切换（手机版：日历在上、清单在下）">手机版</button>
+    <button class="tbtn" id="resetBtn" hidden>清空所有计划</button>
+    <button class="tbtn" id="mobileBtn" title="在电脑版与手机版布局之间切换（手机版：日历在上、清单在下）" hidden>手机版</button>
+    <button class="tbtn" id="moreBtn" type="button" title="更多操作" aria-label="更多操作" hidden>⋯</button>
   </div>
   <div class="layout">
     <aside class="sidebar" id="sidePanel">

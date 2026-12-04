@@ -226,6 +226,13 @@ html.dark .import-hint code{background:#334155}
 .export-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .export-list .tbtn{text-align:left;padding:9px 12px;font-size:13px;line-height:1.4}
 .export-list .tbtn small{display:block;color:#94a3b8;font-size:11px;font-weight:400;margin-top:3px}
+.ics-box{margin-top:10px}
+.ics-list{max-height:250px;overflow:auto;border:1px solid #e5e7eb;border-radius:8px;padding:4px 6px;margin-top:6px;background:#fff}
+.ics-item{display:flex;gap:8px;align-items:flex-start;padding:6px 2px;font-size:13px;border-bottom:1px dashed #eee;cursor:pointer}
+.ics-item:last-child{border-bottom:0}
+.ics-item input{margin:3px 0 0;flex:0 0 auto}
+.ics-item .ics-d{color:#94a3b8;font-size:12px;flex:0 0 auto;min-width:96px;line-height:1.5}
+.ics-item .ics-t{flex:1 1 auto;word-break:break-all;line-height:1.5}
 .sidehead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .sidetitle{font-size:20px;font-weight:700;color:var(--accent-deep)}
 .sidecount{font-size:11px;color:#9ca3af;background:#f3f4f6;border-radius:10px;padding:1px 8px;white-space:normal;line-height:1.6;margin-left:auto;text-align:right}
@@ -803,6 +810,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
     <span class="save-wrap"><button class="tbtn" id="exportBtn" title="把所有数据导出成一个备份文件">导出</button><span class="save-toast" id="exportToast" hidden>✓ 已导出</span></span>
     <button class="tbtn" id="importBtn" title="从备份文件恢复所有数据">导入</button>
     <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
+    <input type="file" id="importIcsFile" accept=".ics,text/calendar" hidden>
     <button class="tbtn" id="resetBtn">清空所有计划</button>
     <button class="tbtn" id="mobileBtn" title="在电脑版与手机版布局之间切换（手机版：日历在上、清单在下）">手机版</button>
   </div>
@@ -1278,6 +1286,16 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
     <div class="import-tools">
       <button class="tbtn" id="importPickBtn">选择备份文件</button>
       <button class="tbtn" id="importPasteBtn">粘贴备份文本</button>
+      <button class="tbtn" id="importIcsBtn">从手机日历导入 (.ics)</button>
+    </div>
+    <div class="ics-box" id="importIcsBox" hidden>
+      <p class="modal-sub" id="importIcsHint"></p>
+      <div class="ics-list" id="importIcsList"></div>
+      <div class="modal-actions">
+        <button class="tbtn" id="importIcsAll">全选</button>
+        <button class="tbtn" id="importIcsNone">全不选</button>
+        <button class="tbtn" id="importIcsGo">导入选中</button>
+      </div>
     </div>
     <textarea id="importText" class="import-ta" placeholder="导入文本" hidden></textarea>
     <div class="import-hint" id="importHint" hidden>
@@ -1302,12 +1320,13 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
 <div class="modal-mask" id="exportMask" hidden>
   <div class="modal">
     <div class="modal-head"><span>导出备份</span><button class="modal-x" id="exportCloseBtn" title="关闭">×</button></div>
-    <p class="modal-sub">.json 和 .txt 内容相同，都能用来完整恢复；可读清单也能导入，但只能还原活动名称与日期时段，颜色、星标、存档和设置不会恢复。</p>
+    <p class="modal-sub">.json 和 .txt 内容相同，都能用来完整恢复；可读清单也能导入，但只能还原活动名称与日期时段，颜色、星标、存档和设置不会恢复。手机日历 (.ics) 只能拿去导入系统日历看提醒，不能用来恢复这里的数据。</p>
     <div class="export-list">
       <button class="tbtn" id="expJsonBtn">下载 .json 备份<small>存到电脑，最稳妥</small></button>
       <button class="tbtn" id="expTxtBtn">下载 .txt 备份<small>同样是可恢复的备份，方便传到手机</small></button>
       <button class="tbtn" id="expCopyBtn">复制备份文本<small>包含全部信息：备注、类型、颜色、星标、存档与设置，导入可完整恢复</small></button>
       <button class="tbtn" id="expReadBtn">一键转为可读文本<small>只含活动时间与活动名称，不含备注、类型、颜色、星标、存档</small></button>
+      <button class="tbtn" id="expIcsBtn">导出到手机日历 (.ics)<small>下载后点开即可导入系统日历，到点自动提醒；只有日期的活动按「全天」</small></button>
     </div>
   </div>
 </div>
@@ -4663,6 +4682,52 @@ function downloadBackup(ext,mime){
   markExported();
   showExportToast("✓ 已导出");
 }
+// ===== 导出到手机日历（.ics）=====
+// 只导「有确定日期」的活动（内置团片 + 已定活动）；待定活动没有日期，进不了日历。
+// 活动本身只有日没有时刻，一律按全天事件输出，不编造时间。
+function icsPad2(n){ return String(n).padStart(2,"0"); }
+function icsDateStr(serial){
+  const d=new Date(serial*86400000);
+  return d.getUTCFullYear()+icsPad2(d.getUTCMonth()+1)+icsPad2(d.getUTCDate());
+}
+function icsStampStr(){
+  const d=new Date();
+  return d.getUTCFullYear()+icsPad2(d.getUTCMonth()+1)+icsPad2(d.getUTCDate())+"T"+
+    icsPad2(d.getUTCHours())+icsPad2(d.getUTCMinutes())+icsPad2(d.getUTCSeconds())+"Z";
+}
+function icsEsc(s){
+  return String(s==null?"":s).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
+}
+function icsUid(key){ return String(key).replace(/[^A-Za-z0-9]+/g,"-")+"@cnvn.top"; }
+function buildIcsText(){
+  const acts=collectPlaced().filter(a=>a&&a.name);
+  const stamp=icsStampStr();
+  const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//cnvn.top//HuaBing Calendar//CN","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:画饼日历"];
+  acts.forEach(function(a){
+    L.push("BEGIN:VEVENT");
+    L.push("UID:"+icsUid(a.key));
+    L.push("DTSTAMP:"+stamp);
+    L.push("DTSTART;VALUE=DATE:"+icsDateStr(a.start));
+    L.push("DTEND;VALUE=DATE:"+icsDateStr(a.end+1)); // iCal 里全天事件结束日不包含当天，所以要 +1
+    L.push("SUMMARY:"+icsEsc(a.name));
+    L.push("END:VEVENT");
+  });
+  L.push("END:VCALENDAR");
+  return {text:L.join("\r\n")+"\r\n", count:acts.length};
+}
+function downloadIcsCalendar(){
+  const r=buildIcsText();
+  if(!r.count){ showExportToast("没有可导出的活动"); return; }
+  const blob=new Blob([r.text],{type:"text/calendar;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="画饼日历_"+timeStamp().replace(/[ :]/g,"-")+".ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  markExported();
+  showExportToast("✓ 已导出 "+r.count+" 条");
+}
 // 可读清单：按日期排序，方便直接发给别人看；不含可恢复数据
 function readableText(){
   const out=[];
@@ -5297,6 +5362,103 @@ function applyReadablePlan(plan){
   clearPrivacyLock();
   cloudMarkDirty(); // 走正常同步：以本地现有数据为基础追加后上传，不整包强制覆盖
 }
+// ===== 从手机日历导入（.ics）=====
+// 手机/电脑日历导出的 .ics 里，事件带开始（有时带结束）。这里只取「日期」，
+// 因为日历活动本身只按天排；同一事件跨几天就占几天。
+let icsCands=[];
+function icsUnesc(s){
+  return String(s==null?"":s).replace(/\\[nN]/g,"\n").replace(/\\,/g,",").replace(/\\;/g,";").replace(/\\\\/g,"\\");
+}
+function icsParseDT(v){
+  const m=String(v||"").trim().match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
+  if(!m) return null;
+  const y=+m[1], mo=+m[2], d=+m[3];
+  if(m[4]===undefined) return {allDay:true, y:y, m:mo, d:d};
+  if(m[7]){ // 带 Z 的是 UTC，换算成本地日期
+    const dt=new Date(Date.UTC(y,mo-1,d,+m[4],+m[5],+(m[6]||0)));
+    return {allDay:false, y:dt.getFullYear(), m:dt.getMonth()+1, d:dt.getDate()};
+  }
+  return {allDay:false, y:y, m:mo, d:d};
+}
+function parseIcsText(text){
+  // 先按 RFC 展开折行：以空格/制表符开头的行是上一行的续行
+  const lines=String(text||"").replace(/\r\n/g,"\n").replace(/\r/g,"\n").replace(/\n[ \t]/g,"").split("\n");
+  const out=[]; let cur=null;
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i], p=line.indexOf(":");
+    if(p<0) continue;
+    const head=line.slice(0,p), val=line.slice(p+1);
+    const name=head.split(";")[0].toUpperCase(), uv=val.trim().toUpperCase();
+    if(name==="BEGIN" && uv==="VEVENT"){ cur={}; continue; }
+    if(name==="END" && uv==="VEVENT"){
+      if(cur && cur.start){
+        const st=icsParseDT(cur.start), en=cur.end?icsParseDT(cur.end):null;
+        if(st){
+          const sSer=Math.floor(Date.UTC(st.y,st.m-1,st.d)/86400000);
+          let days=1;
+          if(en) days=Math.max(1, Math.floor(Date.UTC(en.y,en.m-1,en.d)/86400000)-sSer);
+          out.push({title:String(icsUnesc(cur.summary)).trim()||"（未命名）", y:st.y, m:st.m, d:st.d, days:Math.min(days,31)});
+        }
+      }
+      cur=null; continue;
+    }
+    if(!cur) continue;
+    if(name==="SUMMARY") cur.summary=val;
+    else if(name==="DTSTART") cur.start=val;
+    else if(name==="DTEND") cur.end=val;
+  }
+  out.sort((a,b)=>(a.y*10000+a.m*100+a.d)-(b.y*10000+b.m*100+b.d)||a.title.localeCompare(b.title));
+  return out;
+}
+function renderIcsCands(){
+  const box=document.getElementById("importIcsList");
+  const W=["日","一","二","三","四","五","六"];
+  box.innerHTML="";
+  icsCands.forEach(function(ev,idx){
+    const dt=new Date(ev.y,ev.m-1,ev.d);
+    const label=ev.y+"."+ev.m+"."+ev.d+(ev.days>1?" 起"+ev.days+"天":"")+" 周"+W[dt.getDay()];
+    const row=document.createElement("label");
+    row.className="ics-item";
+    row.innerHTML='<input type="checkbox" data-i="'+idx+'"><span class="ics-d">'+esc(label)+'</span><span class="ics-t">'+esc(ev.title)+'</span>';
+    box.appendChild(row);
+  });
+  const n=icsCands.length;
+  document.getElementById("importIcsHint").textContent=n
+    ? "识别到 "+n+" 条日程，默认都不勾。勾上要导入的，会追加到对应日期；同名同日已存在会跳过。导错了可用「撤回」复原。"
+    : "这个文件里没有找到带日期的日程。";
+  document.getElementById("importIcsBox").hidden=false;
+}
+function setIcsAll(on){
+  document.querySelectorAll("#importIcsList input[type=checkbox]").forEach(function(b){ b.checked=on; });
+}
+function applyIcsCands(){
+  const picked=[];
+  document.querySelectorAll("#importIcsList input[type=checkbox]").forEach(function(b){
+    if(b.checked){ const ev=icsCands[+b.dataset.i]; if(ev) picked.push(ev); }
+  });
+  if(!picked.length){ alert("请先勾选要导入的日程"); return; }
+  pushHistory();
+  let added=0, skipped=0;
+  picked.forEach(function(ev){
+    const dk=dkey(ev.y,ev.m,ev.d);
+    const same=(state.moved[dk]||[]).some(function(x){ return cleanText(x.text)===ev.title; });
+    if(same){ skipped++; return; }
+    placeMove(dk, ev.title, "moved", ev.days||1, null, null);
+    added++;
+  });
+  if(added){ save(); render(); clearPrivacyLock(); cloudMarkDirty(); }
+  closeImportModal();
+  showExportToast("✓ 导入 "+added+" 条"+(skipped?"，跳过重复 "+skipped+" 条":""));
+}
+function handleIcsFile(file){
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(){
+    icsCands=parseIcsText(reader.result);
+    renderIcsCands();
+  };
+  reader.readAsText(file,"utf-8");
+}
 function showImportConfirm(r){
   pendingBackup=r;
   recordParse(r._kind||"json", r._raw||"", r); // 解析日志记录原文+过程+结果，失败静默
@@ -5327,6 +5489,9 @@ function handleImportFile(file){
 }
 function openImportModal(){
   pendingBackup=null;
+  icsCands=[];
+  document.getElementById("importIcsBox").hidden=true;
+  document.getElementById("importIcsList").innerHTML="";
   document.getElementById("importText").hidden=true;
   document.getElementById("importText").value="";
   document.getElementById("importHint").hidden=true;
@@ -5375,6 +5540,7 @@ document.getElementById("expJsonBtn").addEventListener("click",()=>{ closeExport
 document.getElementById("expTxtBtn").addEventListener("click",()=>{ closeExportModal(); downloadBackup("txt","text/plain"); });
 document.getElementById("expCopyBtn").addEventListener("click",()=>{ closeExportModal(); copyText(JSON.stringify(buildBackupPayload(),null,2),"✓ 已复制备份"); });
 document.getElementById("expReadBtn").addEventListener("click",()=>{ closeExportModal(); copyText(readableText(),"✓ 已复制清单（不含备注，导入仅追加活动）"); });
+document.getElementById("expIcsBtn").addEventListener("click",()=>{ downloadIcsCalendar(); closeExportModal(); });
 document.getElementById("sideReadBtn").addEventListener("click",()=>{ copyText(readableText(),"✓ 已复制清单（不含备注，导入仅追加活动）"); });
 document.getElementById("copyCloseBtn").addEventListener("click",closeCopyModal);
 document.getElementById("copyMask").addEventListener("click",e=>{ if(e.target.id==="copyMask") closeCopyModal(); });
@@ -5415,6 +5581,11 @@ document.getElementById("aiParseBtn").addEventListener("click",async()=>{
     +" AI 已整理，请核对下面的清单后确认追加。";
 });
 document.getElementById("importFile").addEventListener("change",e=>{ handleImportFile(e.target.files[0]); e.target.value=""; });
+document.getElementById("importIcsBtn").addEventListener("click",()=>document.getElementById("importIcsFile").click());
+document.getElementById("importIcsFile").addEventListener("change",e=>{ handleIcsFile(e.target.files[0]); e.target.value=""; });
+document.getElementById("importIcsAll").addEventListener("click",()=>setIcsAll(true));
+document.getElementById("importIcsNone").addEventListener("click",()=>setIcsAll(false));
+document.getElementById("importIcsGo").addEventListener("click",applyIcsCands);
 document.getElementById("importCloseBtn").addEventListener("click",closeImportModal);
 document.getElementById("importCancelBtn").addEventListener("click",closeImportModal);
 document.getElementById("importConfirmBtn").addEventListener("click",openImportConfirm2);

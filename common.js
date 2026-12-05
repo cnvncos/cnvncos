@@ -200,6 +200,10 @@
   let authCh = null;
   try { authCh = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(AUTH_CHANNEL_NAME) : null; } catch (e) { authCh = null; }
 
+  // 管理员模式：默认关，只存内存，刷新页面即失效。按钮能否出现由后端 can_admin_mode 判定。
+  let adminModeOn = false, canAdminModeCache = null;
+  const ADMIN_MODE_EVENT = 'cos_admin_mode_changed_v1';
+
   function readLocalAcc() { try { return JSON.parse(lsGet(ACC_KEY, 'null')) || null; } catch (e) { return null; } }
   function authBroadcast(type, extra) { if (!authCh) return; try { authCh.postMessage(Object.assign({ type: type }, extra || {})); } catch (e) {} }
   function adoptSharedAcc(next) {
@@ -208,6 +212,7 @@
     acc = next;
     logAdminUid = ''; logAdminPromise = null; logIsAdmin = false; logIsOwner = false;
     toolAdminCache = null;
+    adminModeOn = false; canAdminModeCache = null;
     return true;
   }
   // 静默退出（广播过来的失效/退出）：各页面原有的 onIdleLock 回调负责 reload，这里不重复弹提示
@@ -215,6 +220,7 @@
   function quietLogout(lock) {
     const had = !!acc;
     acc = null;
+    adminModeOn = false; canAdminModeCache = null;
     if (lock !== false) lsSet(PRIVACY_LOCK_KEY, '1');
     lsDel(ACC_KEY);
     touchIdle(true);
@@ -268,6 +274,7 @@
     const had = loggedIn();
     if (had) { const tk = acc.access; api('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () {}); }
     acc = null;
+    adminModeOn = false; canAdminModeCache = null;
     lsSet(PRIVACY_LOCK_KEY, '1');
     lsDel(ACC_KEY);
     touchIdle(true);
@@ -339,7 +346,27 @@
     } catch (e) { toolAdminCache = false; }
     return toolAdminCache;
   }
-  function clearToolAdminCache() { toolAdminCache = null; }
+  function clearToolAdminCache() { toolAdminCache = null; canAdminModeCache = null; setAdminMode(false); }
+
+  // 后端判定「是否允许看到管理员模式按钮」：只返回布尔，不暴露名单
+  async function canAdminMode(force) {
+    if (!loggedIn()) { canAdminModeCache = null; return false; }
+    if (!force && canAdminModeCache !== null) return canAdminModeCache;
+    try {
+      await ensureToken();
+      const uid = acc.uid;
+      const r = await api('/rest/v1/rpc/can_admin_mode', { method: 'POST', body: { uid: uid } });
+      canAdminModeCache = r === true;
+    } catch (e) { canAdminModeCache = false; }
+    return canAdminModeCache;
+  }
+  function adminModeActive() { return loggedIn() && adminModeOn === true && canAdminModeCache !== false; }
+  function setAdminMode(on) {
+    const next = !!on && canAdminModeCache === true;
+    if (adminModeOn === next) return;
+    adminModeOn = next;
+    try { window.dispatchEvent(new CustomEvent(ADMIN_MODE_EVENT, { detail: { on: next } })); } catch (e) {}
+  }
 
   // —— 工具开关 ——
   // 2026-12-01 权限收紧：tools 表仅管理员可直读（RLS），普通用户/匿名一律走后端 tool_open() 函数拿布尔结论。
@@ -709,6 +736,7 @@
     + '<button class="pa-btn" id="paQa" type="button">密保问题</button>'
     + '<button class="pa-btn" id="paRename" type="button">修改用户名</button>'
     + '<button class="pa-btn" id="paLock" type="button">本机锁</button>'
+    + '<button class="pa-btn" id="paAdminMode" type="button" hidden>管理员模式：关</button>'
     + '<button class="pa-btn pa-danger" id="paLogout" type="button">退出登录</button>'
     + '</div>'
     + '<div class="pa-pane" id="paPwdWrap" hidden>'
@@ -795,6 +823,12 @@
     };
     pa$('paLogout').onclick = function () { paPane('paLogoutWrap'); paMsg(''); };
     pa$('paLock').onclick = function () { paPane('paLockWrap'); paMsg(''); refreshLockPane(); };
+    pa$('paAdminMode').onclick = function () {
+      if (!canAdminModeCache) return;
+      setAdminMode(!adminModeOn);
+      this.textContent = adminModeOn ? '管理员模式：开' : '管理员模式：关';
+      paMsg(adminModeOn ? '管理员模式已开启，管理员功能已显示' : '管理员模式已关闭', true);
+    };
     pa$('paLockSave').onclick = async function () {
       const cfg = pinConfig();
       const v1 = (pa$('paPin1').value || '').trim();
@@ -1015,6 +1049,15 @@
     paMsg('');
     panelSyncInfo();
     pa$('paDeleteWrap').hidden = !(typeof opts.onDeleteAccount === 'function');
+    // 管理员模式按钮：后端判定后才显示；默认关，刷新页面不会保持
+    const ab = pa$('paAdminMode');
+    if (ab) {
+      ab.hidden = true;
+      canAdminMode().then(function (ok) {
+        ab.hidden = !ok;
+        ab.textContent = adminModeOn ? '管理员模式：开' : '管理员模式：关';
+      });
+    }
     pa$('paMask').hidden = false;
     if (opts.focusLogout) paPane('paLogoutWrap');
   }
@@ -1085,6 +1128,8 @@
     qaApi: qaApi, getQaQuestion: getQaQuestion, resetPasswordByQa: resetPasswordByQa,
     whoami: whoami, isAdmin: isAdmin, isOwner: isOwner,
     isToolAdmin: isToolAdmin, clearToolAdminCache: clearToolAdminCache,
+    canAdminMode: canAdminMode, adminModeActive: adminModeActive, setAdminMode: setAdminMode,
+    ADMIN_MODE_EVENT: ADMIN_MODE_EVENT,
     getToolEnabled: getToolEnabled, listToolEnabled: listToolEnabled, toolOpen: toolOpen,
     touchIdle: touchIdle, idleExpired: idleExpired, onIdleLock: onIdleLock,
     privacyLockOn: privacyLockOn, privacyLockOff: privacyLockOff,

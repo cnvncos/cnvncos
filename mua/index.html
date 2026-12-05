@@ -294,7 +294,6 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
     <div class="layout">
       <div class="maincol">
         <div class="hint">搜索地点或点地图选点新增标记，地址由高德自动带出；滚轮／双指可缩放，拖动可平移。</div>
-        <div class="mappickbar" id="mapPickBar" hidden>正在新增常用地图：请在下方地图上点选中心位置（可先拖动/缩放调整视野）。<button class="btn sm" id="mapPickCancel" type="button" style="margin-left:8px">取消</button></div>
         <div class="searchbox">
           <input id="placeSearch" type="search" placeholder="搜索地点，如 国贸 / 三里屯 / 某咖啡店（回车搜索）" autocomplete="off">
           <button class="btn sm primary" id="searchGo"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>搜索</button>
@@ -324,6 +323,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
             <label class="mapchk" title="在地图上显示/隐藏标记（关闭后点、名字都不显示）"><input type="checkbox" id="markChk" checked> 标记</label>
           </div>
           <div class="mapempty" id="mapEmpty" hidden><span id="mapEmptyText"></span><button class="btn sm" id="mapRetryData" type="button">重试</button></div>
+          <div class="mappickbar" id="mapPickBar" hidden>正在新增常用地图：请在下方地图上点选中心位置（可先拖动/缩放调整视野）。<button class="btn sm" id="mapPickCancel" type="button" style="margin-left:8px">取消</button></div>
           <div class="mapwrap">
             <div id="map" role="application" aria-label="北京市中心城区在线地图"></div>
             <button class="fsbtn" id="exitFsBtn" type="button" title="退出全屏" aria-label="退出全屏">✕</button>

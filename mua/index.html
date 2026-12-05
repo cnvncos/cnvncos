@@ -60,6 +60,12 @@ select:focus{border-color:var(--brand)}
 .dragbtn.ns{cursor:ns-resize}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .cardhead h3{margin:0}
+.cardhead #mapSel{width:auto;max-width:190px;flex:0 1 190px;margin:0;padding:6px 8px;font-size:13px}
+.cardhead #mapSel[hidden],.cardhead #mapTitle[hidden]{display:none!important}
+.mappickbar{background:var(--brand);color:#fff;font-size:13px;font-weight:700;text-align:center;padding:9px 12px;border-radius:9px;margin-bottom:10px}
+.mappickbar[hidden]{display:none}
+#mapMgrList .booking{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#mapMgrList .booking .acts{float:none;margin-left:auto}
 .autofit{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--sub);cursor:pointer;user-select:none;white-space:nowrap;margin:0}
 .autofit input{width:auto;margin:0;padding:0;accent-color:var(--brand);cursor:pointer;flex:0 0 auto}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
@@ -288,6 +294,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
     <div class="layout">
       <div class="maincol">
         <div class="hint">搜索地点或点地图选点新增标记，地址由高德自动带出；滚轮／双指可缩放，拖动可平移。</div>
+        <div class="mappickbar" id="mapPickBar" hidden>正在新增常用地图：请在下方地图上点选中心位置（可先拖动/缩放调整视野）。<button class="btn sm" id="mapPickCancel" type="button" style="margin-left:8px">取消</button></div>
         <div class="searchbox">
           <input id="placeSearch" type="search" placeholder="搜索地点，如 国贸 / 三里屯 / 某咖啡店（回车搜索）" autocomplete="off">
           <button class="btn sm primary" id="searchGo"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>搜索</button>
@@ -301,7 +308,12 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
         </div>
         <div class="card">
           <div class="cardhead">
-            <h3>北京市中心城区地图</h3>
+            <select id="mapSel" aria-label="选择常用地图" title="选择常用地图" hidden></select>
+            <h3 id="mapTitle">北京市中心城区地图</h3>
+            <span style="display:inline-flex;gap:6px;align-items:center">
+              <button class="btn sm" id="mapAddBtn" type="button" title="新增一张常用地图：先浏览到目标区域，再点此命名保存"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v8M8 12h8"/><circle cx="12" cy="12" r="9"/></svg>新增地图</button>
+              <button class="btn sm" id="mapMgrBtn" type="button" title="管理常用地图：改名 / 删除"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>管理</button>
+            </span>
             <label class="autofit" title="勾选后，地图自动滑到标记所在的区域；取消则保持当前视野"><input type="checkbox" id="autoFitChk" checked> 自动定位</label>
           </div>
           <div class="histbar">
@@ -340,6 +352,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <button class="btn sm fsfold" id="fsSideClose" type="button" title="收起清单" aria-label="收起清单">✕</button>
         </div>
         <div class="filters">
+          <select id="scopeFilter" aria-label="按范围筛选"><option value="">全部妆娘</option><option value="view">当前地图内</option></select>
           <select id="entrySort" aria-label="清单排序方式"><option value="created">最新添加</option><option value="plan">最近计划</option><option value="name">名称</option></select>
           <select id="areaFilter" aria-label="按地区筛选"><option value="">全部地区</option></select>
           <select id="kindFilter" aria-label="按种类筛选"><option value="">全部种类</option></select>
@@ -383,6 +396,30 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
     </div>
     <div class="msg" id="kindMgrMsg"></div>
     <div class="mfoot"><button class="btn" id="kindMgrClose">关闭</button></div>
+  </div>
+</div>
+
+<!-- 常用地图管理：改名 / 删除（本机，每人独立） -->
+<div class="mask" id="mapMgrMask" hidden>
+  <div class="modal" style="max-width:460px">
+    <h3>常用地图</h3>
+    <div class="hint">地图只保存在这台设备上，不影响其他人。至少保留一张。</div>
+    <div id="mapMgrList"></div>
+    <div class="msg" id="mapMgrMsg"></div>
+    <div class="mfoot"><button class="btn" id="mapMgrClose">关闭</button></div>
+  </div>
+</div>
+
+<!-- 新增常用地图：命名（中心点由地图点选带出） -->
+<div class="mask" id="mapNameMask" hidden>
+  <div class="modal" style="max-width:380px">
+    <h3 id="mapNameTitle">新增常用地图</h3>
+    <div class="field"><label>地图名称</label><input id="mapNameInput" maxlength="20" placeholder="如 赣州市 / 上海"></div>
+    <div class="msg" id="mapNameMsg"></div>
+    <div class="mfoot">
+      <button class="btn" id="mapNameCancel">取消</button>
+      <button class="btn primary" id="mapNameSave">保存</button>
+    </div>
   </div>
 </div>
 
@@ -477,6 +514,8 @@ let dataLoading=false;
 const NET_TIMEOUT_MS=12000;   // 单个数据请求超时：网差时不再无限挂起导致整页空白
 // 2026-12-01 列表增强：个人星标 / 地区筛选 / 星标筛选 / ⋯ 菜单 / 撤回栈
 let stars=new Set(), areaFilter='', starOnly=false, planOnly=false, openMenuId=null, noting=null;
+// 范围筛选：''=全部妆娘；'view'=只显示当前地图视野内的（只存内存，不落盘）
+let scopeFilter='';
 // 2026-12-02 种类：个人种类列表（云端，换设备同步）；内置四种首次进入幂等初始化
 let kinds=[], kindFilter='', pickingKindEntry=null;
 const DEFAULT_KINDS=[
@@ -538,6 +577,57 @@ const HOME={lng:116.397,lat:39.908,zoom:11};   // 北京中心
 // 旧底图图幅（仅用于旧数据 px/py 与新经纬度互算的兼容字段，不再用于渲染）
 const GEO_LON0=116.05, GEO_LON1=116.70, GEO_LAT0=40.05, GEO_LAT1=39.79;
 let amap=null, markers=[], mapReady=false, markerClickTs=0, mapLoading=false;
+
+// ---------- 常用地图（每人本机独立，不进云端、不进存档） ----------
+// 一张地图 = 名字 + 中心点(GCJ-02) + 缩放；默认只有北京一张，≥2 张才显示下拉
+const MAPSKEY='mua_maps_v1';
+const DEFAULT_MAP={id:'default',name:'北京市中心城区地图',lng:HOME.lng,lat:HOME.lat,zoom:HOME.zoom};
+let maps=[], curMapId='default';
+let pickingMap=false, pendingMapCenter=null, renamingMapId=null;
+function loadMaps(){
+  let saved=null;
+  try{ saved=JSON.parse(localStorage.getItem(MAPSKEY)||'{}')||{}; }catch(_){}
+  try{
+    if(saved&&Array.isArray(saved.maps)&&saved.maps.length){
+      const arr=saved.maps.filter(function(m){return m&&m.id&&m.name&&isFinite(Number(m.lng))&&isFinite(Number(m.lat));}).map(function(m){
+        return {id:String(m.id),name:String(m.name).slice(0,20),lng:Number(m.lng),lat:Number(m.lat),zoom:Math.max(3,Math.min(18,Number(m.zoom)||HOME.zoom))};
+      });
+      if(arr.length) maps=arr;
+    }
+  }catch(_){}
+  if(!maps.length) maps=[Object.assign({},DEFAULT_MAP)];
+  const want=saved&&saved.curId;
+  curMapId=maps.some(function(m){return m.id===want;})?want:maps[0].id;
+}
+function saveMaps(){ try{ localStorage.setItem(MAPSKEY,JSON.stringify({maps:maps,curId:curMapId})); }catch(_){} }
+function curMap(){ return maps.find(function(m){return m.id===curMapId;})||maps[0]; }
+function applyMapSwitcher(){
+  const sel=$('mapSel'), title=$('mapTitle'), multi=maps.length>1;
+  if(sel){
+    sel.hidden=!multi;
+    if(multi){
+      sel.innerHTML=maps.map(function(m){ return '<option value="'+esc(m.id)+'"'+(m.id===curMapId?' selected':'')+'>'+esc(m.name)+'</option>'; }).join('');
+      sel.value=curMapId;
+    }
+  }
+  if(title){ title.hidden=multi; title.textContent=curMap().name; }
+  const el=$('map'); if(el) el.setAttribute('aria-label',curMap().name+'在线地图');
+}
+function applyCurMapView(){
+  if(!amap||!mapReady) return;
+  const m=curMap();
+  try{ amap.setZoomAndCenter(m.zoom,[m.lng,m.lat]); }catch(_){}
+}
+function switchMap(id){
+  if(!maps.some(function(m){return m.id===id;})) return;
+  curMapId=id; saveMaps(); applyMapSwitcher(); applyCurMapView();
+}
+function haversineKm(lng1,lat1,lng2,lat2){
+  const R=6371, rad=Math.PI/180;
+  const dLat=(lat2-lat1)*rad, dLng=(lng2-lng1)*rad;
+  const a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin(dLng/2)*Math.sin(dLng/2);
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(a)));
+}
 
 // ---------- 本机界面设置：清单宽高 / 自动定位（只存本机，不进云端、不进存档） ----------
 const UIKEY='mua_ui_v1';
@@ -841,7 +931,8 @@ async function initMap(){
   mapFail(false);
   // 构造失败（key 失效/白名单/网络）以前会抛出未捕获异常，导致 mapLoading 永久为 true、重试也没用
   try{
-    amap=new AMap.Map('map',{zoom:HOME.zoom,center:[HOME.lng,HOME.lat],viewMode:'2D',resizeEnable:true});
+    const cm=curMap();
+    amap=new AMap.Map('map',{zoom:cm.zoom,center:[cm.lng,cm.lat],viewMode:'2D',resizeEnable:true});
   }catch(e){
     amap=null; mapLoading=false; mapReady=false;
     mapFailText('地图初始化失败（可能是 key 或网络异常），请点「重试」。');
@@ -858,6 +949,9 @@ async function initMap(){
   // 缩放时同步标记与名称大小（rAF 节流，只改 CSS 变量）
   amap.on('zoomchange',scheduleMarkerScale);
   amap.on('zoomend',scheduleMarkerScale);
+  // 范围筛选=当前地图内时，视野移动/缩放后重算清单与标记（节流）
+  amap.on('moveend',onViewMoved);
+  amap.on('zoomend',onViewMoved);
   // 兜底：个别网络下 complete 可能不触发，3 秒后强制就绪
   setTimeout(function(){ if(!mapReady){ mapReady=true; renderMarkers(); fitToEntries(); } },3000);
   // 2026-12-02 起：点地图空白不再弹「新增标记」（用户要求任何时候都不弹）。
@@ -866,7 +960,14 @@ async function initMap(){
     if(Date.now()-markerClickTs<350) return;   // 点在标记上，交给标记处理
     closeEntryCard();                          // 点空白处收起标记卡片
     if(!e||!e.lnglat) return;
-    picking={lng:round6(e.lnglat.getLng()),lat:round6(e.lnglat.getLat())};
+    const ll={lng:round6(e.lnglat.getLng()),lat:round6(e.lnglat.getLat())};
+    if(pickingMap){
+      pendingMapCenter={lng:ll.lng,lat:ll.lat,zoom:amap.getZoom()};
+      setPickingMap(false);
+      openMapName(null);
+      return;
+    }
+    picking=ll;
   });
   mapLoading=false;
 }
@@ -875,6 +976,77 @@ function focusLatLng(lng,lat){
   if(!amap) return;
   amap.setZoomAndCenter(14,[lng,lat]);
 }
+
+// ---------- 常用地图：新增 / 改名 / 删除 / 切换（本机） ----------
+function setPickingMap(on){
+  pickingMap=!!on;
+  const bar=$('mapPickBar'); if(bar) bar.hidden=!pickingMap;
+  document.body.classList.toggle('pickingMap',pickingMap);
+  if(pickingMap){ document.body.classList.remove('sideOpen'); closeEntryCard(); }
+}
+function openMapName(id){
+  renamingMapId=id||null;
+  $('mapNameTitle').textContent=id?'地图改名':'新增常用地图';
+  $('mapNameInput').value=id?(maps.find(function(m){return m.id===id;})||{}).name||'':'';
+  msg('mapNameMsg','');
+  $('mapNameMask').hidden=false; attachModal('mapNameMask');
+  setTimeout(function(){ try{ $('mapNameInput').focus(); }catch(_){} },30);
+}
+function closeMapName(){
+  $('mapNameMask').hidden=true; detachModal('mapNameMask'); renamingMapId=null;
+}
+function saveMapName(){
+  const name=$('mapNameInput').value.trim();
+  if(!name){ msg('mapNameMsg','请输入地图名称'); return; }
+  if(name.length>20){ msg('mapNameMsg','名称最多 20 个字'); return; }
+  if(renamingMapId){
+    const m=maps.find(function(x){return x.id===renamingMapId;});
+    if(m) m.name=name;
+  }else{
+    if(!pendingMapCenter){ msg('mapNameMsg','请先在地图上点选中心位置'); return; }
+    if(maps.some(function(x){return x.name===name;})){ msg('mapNameMsg','已有同名地图，换个名字'); return; }
+    maps.push({id:uuid(),name:name,lng:pendingMapCenter.lng,lat:pendingMapCenter.lat,zoom:pendingMapCenter.zoom});
+  }
+  saveMaps(); applyMapSwitcher(); closeMapName(); pendingMapCenter=null;
+}
+function renderMapMgr(){
+  const box=$('mapMgrList'); if(!box) return;
+  box.innerHTML=maps.map(function(m){
+    const isDef=m.id===curMapId;
+    return '<div class="booking" data-mid="'+esc(m.id)+'">'+
+      '<div style="flex:1 1 140px;min-width:0"><b>'+esc(m.name)+'</b>'+(isDef?' <span style="color:var(--sub);font-size:12px">（当前）</span>':'')+
+      '<div style="color:var(--sub);font-size:12px">中心 '+m.lng.toFixed(4)+', '+m.lat.toFixed(4)+' · 缩放 '+m.zoom+'</div></div>'+
+      '<span class="acts"><button class="btn sm" data-mrename>改名</button>'+
+      '<button class="btn sm danger" data-mdel'+(maps.length<=1?' disabled title="至少保留一张"':'')+'>删除</button></span></div>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('[data-mid]'),function(row){
+    const id=row.getAttribute('data-mid');
+    row.querySelector('[data-mrename]').onclick=function(){ openMapName(id); };
+    row.querySelector('[data-mdel]').onclick=function(){
+      if(maps.length<=1){ msg('mapMgrMsg','至少保留一张地图'); return; }
+      const m=maps.find(function(x){return x.id===id;}); if(!m) return;
+      if(!window.confirm('确认删除常用地图「'+m.name+'」？只删除这张地图的设置，不影响任何标记。')) return;
+      maps=maps.filter(function(x){return x.id!==id;});
+      if(curMapId===id){ curMapId=maps[0].id; }
+      saveMaps(); applyMapSwitcher(); applyCurMapView(); renderMapMgr(); msg('mapMgrMsg','');
+    };
+  });
+}
+function openMapMgr(){
+  renderMapMgr(); msg('mapMgrMsg','');
+  $('mapMgrMask').hidden=false; attachModal('mapMgrMask');
+}
+function closeMapMgr(){ $('mapMgrMask').hidden=true; detachModal('mapMgrMask'); }
+$('mapAddBtn').onclick=function(){
+  closeMapMgr(); closeMapName();
+  setPickingMap(true);
+};
+$('mapPickCancel').onclick=function(){ setPickingMap(false); pendingMapCenter=null; };
+$('mapMgrBtn').onclick=openMapMgr;
+$('mapMgrClose').onclick=closeMapMgr;
+$('mapNameCancel').onclick=function(){ closeMapName(); pendingMapCenter=null; };
+$('mapNameSave').onclick=saveMapName;
+$('mapSel').onchange=function(){ switchMap(this.value); };
 
 
 // ---------- 地点搜索：高德关键字搜索 + 逆地理编码（2026-12-01 替换本地内置地标库） ----------
@@ -1190,6 +1362,7 @@ function withTimeout(p,ms,fallback){
 async function init(){
   if(!Cal.loggedIn()){ $('loginView').hidden=false; $('mainView').hidden=true; return; }
   $('loginView').hidden=true; $('mainView').hidden=false;
+  loadMaps(); applyMapSwitcher();
   const a=Cal.getAcc();
   $('addBtn2').hidden=false;
   $('accOpen').hidden=false;
@@ -1311,12 +1484,22 @@ function rebuildAreaOptions(){
   sel.value=(areaFilter&&areas.indexOf(areaFilter)>=0)?areaFilter:'';
   areaFilter=sel.value;
 }
+// 点位是否落在地图当前视野内（GCJ-02 坐标，与高德一致）。地图未就绪时不过滤，避免误判空态。
+function inCurrentView(en){
+  if(!amap||!mapReady||typeof amap.getBounds!=='function') return true;
+  const ll=entryLatLng(en); if(!ll) return false;
+  try{
+    const b=amap.getBounds(); if(!b||typeof b.contains!=='function') return true;
+    return !!b.contains([ll[0],ll[1]]);
+  }catch(_){ return true; }
+}
 function visibleEntries(){
   return entries.filter(function(en){
     if(areaFilter&&(en.area||'')!==areaFilter) return false;
     if(kindFilter&&(en.kind||'')!==kindFilter) return false;
     if(starOnly&&!stars.has(en.id)) return false;
     if(planOnly&&!(planMap&&planMap[en.id]&&planMap[en.id].length)) return false;
+    if(scopeFilter==='view'&&!inCurrentView(en)) return false;
     return true;
   });
 }
@@ -1327,6 +1510,18 @@ async function loadStars(){
 function closeMenus(){
   document.querySelectorAll('#entryList .entrymenu').forEach(function(m){ m.hidden=true; });
   openMenuId=null;
+}
+// 范围筛选：只按当前屏幕算。切到「当前地图内」时不重新 fit（否则视野被挪走、筛选跟着变，来回打架）
+$('scopeFilter').onchange=function(){
+  scopeFilter=this.value;
+  renderMarkers(); renderList();
+  if(scopeFilter==='view') closeEntryCard();
+};
+let viewMoveTimer=null;
+function onViewMoved(){
+  if(scopeFilter!=='view') return;
+  clearTimeout(viewMoveTimer);
+  viewMoveTimer=setTimeout(function(){ renderMarkers(); renderList(); },160);
 }
 $('areaFilter').onchange=function(){ areaFilter=this.value; renderMarkers(); renderList(); fitToEntries(); };
 $('kindFilter').onchange=function(){ kindFilter=this.value; renderMarkers(); renderList(); fitToEntries(); };
@@ -1358,7 +1553,7 @@ function renderMarkers(){
   }else{
     em.classList.remove('loading');
     if(rbtn) rbtn.hidden=true;
-    emt.textContent=(entries.length&&!shown.length)?'没有符合筛选条件的点位':'还没有点位，点地图空白处或「新增+」开始';
+    emt.textContent=(entries.length&&!shown.length)?(scopeFilter==='view'?'当前地图范围内没有妆娘，移动地图或切换「全部妆娘」查看':'没有符合筛选条件的点位'):'还没有点位，点地图空白处或「新增+」开始';
     em.hidden=shown.length>0;
   }
   if(!amap||!mapReady) return;
@@ -1434,7 +1629,10 @@ function renderList(){
   if(loadErr){ box.innerHTML='<div class="empty">网络原因，数据未能加载（数据没有丢失）。'+esc(loadErr)+'</div>'; return; }
   if(dataLoading){ box.innerHTML='<div class="empty">正在加载标记数据，请稍候…</div>'; return; }
   const shown=orderedEntries(visibleEntries());
-  if(!shown.length){ box.innerHTML='<div class="empty">'+(entries.length?'没有符合筛选条件的标记':'还没有标记记录')+'</div>'; return; }
+  if(!shown.length){
+    const tip=scopeFilter==='view'?'当前地图范围内没有妆娘，移动地图或切换「全部妆娘」查看':(entries.length?'没有符合筛选条件的标记':'还没有标记记录');
+    box.innerHTML='<div class="empty">'+tip+'</div>'; return;
+  }
   shown.forEach(function(en){
     const d=document.createElement('div');
     d.className='entry'+(selected===en.id?' sel':'');
@@ -1556,7 +1754,16 @@ function focusEntry(id){
   if(!en) return;
   selectEntry(id);
   const ll=entryLatLng(en);
-  if(ll&&amap&&mapReady){ try{ amap.setZoomAndCenter(15,ll); }catch(_){} }
+  if(ll&&amap&&mapReady){
+    let doJump=true;
+    try{
+      const c=amap.getCenter();
+      if(c&&haversineKm(c.getLng(),c.getLat(),ll[0],ll[1])>100){
+        doJump=window.confirm('所选妆娘离当前地图所在区域超过 100km，是否需要地图自动跳转到所在位置？\n\n选「确定」跳转，选「取消」留在当前地图。');
+      }
+    }catch(_){}
+    if(doJump){ try{ amap.setZoomAndCenter(15,ll); }catch(_){} }
+  }
   document.body.classList.remove('sideOpen');
 }
 
@@ -1674,7 +1881,7 @@ updateHistBtns();
 // ---------- 地图控件（缩放/复位/重试）；平移、双指、滚轮缩放由高德 SDK 负责 ----------
 $('zoomIn').onclick=function(){ if(amap) amap.setZoom(amap.getZoom()+1); };
 $('zoomOut').onclick=function(){ if(amap) amap.setZoom(amap.getZoom()-1); };
-$('zoomReset').onclick=function(){ if(amap) amap.setZoomAndCenter(HOME.zoom,[HOME.lng,HOME.lat]); };
+$('zoomReset').onclick=function(){ if(amap) applyCurMapView(); };
 $('mapRetry').onclick=function(){ mapFail(false); initMap(); };
 $('mapRetryData').onclick=function(){ loadEntries(); };   // 数据加载失败重试（网络原因，数据没丢）
 // 地点搜索（高德关键字搜索 + 本地缓存）
@@ -2145,6 +2352,9 @@ window.addEventListener('resize',function(){
 if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   const shown=id=>{ const el=$(id); return el&&!el.hidden; };
   const closeMask=id=>{ const el=$(id); if(el&&!el.hidden){ el.hidden=true; detachModal(id); return true; } return false; };
+  if(shown('mapNameMask')) return (closeMapName(), pendingMapCenter=null, true);
+  if(shown('mapMgrMask')) return closeMask('mapMgrMask');
+  if(pickingMap){ setPickingMap(false); pendingMapCenter=null; return true; }
   if(shown('bookMask')) return closeMask('bookMask');
   if(shown('noteMask')) return closeMask('noteMask');
   if(shown('entryMask')) return closeMask('entryMask');

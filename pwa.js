@@ -8,8 +8,8 @@
  * ── 「⋯ 更多」菜单 ──
  *   原按钮从界面移除、DOM 保留并隐藏：三页的既有事件绑定都挂在原节点上，
  *   真删会连带坏掉。菜单项点击时 .click() 原按钮，文案每次打开现读，
- *   所以「手机版↔电脑版」「隐藏↔显示」会跟着状态变。点完自动关菜单。
- *   日历：手机版/电脑版、一列/二列（互斥只显示能切的那个）、隐藏日历/清单
+ *   所以「隐藏↔显示」会跟着状态变；布局项文案固定「切换布局」。点完自动关菜单。
+ *   日历：切换布局、一列/二列（互斥只显示能切的那个）、隐藏日历/清单
  *        （沿用原互斥）、导出/导入/清空(红)、加到主屏（仅手机 + 手机版布局）。
  *   手机端日历：省掉一列/二列、隐藏日历/清单（手机版固定单列 + 抽屉清单，
  *        那两组按钮本来就被 CSS 隐藏，放菜单里点了也没效果）。
@@ -275,7 +275,7 @@
     var items = [];
     if (APP.kind === 'cal') {
       var mb = $('mobileBtn');
-      if (mb) items.push({ id: 'mobileBtn', label: mb.textContent || '手机版' });
+      if (mb) items.push({ id: 'mobileBtn', label: mb.textContent || '切换布局' });
 
       var inMobile = document.body.classList.contains('mobile');
       if (!inMobile) {

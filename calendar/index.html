@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>饼</title>
+<title>cos日历</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/calendar/manifest.json">
@@ -33,8 +33,8 @@
   --card-bg:#ffffff;
   --text-main:#4a2c3a;
 }
-body{margin:0;background:var(--page-bg);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:var(--text-main,#1f2937)}
-.wrap{width:1800px;max-width:calc(100% - 24px);margin:0 auto;padding:18px 20px 24px;background:#fff5f8}
+body{margin:0;background:var(--page-bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--text-main,#1f2937)}
+.wrap{width:1800px;max-width:calc(100% - 24px);margin:0 auto;padding:18px 20px 24px;background:var(--page-bg)}
 .header{padding:0 4px 12px;text-align:center}
 .backhome{display:inline-block;font-size:13px;color:#7a5060;text-decoration:none;margin-bottom:2px}
 .backhome:hover{text-decoration:underline;color:#4a2c3a}
@@ -45,7 +45,7 @@ h1{font-size:36px;margin:0;letter-spacing:2px;color:#4a2c3a}
 .tip b{color:#1e40af}
 .toolbar{text-align:center;margin:10px 0 12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .rangectl{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px;color:#475569}
-.rangectl select{font-size:13px;padding:5px 6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;outline:none}
+.rangectl select{font-size:13px;padding:5px 6px;border:1px solid var(--accent-line);border-radius:9px;background:var(--card-bg);color:var(--text-main);outline:none}
 .rangectl select:focus{border-color:var(--accent)}
 .rangectl .tbtn{font-size:13px;padding:5px 12px}
 /* 显示范围起止分组：桌面保持一行（display:contents），手机版拆成两行 */
@@ -54,7 +54,7 @@ h1{font-size:36px;margin:0;letter-spacing:2px;color:#4a2c3a}
 .rl-sep{display:inline}
 .rl-pad{display:none}
 .rangeerr{font-size:12px;color:#dc2626;min-width:110px;text-align:left}
-.tbtn{font-size:14px;padding:6px 16px;border:2px solid var(--accent-line);background:#fff;border-radius:8px;cursor:pointer;color:#6d4c5a}
+.tbtn{font-size:14px;padding:6px 16px;border:1px solid var(--accent-line);background:var(--card-bg);border-radius:9px;cursor:pointer;color:#6d4c5a}
 .ib{width:14px;height:14px;flex:none;vertical-align:-2px;margin-right:5px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tbtn:hover:not(:disabled){background:#fce4ec}
 .tbtn:disabled{opacity:.45;cursor:not-allowed}
@@ -119,7 +119,7 @@ html.dark .ev-mode.active{background:#2c3d63;border-color:#5b8bf7;color:#cfe0ff}
 #saveBtn{border-color:var(--accent-line);color:var(--accent-deep)}
 .modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:100}
 .modal-mask[hidden]{display:none}
-.modal{width:min(560px,calc(100% - 32px));max-height:calc(100vh - 60px);overflow:auto;background:#fff;border:2px solid #f0c4d4;border-radius:12px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.22)}
+.modal{width:min(560px,calc(100% - 32px));max-height:calc(100vh - 60px);overflow:auto;background:var(--card-bg);border:1px solid var(--accent-line);border-radius:12px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.22)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:700;color:var(--accent-deep);margin-bottom:12px}
 .modal-x{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:#94a3b8;padding:0 2px}
 .modal-x:hover{color:#dc2626}
@@ -414,7 +414,7 @@ html.dark .themlabel,html.dark .themerow{color:#cbd5e1}
 .pp-row{display:flex;align-items:center;gap:3px;margin-top:4px}
 .pp-row:first-child{margin-top:0}
 .pp-label{flex:0 0 28px;color:#94a3b8}
-.pp-row select{flex:1 1 0;min-width:0;padding:4px 2px;font-size:12px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;color:#334155;outline:none}
+.pp-row select{flex:1 1 0;min-width:0;padding:4px 2px;font-size:12px;border:1px solid var(--accent-line);border-radius:9px;background:var(--card-bg);color:var(--text-main);outline:none}
 .pp-row select:focus{border-color:var(--accent)}
 .head-left{display:flex;align-items:center;gap:6px;min-width:0}
 .helpicon{flex:0 0 auto;width:18px;height:18px;padding:0;border:1px solid #cbd5e1;background:#fff;border-radius:50%;color:#94a3b8;font-size:12px;line-height:1;cursor:pointer}
@@ -556,7 +556,7 @@ html.dark .de-color-auto{background:#0f172a;border-color:#475569;color:#cbd5e1}
 .de-alarm-fields{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}
 .de-alarm-row .de-num{width:50px;padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;box-sizing:border-box}
 .de-alarm-row input[type=date]{width:126px;padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;box-sizing:border-box}
-.de-alarm-row select{padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px}
+.de-alarm-row select{padding:4px 5px;border:1px solid var(--accent-line);border-radius:9px;font-size:12px;background:var(--card-bg);color:var(--text-main)}
 .de-alarm-row .de-num:focus,.de-alarm-row input[type=date]:focus,.de-alarm-row select:focus{border-color:var(--accent);outline:none}
 .de-alarm-preview{font-size:11px;color:#b45309;margin-top:5px;line-height:1.5}
 .de-alarm-summary{font-size:12px;color:#92400e}
@@ -1576,8 +1576,10 @@ function luminance(h){const [r,g,b]=hexToRgb(h).map(v=>{v/=255;return v<=.03928?
 function readableFg(h){return luminance(h)>.55?"#1f2937":"#ffffff";}
 function currentTheme(){const t=ui.theme||{};return {accent:t.accent||DEF_THEME.accent,bg:t.bg||DEF_THEME.bg,pend:t.pend||null,span:t.span||DEF_THEME.span,ev:(t.ev&&t.ev.length===7)?t.ev.slice():DEF_THEME.ev.slice()};}
 function applyTheme(){
-  const t=currentTheme(), r=document.documentElement.style;
-  const dark=luminance(t.bg)<0.36;
+  const glob=(window.Cal&&typeof Cal.getTheme==="function")?Cal.getTheme():null;
+  const dark=glob?glob==="dark":luminance(currentTheme().bg)<0.36;
+  const t=dark?Object.assign({},DEF_THEME,{accent:"#60a5fa",bg:"#0f172a",pend:null,span:"#2d2158"}):currentTheme();
+  const r=document.documentElement.style;
   const pend=t.pend||mixColor(t.bg,"#ffffff",dark?.14:.55);
   document.documentElement.classList.toggle("dark",dark);
   r.setProperty("--text-main",dark?"#eef2f8":"#4a2c3a");
@@ -1631,15 +1633,15 @@ function syncThemeUI(){}
 function openTypeMask(){ renderTypeList(); document.getElementById("typeMask").hidden=false; }
 function closeTypeMask(){ document.getElementById("typeMask").hidden=true; }
 applyTheme();
-// 外观按钮改为夜间模式开关：点一下进夜间，再点回日间
+// 夜间模式开关：读写全站 cos_theme_v1，切一处另两页继承（本机配色 ui.theme 保留不改）
 document.getElementById("themeBtn").addEventListener("click",()=>{
   pushHistory();
-  if(document.documentElement.classList.contains("dark")){
-    ui.theme=null;
-  }else{
-    ui.theme=Object.assign({},currentTheme(),{accent:"#60a5fa",bg:"#0f172a",pend:null,span:"#2d2158"});
-  }
-  applyTheme(); saveUi();
+  const cur=(window.Cal&&typeof Cal.getTheme==="function")?Cal.getTheme():(document.documentElement.classList.contains("dark")?"dark":"light");
+  const next=cur==="dark"?"light":"dark";
+  if(window.Cal&&typeof Cal.setTheme==="function") Cal.setTheme(next);
+  // 同步进 ui 快照，撤回时才能把全站主题一起退回去
+  ui.theme=next==="dark"?Object.assign({},DEF_THEME,{accent:"#60a5fa",bg:"#0f172a",pend:null,span:"#2d2158"}):null;
+  saveUi(); applyTheme();
 });
 /* 已停用 2026-12-03：外观面板入口与事件（保留备恢复）
 document.getElementById("themeCloseBtn").addEventListener("click",closeTheme);
@@ -2468,8 +2470,14 @@ function applyHistUi(h){
   fMonths=new Set(Array.isArray(ui.fMonths)?ui.fMonths:[]);
   fTypes=new Set(Array.isArray(ui.fTypes)?ui.fTypes:[]);
   fActTypes=new Set(Array.isArray(ui.fActTypes)?ui.fActTypes:[]);
-  // 布局也要跟着撤回：列数 / 隐藏日历清单 / 手机电脑布局 / 排序 / 主题按钮文案 / 悬浮按钮位置
-  try{ applyTheme(); applyCalCols(); syncViewToggles(); applyMobileMode(); applySortBtn(); buildFilterUI(allActiveMonths()); saveUi(); }catch(e){}
+  // 布局也要跟着撤回：列数 / 隐藏日历清单 / 手机电脑布局 / 排序 / 主题 / 悬浮按钮位置
+  try{
+    if(window.Cal&&typeof Cal.setTheme==="function"){
+      const wasDark=!!(ui.theme&&luminance(ui.theme.bg||"#ffffff")<0.36);
+      Cal.setTheme(wasDark?"dark":"light");
+    }
+    applyTheme(); applyCalCols(); syncViewToggles(); applyMobileMode(); applySortBtn(); buildFilterUI(allActiveMonths()); saveUi();
+  }catch(e){}
 }
 function updateUndoBtn(){
   document.getElementById("undoBtn").disabled = undoStack.length===0;

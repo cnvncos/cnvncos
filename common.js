@@ -1024,6 +1024,55 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootLock);
   else setTimeout(bootLock, 0);
 
+  // ===== 手机端左右滑「逐层返回」：弹窗/菜单 → 清单抽屉 → 首页（日历/地图回工具集）=====
+  // 各页用 Cal.registerSwipeBack(fn) 注册自己的关闭器；fn() 返回 true 表示关掉了一层。
+  // 后注册的先问（更内层优先）；全都没处理且页面声明 needHome 时跳回工具集首页。
+  // 地图主区域 #map 内不触发（那里左右滑是平移地图）；首页本身不跳（已是最外层）。
+  const swipeBackHandlers = [];
+  function registerSwipeBack(fn) { if (typeof fn === 'function') swipeBackHandlers.push(fn); }
+  function swipeBackIsMobile() {
+    try { if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) return false; } catch (e) { return false; }
+    return screen.width < 700;
+  }
+  function initSwipeBack() {
+    if (!swipeBackIsMobile()) return;
+    let sx = 0, sy = 0, tracking = false, horiz = false;
+    const TH = 60;
+    document.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { tracking = false; return; }
+      const t = e.touches[0];
+      // 地图主区域内左右滑用于平移，不触发返回
+      if (t.target && t.target.closest && t.target.closest('#map')) { tracking = false; return; }
+      sx = t.clientX; sy = t.clientY; tracking = true; horiz = false;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!tracking || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+      if (!horiz && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) horiz = true;
+    }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (!tracking) return;
+      tracking = false;
+      if (!horiz || !e.changedTouches || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - sx;
+      if (Math.abs(dx) <= TH) return; // 左右都算
+      // 1) 公共账号面板（最上层）
+      const pm = document.getElementById('paMask');
+      if (pm && !pm.hidden) { pm.hidden = true; return; }
+      // 2) 公共 PWA「更多设置」菜单
+      const menu = document.querySelector('.pwa-more:not([hidden])');
+      if (menu) { menu.hidden = true; return; }
+      // 3) 各页回调，后注册的先问（页面内层弹窗优先）
+      for (let i = swipeBackHandlers.length - 1; i >= 0; i--) {
+        try { if (swipeBackHandlers[i]()) return; } catch (err) { /* 单个回调失败不影响其他层 */ }
+      }
+      // 4) 都没关掉：若当前页声明需要回工具集首页则跳转
+      if (global.Cal && global.Cal.swipeBackHome && location.pathname !== '/') location.href = '/';
+    }, { passive: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSwipeBack);
+  else setTimeout(initSwipeBack, 0);
+
   global.Cal = {
     SUPABASE_URL: SUPABASE_URL, SUPABASE_KEY: SUPABASE_KEY, CLOUD_ON: CLOUD_ON,
     ACC_KEY: ACC_KEY, IDLE_TS_KEY: IDLE_TS_KEY, IDLE_LIMIT: IDLE_LIMIT,
@@ -1047,6 +1096,7 @@
     setPin: setPin, checkPin: checkPin, clearPin: clearPin, pinConfig: pinConfig,
     isLocked: isLocked, lockNow: lockNow, unlockNow: unlockNow,
     openAccount: openAccount,
-    getTheme: getTheme, setTheme: setTheme
+    getTheme: getTheme, setTheme: setTheme,
+    registerSwipeBack: registerSwipeBack, swipeBackHome: false
   };
 })(window);

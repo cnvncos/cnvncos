@@ -17,13 +17,13 @@
 <script src="/pwa.js" defer></script>
 <style>
 :root{
-  --bg:#f4f6fb; --panel:#ffffff; --text:#1e293b; --sub:#64748b; --line:#e2e8f0;
-  --brand:#6366f1; --brand2:#818cf8; --danger:#e11d48; --ok:#16a34a; --map:#eef2f7;
-  --shadow:0 6px 22px rgba(30,41,59,.08);
+  --bg:#fff0f5; --panel:#ffffff; --text:#4a2c3a; --sub:#7a5060; --line:#f0c4d4;
+  --brand:#e91e63; --brand2:#f06292; --danger:#e11d48; --ok:#16a34a; --map:#fff5f8;
+  --shadow:0 6px 22px rgba(233,30,99,.09);
 }
 html[data-theme="dark"]{
-  --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --sub:#94a3b8; --line:#334155;
-  --brand:#818cf8; --brand2:#a5b4fc; --danger:#fb7185; --ok:#4ade80; --map:#172033;
+  --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --sub:#94a3b8; --line:#475569;
+  --brand:#60a5fa; --brand2:#93c5fd; --danger:#fb7185; --ok:#4ade80; --map:#172033;
   --shadow:0 6px 22px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
@@ -39,8 +39,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .btn.primary:hover{background:var(--brand2);color:#fff}
 .btn.danger{color:var(--danger)}
 .btn.sm{padding:5px 9px;font-size:12px}
-.ib{width:13px;height:13px;flex:none;vertical-align:-2px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.entry .acts .ib{width:12px;height:12px;margin-right:3px}
+select{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;padding:7px 9px;font-size:13px;font-family:inherit;outline:none}
+select:focus{border-color:var(--brand)}
+.ib{width:14px;height:14px;flex:none;vertical-align:-2px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.entry .acts .ib{width:14px;height:14px;margin-right:3px}
 .hint{color:var(--sub);font-size:13px;margin:8px 0}
 /* 布局照日历：地图占主区，清单固定右侧栏（宽高可拖） */
 .layout{display:flex;gap:16px;margin-top:12px;align-items:flex-start}
@@ -67,10 +69,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .mk{width:18px;height:18px;border-radius:50%;background:var(--danger);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer;transition:transform .12s}
 .mk:hover{transform:scale(1.3)}
 /* 选中高亮不再改 background：圆点颜色由种类决定（inline style），改背景会覆盖种类色 */
-.mk.sel{transform:scale(1.35);box-shadow:0 0 0 3px rgba(99,102,241,.55),0 1px 4px rgba(0,0,0,.35)}
+.mk.sel{transform:scale(1.35);box-shadow:0 0 0 3px rgba(233,30,99,.55),0 1px 4px rgba(0,0,0,.35)}
 /* 星标标记：地图标记用金色星号代替圆点，一眼区分 */
 .mk.star{width:24px;height:24px;border:0;border-radius:0;background:transparent;color:#f59e0b;font-size:24px;line-height:24px;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 1px #fff;box-shadow:none}
-.mk.star.sel{transform:scale(1.3);color:#fbbf24;text-shadow:0 0 0 2px rgba(99,102,241,.5),0 1px 3px rgba(0,0,0,.55)}
+.mk.star.sel{transform:scale(1.3);color:#fbbf24;text-shadow:0 0 0 2px rgba(233,30,99,.5),0 1px 3px rgba(0,0,0,.55)}
 .mk.star::before{content:'★'}
 /* 常驻名字标签：圆点旁直接显示标记名，不用悬停 */
 /* 名字绝对定位到圆点右侧、脱离布局流，content 盒只剩圆点本身：anchor:'center' 才能对准圆点中心，不再随名字长短偏移。缩放原点用盒中心，普通18px/星标24px都对准 */
@@ -119,7 +121,7 @@ html[data-theme="dark"] .mkname span{background:rgba(30,41,59,.96);color:#e2e8f0
 .placePanel[hidden]{display:none}
 .poiTip{font-size:11px;color:var(--sub);padding:0 2px 6px}
 .poiItem{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:7px 9px;margin-bottom:6px;cursor:pointer;font-family:inherit;transition:.15s}
-.poiItem:hover{border-color:var(--brand);background:rgba(99,102,241,.06)}
+.poiItem:hover{border-color:var(--brand);background:rgba(233,30,99,.06)}
 .poiItem .pn{font-size:13px;font-weight:600}
 .poiItem .pa{font-size:11px;color:var(--sub)}
 .poiNone{font-size:12px;color:var(--sub);padding:4px 2px}
@@ -152,7 +154,7 @@ textarea{resize:vertical;min-height:56px}
 .timesel span{font-size:12px;color:var(--sub);flex:0 0 auto}
 .entry{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;cursor:default;transition:.15s;position:relative}
 .entry:hover{border-color:var(--brand)}
-.entry.sel{border-color:var(--brand);background:rgba(99,102,241,.06)}
+.entry.sel{border-color:var(--brand);background:rgba(233,30,99,.06)}
 .entry .nm{font-size:14px;font-weight:600;cursor:pointer;width:calc(100% - 180px)}
 .entry .nm:hover{color:var(--brand)}
 .entry .ar{font-size:12px;color:var(--sub);margin-top:2px}
@@ -163,7 +165,7 @@ textarea{resize:vertical;min-height:56px}
 .entrymenu{position:absolute;right:10px;top:38px;z-index:6;min-width:92px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px}
 .entrymenu[hidden]{display:none}
 .entrymenu button{border:0;background:transparent;color:var(--text);text-align:left;padding:6px 9px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit}
-.entrymenu button:hover{background:rgba(99,102,241,.1);color:var(--brand)}
+.entrymenu button:hover{background:rgba(233,30,99,.1);color:var(--brand)}
 /* 2026-12-02 种类：清单小标签 + 种类管理弹窗 */
 .entry .kd{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:1.2;padding:2px 6px;border-radius:5px;margin-top:3px;cursor:pointer;border:1px solid transparent}
 .entry .kd:hover{filter:brightness(1.08)}
@@ -262,11 +264,12 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   <header>
     <div>
       <a class="back" href="/">← 工具集</a>
-      <div class="brand" style="margin-top:4px">📍 标记地图</div>
+      <div class="brand" style="margin-top:4px">标记地图</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <span id="who" style="font-size:12px;color:var(--sub)"></span>
       <button class="btn sm" id="pwaAddBtn" type="button" hidden title="把 cos地图 加到手机主屏">📲 主屏</button>
+      <button class="btn ghost sm" id="themeBtn" type="button" title="切换明暗">🌙</button>
       <button class="btn sm" id="moreBtn" type="button" title="更多设置" aria-label="更多设置" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>更多设置</button>
       <button class="btn sm" id="accOpen" type="button" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>账号</button>
     </div>
@@ -300,7 +303,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           </div>
           <div class="histbar">
             <button class="btn histbtn" id="undoBtn" disabled title="撤回上一步操作">↩ 撤回</button>
-            <button class="btn histbtn" id="redoBtn" disabled title="恢复刚撤回的操作">↪ 重做</button>
+            <button class="btn histbtn" id="redoBtn" disabled title="恢复刚撤回的操作">↪ 恢复</button>
             <span class="grow"></span>
             <label class="mapchk" title="在地图上显示/隐藏标记名称"><input type="checkbox" id="nameChk" checked> 名称</label>
             <label class="mapchk" title="在地图上显示/隐藏标记（关闭后点、名字都不显示）"><input type="checkbox" id="markChk" checked> 标记</label>
@@ -439,7 +442,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
 <div class="mask" id="noteMask" hidden>
   <div class="modal">
     <h3 id="noteTitle">备注</h3>
-    <div class="field"><label>关于这个标记的备注</label><textarea id="noteText" maxlength="500" placeholder="如：需提前两周预约"></textarea></div>
+    <div class="field"><label>关于这个标记的备注</label><textarea id="noteText" maxlength="200" placeholder="如：需提前两周预约"></textarea></div>
     <div class="msg" id="noteMsg"></div>
     <div class="mfoot">
       <button class="btn" id="noteCancel">取消</button>
@@ -453,6 +456,18 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
 'use strict';
 const $=function(id){return document.getElementById(id);};
 const Cal=window.Cal;
+// 全站主题：与首页/日历共用 cos_theme_v1，切一处另两页继承
+function applyThemeBtn(){
+  const b=$('themeBtn'); if(!b) return;
+  const cur=(window.Cal&&Cal.getTheme)?Cal.getTheme():'light';
+  b.textContent=cur==='dark'?'☀️':'🌙';
+}
+applyThemeBtn();
+if($('themeBtn')) $('themeBtn').addEventListener('click',function(){
+  const cur=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
+  if(window.Cal&&Cal.setTheme) Cal.setTheme(cur);
+  applyThemeBtn();
+});
 let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='', loadErr='';
 // 2026-12-03 网络提示：区分「加载中」与「失败」，数据未回来前不显示成空态（用户误以为数据丢失）
 let dataLoading=false;
@@ -1846,7 +1861,7 @@ $('noteCancel').onclick=function(){ $('noteMask').hidden=true; detachModal('note
 $('noteSave').onclick=async function(){
   if(!noting) return;
   const v=$('noteText').value.trim();
-  if(v.length>500) return msg('noteMsg','备注不能超过 500 字');
+  if(v.length>200) return msg('noteMsg','备注不能超过 200 字');
   const before=Object.assign({},noting);
   const after=Object.assign({},before,{note:v,updated_at:new Date().toISOString()});
   this.disabled=true;

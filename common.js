@@ -15,6 +15,8 @@
   const IDLE_TS_KEY = 'plan_calendar_idle_ts_v1';
   const HINT_KEY = 'plan_calendar_hint_v1';
   const PRIVACY_LOCK_KEY = 'plan_calendar_privacy_lock_v1';
+  // 全站偏好设置（三页共用 + 以后新页面直接接入；不属于业务数据，退出/闲置清数据时保留）
+  const SETTINGS_KEY = 'cos_settings_v1';
   const IDLE_LIMIT = 24 * 60 * 60 * 1000;
   const ACC_RE = /^[\u4e00-\u9fa5A-Za-z0-9]{2,20}$/;
   const USER_RE = /^[\u4e00-\u9fa5A-Za-z0-9]{1,20}$/;
@@ -25,6 +27,11 @@
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
   function loadHints() { try { return JSON.parse(lsGet(HINT_KEY, '{}')) || {}; } catch (e) { return {}; } }
   function saveHint(name, hint) { const h = loadHints(); if (hint) h[name] = hint; else delete h[name]; lsSet(HINT_KEY, JSON.stringify(h)); }
+
+  // —— 全站偏好设置：所有页面读写同一个键。新增页面只要引 common.js + pwa.js 即自动获得 ——
+  function loadSettings() { try { const s = JSON.parse(lsGet(SETTINGS_KEY, '{}')); return (s && typeof s === 'object' && !Array.isArray(s)) ? s : {}; } catch (e) { return {}; } }
+  function getSetting(k, d) { const s = loadSettings(); return Object.prototype.hasOwnProperty.call(s, k) ? s[k] : d; }
+  function setSetting(k, v) { const s = loadSettings(); s[k] = v; lsSet(SETTINGS_KEY, JSON.stringify(s)); }
 
   let acc = null;
   try { acc = JSON.parse(lsGet(ACC_KEY, 'null')) || null; } catch (e) { acc = null; }
@@ -995,6 +1002,7 @@
     loggedIn: loggedIn, getAcc: function () { return acc; }, saveAccLocal: saveAccLocal, rememberAccount: rememberAccount, fillLastAccount: fillLastAccount, fmtTime: fmtTime,
     doLogin: doLogin, doRegister: doRegister, ensureToken: ensureToken, finishLogout: finishLogout,
     loadHints: loadHints, saveHint: saveHint,
+    SETTINGS_KEY: SETTINGS_KEY, loadSettings: loadSettings, getSetting: getSetting, setSetting: setSetting,
     qaApi: qaApi, getQaQuestion: getQaQuestion, resetPasswordByQa: resetPasswordByQa,
     whoami: whoami, isAdmin: isAdmin, isOwner: isOwner,
     isToolAdmin: isToolAdmin, clearToolAdminCache: clearToolAdminCache,

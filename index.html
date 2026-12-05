@@ -17,13 +17,13 @@
 <script src="/pwa.js" defer></script>
 <style>
 :root{
-  --bg:#f4f6fb; --panel:#ffffff; --text:#1e293b; --sub:#64748b; --line:#e2e8f0;
-  --brand:#6366f1; --brand2:#818cf8; --danger:#e11d48; --ok:#16a34a;
-  --shadow:0 8px 30px rgba(30,41,59,.08);
+  --bg:#fff0f5; --panel:#ffffff; --text:#4a2c3a; --sub:#7a5060; --line:#f0c4d4;
+  --brand:#e91e63; --brand2:#f06292; --danger:#e11d48; --ok:#16a34a;
+  --shadow:0 8px 30px rgba(233,30,99,.09);
 }
 html[data-theme="dark"]{
-  --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --sub:#94a3b8; --line:#334155;
-  --brand:#818cf8; --brand2:#a5b4fc; --danger:#fb7185; --ok:#4ade80;
+  --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --sub:#94a3b8; --line:#475569;
+  --brand:#60a5fa; --brand2:#93c5fd; --danger:#fb7185; --ok:#4ade80;
   --shadow:0 8px 30px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
@@ -58,7 +58,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   position:relative;min-height:140px;
 }
 .tool:hover{transform:translateY(-3px);border-color:var(--brand)}
-.tool .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;margin-bottom:12px;background:rgba(99,102,241,.12)}
+.tool .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;margin-bottom:12px;background:rgba(233,30,99,.12)}
 .tool .ic .ib{width:24px;height:24px;margin:0;vertical-align:0}
 .tool h3{margin:0 0 6px;font-size:17px}
 .tool p{margin:0;color:var(--sub);font-size:13px;line-height:1.5}
@@ -439,17 +439,19 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   $('adminClose').onclick=function(){ $('adminMask').hidden=true; };
   $('adminMask').addEventListener('click',function(e){ if(e.target===this) this.hidden=true; });
 
-  // 主题（独立键，不碰日历的 plan_calendar_ui_v1）
-  const THEME_KEY='tool_hub_theme_v1';
-  function applyTheme(){ document.documentElement.setAttribute('data-theme', localStorage.getItem(THEME_KEY)==='dark'?'dark':'light'); }
+  // 主题（全站共用 common.js 的 cos_theme_v1，切一处另两页继承）
+  function applyTheme(){
+    const cur=(window.Cal&&Cal.getTheme)?Cal.getTheme():'light';
+    document.documentElement.setAttribute('data-theme',cur);
+    document.documentElement.classList.toggle('dark',cur==='dark');
+    $('themeBtn').textContent=cur==='dark'?'☀️':'🌙';
+  }
   try{ applyTheme(); }catch(e){}
   $('themeBtn').onclick=function(){
     const cur=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
-    document.documentElement.setAttribute('data-theme',cur);
-    localStorage.setItem(THEME_KEY,cur);
-    this.textContent=cur==='dark'?'☀️':'🌙';
+    if(window.Cal&&Cal.setTheme) Cal.setTheme(cur);
+    applyTheme();
   };
-  $('themeBtn').textContent=document.documentElement.getAttribute('data-theme')==='dark'?'☀️':'🌙';
 
   // 工具可见性：后端函数判定（匿名看开关；登录用户=开关开启或自己是管理员），前端不直读 tools 表
   async function applyToolAccess(){

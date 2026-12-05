@@ -410,13 +410,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   async function refreshAdmin(){
     if(!Cal.loggedIn()){ const b=$('adminBtn'); if(b) b.remove(); return; }
     const admin=await Cal.isToolAdmin(true);
-    if(admin){
+    const show=admin && Cal.adminModeActive && Cal.adminModeActive();
+    if(show){
       let b=$('adminBtn');
       if(!b){ b=document.createElement('button'); b.className='btn sm'; b.id='adminBtn'; b.textContent='工具管理'; b.onclick=openAdmin; document.querySelector('.head-actions').appendChild(b); }
     }else{ const b=$('adminBtn'); if(b) b.remove(); }
   }
 
   async function openAdmin(){
+    if(!Cal.adminModeActive || !Cal.adminModeActive()) return;
     $('adminMask').hidden=false; $('adminMsg').textContent='';
     const list=await Cal.listToolEnabled();
     tools=list;
@@ -441,6 +443,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   }
   $('adminClose').onclick=function(){ $('adminMask').hidden=true; };
   $('adminMask').addEventListener('click',function(e){ if(e.target===this) this.hidden=true; });
+  window.addEventListener(Cal.ADMIN_MODE_EVENT,function(){
+    if(!Cal.adminModeActive()) $('adminMask').hidden=true;
+    refreshAdmin();
+  });
 
   // 主题（全站共用 common.js 的 cos_theme_v1，切一处另两页继承）
   function applyTheme(){

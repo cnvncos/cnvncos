@@ -232,6 +232,7 @@ textarea{resize:vertical;min-height:56px}
 .modal h3{margin:0 0 12px;font-size:17px}
 .mfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 .adminbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;padding:8px;background:var(--bg);border-radius:8px;font-size:12px}
+.adminbar[hidden]{display:none}
 /* 手机版：清单收成右侧抽屉，右下角悬浮按钮开关（照日历口径） */
 .mobileSideBtn,.mobileMask,.drawerArrow{display:none}
 body.mobile .side{position:fixed;top:0;right:0;bottom:0;left:auto;width:88vw;max-width:400px;height:100%!important;max-height:none!important;z-index:70;margin:0;border-radius:0;transform:translateX(103%);transition:transform .24s ease;pointer-events:none;overflow-y:auto;box-shadow:-10px 0 30px rgba(15,23,42,.2);touch-action:pan-y;overscroll-behavior:contain}
@@ -512,6 +513,10 @@ if($('themeBtn')) $('themeBtn').addEventListener('click',function(){
   applyThemeBtn();
 });
 let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='', loadErr='';
+// 管理员模式：后端确认是管理员、且账号面板里开启了开关，才算管理员视角；默认关、刷新即失效。
+function adminViewOn(){ return !!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive()); }
+function effAdmin(){ return isAdmin && adminViewOn(); }
+function myUid(){ const a=(window.Cal&&Cal.getAcc&&Cal.getAcc())||null; return a&&a.uid; }
 // 2026-12-03 网络提示：区分「加载中」与「失败」，数据未回来前不显示成空态（用户误以为数据丢失）
 let dataLoading=false;
 const NET_TIMEOUT_MS=12000;   // 单个数据请求超时：网差时不再无限挂起导致整页空白
@@ -836,8 +841,28 @@ document.addEventListener('mouseup',function(){
   pushUiOp('调整清单大小',before,['w','h']);
 });
 // ---------- 自动定位：地图自动滑到标记所在区域（默认勾选） ----------
-function fitToEntries(){
+let bootFit=true;  // 页面刚打开期间的自动定位静默，不弹确认；用户操作后再按 100km 规则询问
+function fitTargetCenter(){
+  const pts=[];
+  markers.forEach(function(m){ try{ const p=m.getPosition(); if(p) pts.push([p.getLng(),p.getLat()]); }catch(_){} });
+  if(!pts.length) return null;
+  if(pts.length===1) return pts[0];
+  let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;
+  pts.forEach(function(p){ a=Math.min(a,p[0]); b=Math.max(b,p[0]); c=Math.min(c,p[1]); d=Math.max(d,p[1]); });
+  return [(a+b)/2,(c+d)/2];
+}
+function fitToEntries(opts){
   if(!MUI.autoFit||!amap||!mapReady||!entries.length) return false;
+  // 用户主动触发的远距离跳转要先确认；页面首次打开保持静默
+  if(!(opts&&opts.silent)&&!bootFit){
+    const t=fitTargetCenter();
+    try{
+      const c=amap.getCenter();
+      if(t&&c&&haversineKm(c.getLng(),c.getLat(),t[0],t[1])>100){
+        if(!window.confirm('标记所在区域离当前地图超过 100km，是否需要地图自动跳转过去？\n\n选「确定」跳转，选「取消」留在当前地图。')) return false;
+      }
+    }catch(_){}
+  }
   try{
     if(markers.length===1&&markers[0]&&markers[0].getPosition){
       const p=markers[0].getPosition();
@@ -973,7 +998,7 @@ async function initMap(){
     if(mapReady) return;
     mapReady=true; renderMarkers();
     applyMarkerScale();             // 初始比例：zoom 11 时 =1
-    fitToEntries();                 // 地图就绪后自动滑到标记所在区域（勾选时）
+    fitToEntries({silent:true});    // 页面首次打开静默，不因远距离标记弹确认
   });
   // 缩放时同步标记与名称大小（rAF 节流，只改 CSS 变量）
   amap.on('zoomchange',scheduleMarkerScale);
@@ -982,7 +1007,7 @@ async function initMap(){
   amap.on('moveend',onViewMoved);
   amap.on('zoomend',onViewMoved);
   // 兜底：个别网络下 complete 可能不触发，3 秒后强制就绪
-  setTimeout(function(){ if(!mapReady){ mapReady=true; renderMarkers(); fitToEntries(); } },3000);
+  setTimeout(function(){ if(!mapReady){ mapReady=true; renderMarkers(); fitToEntries({silent:true}); } },3000);
   // 2026-12-02 起：点地图空白不再弹「新增标记」（用户要求任何时候都不弹）。
   // 仍记录点选坐标到 picking，供清单「新增+」带入，不弹窗、不打断浏览。
   amap.on('click',function(e){
@@ -1311,7 +1336,12 @@ async function api(action,x){
   }
   if(action==='listEntries'){
     let q='mua_entries?select=id,user_id,name,kind,area,addr,note,px,py,lng,lat,created_at,updated_at&order=created_at.desc';
-    if(isAdmin&&x.viewerId) q+='&user_id=eq.'+enc(x.viewerId);
+    if(effAdmin()){
+      if(x.viewerId) q+='&user_id=eq.'+enc(x.viewerId);
+    }else{
+      // 管理员模式关闭时，管理员也只看自己的数据（RLS 本身仍放行管理员，这里主动收窄）
+      const uid=myUid(); if(uid) q+='&user_id=eq.'+enc(uid);
+    }
     const rows=await req(q);
     return {rows:rows||[]};
   }
@@ -1373,7 +1403,9 @@ async function api(action,x){
     return {rows:rows||[]};
   }
   if(action==='listAllBookings'){
-    const rows=await req('mua_bookings?select=id,entry_id,meet_time,place,role_name,note,created_at&order=meet_time.asc');
+    let q='mua_bookings?select=id,entry_id,user_id,meet_time,place,role_name,note,created_at&order=meet_time.asc';
+    if(!effAdmin()){ const uid=myUid(); if(uid) q+='&user_id=eq.'+enc(uid); }
+    const rows=await req(q);
     return {rows:rows||[]};
   }
   if(action==='addBooking'){
@@ -1414,16 +1446,19 @@ async function init(){
   initMap();   // 底图与数据并行加载：高德 SDK 不依赖数据，先出地图
   // 管理员判定加超时兜底；失败/超时都按普通用户处理，不拦住后续加载
   isAdmin=await withTimeout(Cal.isToolAdmin(),NET_TIMEOUT_MS,false);
-  $('who').textContent=(isAdmin?'管理员 · ':'')+(a.username||a.account);   // 判定之后再渲染，前缀才出得来
+  $('who').textContent=(effAdmin()?'管理员 · ':'')+(a.username||a.account);   // 判定之后再渲染，前缀才出得来
   if(isAdmin){
-    $('adminBar').hidden=false;
-    $('refreshBtn').onclick=loadEntries;              // 先绑定，用户列表拉取失败时也要有刷新入口
-    try{ await withTimeout(loadAdminUsers(),NET_TIMEOUT_MS,null); }
-    catch(e){ $('adminBar').hidden=true; }            // 只收起管理员栏，其余功能照常
+    $('refreshBtn').onclick=loadEntries;              // 先绑定，开启管理员模式后要能刷新
+    if(effAdmin()){
+      $('adminBar').hidden=false;
+      try{ await withTimeout(loadAdminUsers(),NET_TIMEOUT_MS,null); }
+      catch(e){ $('adminBar').hidden=true; }          // 只收起管理员栏，其余功能照常
+    }
   }
   // 星标与种类互不依赖，并行拉取以缩短网差时的总等待；两者内部已吞错，不会抛
   await Promise.all([loadStars(),loadKinds()]);
   await loadEntries();
+  bootFit=false;   // 首屏加载完成；之后的用户操作触发自动定位才提示远距离跳转
   updateHistBtns();
   new MutationObserver(applyMapTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   // 不再自动退出；隐私保护用账号面板里的「本机锁」
@@ -1440,10 +1475,20 @@ $('accOpen').onclick=function(){
   Cal.openAccount({
     page:'map',
     mapRefresh:refreshAll,
-    onRenamed:function(v){ $('who').textContent=(isAdmin?'管理员 · ':'')+v; },
+    onRenamed:function(v){ $('who').textContent=(effAdmin()?'管理员 · ':'')+v; },
     onLogout:function(){ location.reload(); }
   });
 };
+// 账号面板切换管理员模式：立刻收起/恢复管理员专属界面与数据视角
+window.addEventListener(Cal.ADMIN_MODE_EVENT,function(){
+  const on=effAdmin();
+  $('adminBar').hidden=!on;
+  const a=Cal.getAcc()||{};
+  $('who').textContent=(on?'管理员 · ':'')+(a.username||a.account||'');
+  if(!on){ curUserFilter=''; const s=$('userFilter'); if(s) s.value=''; }
+  else if(isAdmin){ loadAdminUsers().catch(function(){}); }
+  loadEntries();
+});
 // 其他页面恢复备份后通知本页重新拉取
 try{
   const _bc=new BroadcastChannel('cos_data_changed_v1');
@@ -1452,6 +1497,7 @@ try{
 async function loadAdminUsers(){
   const u=await api('listUsers');
   const sel=$('userFilter');
+  sel.innerHTML='<option value="">全部用户</option>';
   (u.rows||[]).forEach(function(x){
     const o=document.createElement('option'); o.value=x.user_id;
     o.textContent=(x.username||x.account||x.user_id.slice(0,8))+(x.isAdmin?'（管理员）':'');
@@ -1463,7 +1509,7 @@ $('goLogin').onclick=function(){ location.href='/'; };
 // 不再自动退出（登录态长期保持）
 
 async function loadEntries(){
-  const title=isAdmin?(curUserFilter?'该用户标记':'全部标记'):'我的标记';
+  const title=effAdmin()?(curUserFilter?'该用户标记':'全部标记'):'我的标记';
   dataLoading=true;
   // 先渲染加载态，避免网差等待期间显示成「还没有点位」的空态误导用户
   $('listTitle').textContent=title;
@@ -1475,7 +1521,7 @@ async function loadEntries(){
     $('listTitle').textContent=title;
     rebuildAreaOptions(); rebuildKindOptions(); closeMenus();
     dataLoading=false;
-    renderMarkers(); renderList(); fitToEntries();
+    renderMarkers(); renderList(); fitToEntries({silent:bootFit});
   }catch(e){
     // 失败必须说清楚是网络原因、数据没丢，不能显示成「还没有点位」这种假空态
     entries=[]; dataLoading=false;
@@ -2298,7 +2344,7 @@ async function loadBookings(){
       if(b.meet_time) parts.push('<span><span class="k">时间：</span>'+esc(b.meet_time)+'</span>');
       if(b.place) parts.push('<span><span class="k">地点：</span>'+esc(b.place)+'</span>');
       if(b.role_name) parts.push('<span><span class="k">角色：</span>'+esc(b.role_name)+'</span>');
-      const canEdit=isAdmin||b.user_id===(Cal.getAcc()&&Cal.getAcc().uid);
+      const canEdit=effAdmin()||b.user_id===(Cal.getAcc()&&Cal.getAcc().uid);
       d.innerHTML='<div class="acts">'+(canEdit?'<button class="btn sm danger" data-del="1">删</button>':'')+'</div>'+
         '<div class="row">'+parts.join('')+'</div>'+(b.note?'<div><span class="k">备注：</span>'+esc(b.note)+'</div>':'');
       const del=d.querySelector('[data-del]');

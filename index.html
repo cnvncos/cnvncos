@@ -488,6 +488,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     return false;
   });
 
+  // 从锁屏「用账号密码解锁」跳回首页：自动弹出登录框
+  try{
+    if(new URLSearchParams(location.search).get('login')==='1') $('loginBtn').click();
+  }catch(e){}
+
   afterAuth();
   applyToolAccess();
   if(Cal.loggedIn() && window.CalSync){

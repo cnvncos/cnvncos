@@ -824,7 +824,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
     <input type="file" id="importIcsFile" accept=".ics,text/calendar" hidden>
     <button class="tbtn" id="resetBtn" hidden>清空所有计划</button>
     <button class="tbtn" id="mobileBtn" title="在电脑版与手机版布局之间切换（手机版：日历在上、清单在下）" hidden>切换布局</button>
-    <button class="tbtn" id="moreBtn" type="button" title="更多操作" aria-label="更多操作" hidden>⋯</button>
+    <button class="tbtn" id="moreBtn" type="button" title="更多设置" aria-label="更多设置" hidden>更多设置</button>
   </div>
   <div class="layout">
     <aside class="sidebar" id="sidePanel">
@@ -866,7 +866,6 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
           <div class="sidemenu" id="sideMenu" hidden>
             <button class="smitem" id="sideTypeManage" type="button">管理活动类型</button>
             <label class="smitem" title="勾选后隐藏清单里每条活动的备注小字；电脑端悬停卡片不受影响"><input type="checkbox" id="hideNoteChk"> 隐藏备注</label>
-            <label class="smitem" title="默认不勾选；勾选后删除活动会先弹确认框，防止误删"><input type="checkbox" id="confirmDeleteChk"> 二次确认（防止误删）</label>
             <button class="smitem" id="starClearBtn" type="button" title="清除所有活动的标星，活动本身不会删除；可用撤回恢复">清空所有星标</button>
           </div>
         </div>
@@ -1504,9 +1503,9 @@ function loadUi(){
   try{
     const s=JSON.parse(localStorage.getItem(UI_KEY));
     if(s&&typeof s.w==="number"&&s.w>=240&&s.w<=2400)
-      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, confirmDelete:s.confirmDelete===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], fActTypes:Array.isArray(s.fActTypes)?s.fActTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null, undoRx:(typeof s.undoRx==="number"&&s.undoRx>=0&&s.undoRx<=1)?s.undoRx:null, undoRy:(typeof s.undoRy==="number"&&s.undoRy>=0&&s.undoRy<=1)?s.undoRy:null};
+      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], fActTypes:Array.isArray(s.fActTypes)?s.fActTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null, undoRx:(typeof s.undoRx==="number"&&s.undoRx>=0&&s.undoRx<=1)?s.undoRx:null, undoRy:(typeof s.undoRy==="number"&&s.undoRy>=0&&s.undoRy<=1)?s.undoRy:null};
   }catch(e){}
-  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,confirmDelete:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fMonths:[],fTypes:[],fActTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null,undoRx:null,undoRy:null};
+  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fMonths:[],fTypes:[],fActTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null,undoRx:null,undoRy:null};
 }
 let ui=loadUi();
 // 日间配色统一为樱花粉：本机保存过的旧浅色主题一律迁移（夜间深色主题不受影响）
@@ -1522,8 +1521,12 @@ try{
   }
 }catch(e){}
 function saveUi(){ try{ localStorage.setItem(UI_KEY,JSON.stringify(ui)); }catch(e){} }
-// 删除前的二次确认：默认关闭（靠撤回兜底），设置里勾选后所有删除路径统一走这里
-function askDelete(msg){ return !ui.confirmDelete || window.confirm(msg); }
+// 删除前的二次确认：读全站设置（右上角「更多设置」里切换，公共层 cos_settings_v1）
+// 默认关闭靠撤回兜底；新页面只要引 common.js + pwa.js 即有同一开关
+function askDelete(msg){
+  const on=!!(window.Cal&&typeof Cal.getSetting==="function"&&Cal.getSetting("confirmDelete",false)===true);
+  return !on || window.confirm(msg);
+}
 // ===== 外观 / 主题定制 =====
 const DEF_THEME={accent:"#e91e63",bg:"#fff0f5",pend:"#eef1f5",span:"#f3e8ff",ev:["#fee2e2","#fef3c7","#dbeafe","#d1fae5","#ede9fe","#fce7f3","#e0f2fe"]};
 /* 已停用 2026-12-03：外观设置面板无入口，预设主题保留备恢复
@@ -1675,7 +1678,6 @@ function applyUi(){
   if(!sidePanel) return;
   document.body.classList.toggle("hide-note",!!ui.hideNote);
   const hnc=document.getElementById("hideNoteChk"); if(hnc) hnc.checked=!!ui.hideNote;
-  const cdc=document.getElementById("confirmDeleteChk"); if(cdc) cdc.checked=!!ui.confirmDelete;
   const wide=window.innerWidth>=1040;
   if(wide) sidePanel.style.width=ui.w+"px"; else sidePanel.style.removeProperty("width");
   if(wide&&ui.h){ sidePanel.style.height=ui.h+"px"; sidePanel.style.maxHeight="none"; }
@@ -4263,12 +4265,6 @@ autoJumpChk.addEventListener("change",()=>{ ui.autoJump=autoJumpChk.checked; sav
 const hideNoteChk=document.getElementById("hideNoteChk");
 hideNoteChk.checked=!!ui.hideNote;
 hideNoteChk.addEventListener("change",()=>{ ui.hideNote=hideNoteChk.checked; saveUi(); applyUi(); });
-// 二次确认（防止误删）：默认不勾选，勾选后删除活动前统一弹确认
-const confirmDeleteChk=document.getElementById("confirmDeleteChk");
-if(confirmDeleteChk){
-  confirmDeleteChk.checked=!!ui.confirmDelete;
-  confirmDeleteChk.addEventListener("change",()=>{ ui.confirmDelete=confirmDeleteChk.checked; saveUi(); });
-}
 // 记住滚动位置（页面滚动 + 清单内部滚动），刷新或载入存档后回到原位
 let scrollSaveTimer=null;
 function scheduleScrollSave(){

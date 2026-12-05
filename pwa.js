@@ -5,15 +5,18 @@
  *   本站依赖 Supabase / 高德，离线用不了；sw.js 故意零缓存，避免发版后
  *   用户长期拿到旧页面（连 Ctrl+F5 都刷不掉）。
  *
- * ── 「⋯ 更多」菜单 ──
- *   原按钮从界面移除、DOM 保留并隐藏：三页的既有事件绑定都挂在原节点上，
+ * ── 「更多设置」菜单 ──
+ *   三页右上角常驻一个文字按钮「更多设置」（桌面/手机都显示）。
+ *   全站开关「二次确认（防止误删）」永远在第一项，读写 common.js 的
+ *   cos_settings_v1，三页共用；新页面只要引 common.js + pwa.js 即自动获得。
+ *   其余菜单项来自原按钮（DOM 保留并隐藏）：既有事件绑定在原节点上，
  *   真删会连带坏掉。菜单项点击时 .click() 原按钮，文案每次打开现读，
  *   所以「隐藏↔显示」会跟着状态变；布局项文案固定「切换布局」。点完自动关菜单。
  *   日历：切换布局、一列/二列（互斥只显示能切的那个）、隐藏日历/清单
- *        （沿用原互斥）、导出/导入/清空(红)、加到主屏（仅手机 + 手机版布局）。
+ *        （沿用原互斥）、导出/导入/清空(红)。
  *   手机端日历：省掉一列/二列、隐藏日历/清单（手机版固定单列 + 抽屉清单，
  *        那两组按钮本来就被 CSS 隐藏，放菜单里点了也没效果）。
- *   首页 / 地图：只有「加到主屏」，桌面浏览器整页无菜单项时 ⋯ 也不显示。
+ *   首页 / 地图：除全站开关外只有手机端「加到主屏」（桌面不给）。
  *
  * ── 主屏入口显示条件 ──
  *   只在「手机设备 + 手机版布局」给入口：桌面浏览器打开（非触屏）不给，
@@ -117,7 +120,7 @@
       '.pwa-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%) translateY(8px);z-index:2700;background:rgba(15,23,42,.93);color:#fff;font-size:13px;line-height:1.5;padding:10px 16px;border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.3);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;max-width:min(86vw,420px);text-align:center}',
       '.pwa-toast.on{opacity:1;transform:translateX(-50%) translateY(0)}',
       /* 更多菜单：小号按钮 + 绝对定位面板，不抢主按钮视觉 */
-      '#moreBtn{padding:5px 9px;font-size:15px;line-height:1;min-height:0;font-weight:600;letter-spacing:1px;opacity:.8;white-space:nowrap}',
+      '#moreBtn{padding:5px 8px;font-size:12px;line-height:1;min-height:0;font-weight:500;letter-spacing:0;opacity:.8;white-space:nowrap}',
       '#moreBtn:hover{opacity:1}',
       '.pwa-more{position:fixed;z-index:2500;min-width:150px;max-width:min(88vw,240px);background:#fff;color:#334155;border:1px solid #e2e8f0;border-radius:11px;box-shadow:0 14px 40px rgba(15,23,42,.22);padding:6px;font-size:13px;line-height:1.4;max-height:70vh;overflow:auto}',
       '.pwa-more[hidden]{display:none}',
@@ -269,10 +272,25 @@
   /* ───────── 三、更多菜单 ───────── */
   function $(id) { return document.getElementById(id); }
 
+  // 全站设置：放在公共层 cos_settings_v1，所有页面共用；以后新页面引 common.js + pwa.js 即有
+  function confirmDeleteOn() {
+    try { return !!(window.Cal && typeof Cal.getSetting === 'function' && Cal.getSetting('confirmDelete', false) === true); }
+    catch (e) { return false; }
+  }
+  function toggleConfirmDelete() {
+    if (!(window.Cal && typeof Cal.setSetting === 'function')) return;
+    Cal.setSetting('confirmDelete', !confirmDeleteOn());
+  }
+  var SETTING_LABEL = function () {
+    return (confirmDeleteOn() ? '☑ ' : '☐ ') + '二次确认（防止误删）';
+  };
+
   // 菜单项来源：原按钮（DOM 保留但隐藏）。文案现读，状态现判。
-  // { id, label, danger?, sep? }；id='__pwa__' 走主屏逻辑。
+  // { id, label, danger?, sep? }；id='__pwa__' 走主屏逻辑，id='__confirm__' 切全站设置。
   function menuItems() {
-    var items = [];
+    // 全站设置项：三页都有（桌面也显示），顺序固定在最前
+    var items = [{ id: '__confirm__', label: SETTING_LABEL() }];
+    items.push({ sep: true });
     if (APP.kind === 'cal') {
       var mb = $('mobileBtn');
       if (mb) items.push({ id: 'mobileBtn', label: mb.textContent || '切换布局' });
@@ -335,6 +353,11 @@
         var target = el.getAttribute('data-target');
         closeMenu();                       // 点完立刻收起
         if (target === '__pwa__') { onPwaClick(); return; }
+        if (target === '__confirm__') {
+          toggleConfirmDelete();
+          toast(confirmDeleteOn() ? '已开启二次确认（删除前先问一句）' : '已关闭二次确认（点一下直接删，可撤回）');
+          return;
+        }
         var orig = $(target);
         if (orig) orig.click();
       });
@@ -351,8 +374,7 @@
   function mountMenu() {
     var btn = $('moreBtn');
     if (!btn) return;
-    // 首页/地图在桌面无任何菜单项：连 ⋯ 一起隐藏，免得点开空菜单
-    if (!menuItems().length) { btn.hidden = true; return; }
+    // 三页都常驻「更多设置」：里面有全站二次确认开关，桌面也显示（主屏入口仍只给手机）
     btn.hidden = false;
     btn.addEventListener('click', function (e) {
       e.stopPropagation();

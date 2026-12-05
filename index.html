@@ -18,14 +18,17 @@
 <style>
 :root{
   --bg:#fff0f5; --panel:#ffffff; --text:#4a2c3a; --sub:#7a5060; --line:#f0c4d4;
-  --brand:#e91e63; --brand2:#f06292; --danger:#e11d48; --ok:#16a34a;
+  --brand:#e91e63; --brand2:#f06292; --brand-strong:#ad1457; --danger:#e11d48; --ok:#16a34a;
+  --input-bg:#ffffff;
   --shadow:0 8px 30px rgba(233,30,99,.09);
 }
 html[data-theme="dark"]{
   --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --sub:#94a3b8; --line:#475569;
-  --brand:#60a5fa; --brand2:#93c5fd; --danger:#fb7185; --ok:#4ade80;
+  --brand:#60a5fa; --brand2:#93c5fd; --brand-strong:#93c5fd; --danger:#fb7185; --ok:#4ade80;
+  --input-bg:#0f172a;
   --shadow:0 8px 30px rgba(0,0,0,.35);
 }
+html[data-theme="dark"] .btn.primary,html[data-theme="dark"] .btn.primary:hover,html[data-theme="dark"] .tabs button.on,html[data-theme="dark"] .btn.danger,html[data-theme="dark"] .btn.danger:hover{color:#0b1220}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;min-height:100%}
 body{
@@ -39,7 +42,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .brand .logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-size:11px;font-weight:800;letter-spacing:.3px}
 .head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .btn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;padding:9px 14px;font-size:14px;cursor:pointer;transition:.15s;font-family:inherit}
-.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn:hover{border-color:var(--brand);color:var(--brand-strong)}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn.primary:hover{background:var(--brand2);border-color:var(--brand2);color:#fff}
 .btn.ghost{background:transparent}
@@ -74,13 +77,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .modal .sub{color:var(--sub);font-size:13px;margin:0 0 18px}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:13px;color:var(--sub);margin-bottom:5px}
-.field input,.field select{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:9px;padding:10px 11px;font-size:14px;font-family:inherit}
+.field input,.field select{width:100%;border:1px solid var(--line);background:var(--input-bg);color:var(--text);border-radius:9px;padding:10px 11px;font-size:14px;font-family:inherit}
 .tabs{display:flex;gap:6px;margin-bottom:16px}
 .tabs button{flex:1;border:1px solid var(--line);background:transparent;color:var(--sub);border-radius:9px;padding:8px;font-size:14px;cursor:pointer}
 .tabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .msg{min-height:18px;font-size:13px;margin:8px 0;color:var(--danger)}
 .msg.ok{color:var(--ok)}
-.link{background:none;border:0;color:var(--brand);font-size:13px;cursor:pointer;padding:0;text-decoration:underline;font-family:inherit}
+.link{background:none;border:0;color:var(--brand-strong);font-size:13px;cursor:pointer;padding:0;text-decoration:underline;font-family:inherit}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .row .nm{font-size:14px}

@@ -976,8 +976,9 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
   <div class="de-alarm-row" id="deAlarmBox">
     <span class="de-colors-label">提醒</span>
     <div class="de-alarm-blk">
-      <label class="de-alarm-on"><input type="checkbox" id="deAlarmOnceOn">提前提醒</label>
-      <div class="de-alarm-fields"><span>提前</span><input type="number" class="de-num" id="deAlarmD" min="0" max="365" value="0"><span>天</span><input type="number" class="de-num" id="deAlarmH" min="0" max="23" value="0"><span>小时</span></div>
+      <label class="de-alarm-on"><input type="checkbox" id="deAlarmOnceOn">一次性提醒</label>
+      <div class="de-alarm-fields" id="deAlarmOnceDone"><span>提前</span><input type="number" class="de-num" id="deAlarmD" min="0" max="365" value="0"><span>天</span><input type="number" class="de-num" id="deAlarmH" min="0" max="23" value="0"><span>小时</span></div>
+      <div class="de-alarm-fields" id="deAlarmOncePend" hidden><span>在</span><input type="date" id="deAlarmDate"><span>日</span><input type="number" class="de-num" id="deAlarmPH" min="0" max="23" value="9"><span>时提醒</span></div>
       <div class="de-alarm-preview" id="deAlarmOncePreview"></div>
     </div>
     <div class="de-alarm-blk">
@@ -986,7 +987,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
       <div class="de-alarm-preview" id="deAlarmRepeatPreview"></div>
     </div>
     <div class="de-alarm-summary" id="deAlarmSummary"></div>
-    <div class="de-alarm-hint">提醒时显示这条活动的备注内容；没写备注只显示活动名。</div>
+    <div class="de-alarm-hint">提醒时和活动一样显示名称与备注；待定活动可设指定日期或循环提醒，定下日期后提醒保留。</div>
   </div>
   <div class="ep-err" id="deErr"></div>
   <div class="qa-actions">
@@ -2049,35 +2050,7 @@ document.getElementById("mobileSideBtn").addEventListener("click",()=>{
 document.getElementById("mobileMask").addEventListener("click",closeDrawer);
 document.getElementById("drawerClose").addEventListener("click",closeDrawer);
 document.getElementById("drawerArrow").addEventListener("click",e=>{ e.stopPropagation(); closeDrawer(); });
-// 右滑关闭抽屉：从抽屉内部向右滑超过阈值即收起清单、露出日历。
-// touch-action:pan-y + overscroll-behavior:contain 抑制横向手势传导给浏览器的后退；
-// iPhone 从屏幕最左边缘的系统返回手势网页拦不住，靠上面的关闭箭头/遮罩兜底。
-(function(){
-  const drawer=document.querySelector(".sidebar");
-  if(!drawer) return;
-  let sx=0, sy=0, tracking=false, horiz=false;
-  const TH=60;   // 右滑超过 60px 才算关闭，避免点击误触
-  drawer.addEventListener("touchstart",function(e){
-    if(!document.body.classList.contains("sideOpen")) return;
-    if(e.touches.length!==1){ tracking=false; return; }
-    sx=e.touches[0].clientX; sy=e.touches[0].clientY;
-    tracking=true; horiz=false;
-  },{passive:true});
-  drawer.addEventListener("touchmove",function(e){
-    if(!tracking||e.touches.length!==1) return;
-    const dx=e.touches[0].clientX-sx, dy=e.touches[0].clientY-sy;
-    // 水平位移明显大于垂直位移才算横向手势；否则交给抽屉自身纵向滚动
-    if(!horiz && Math.abs(dx)>12 && Math.abs(dx)>Math.abs(dy)*1.4) horiz=true;
-  },{passive:true});
-  drawer.addEventListener("touchend",function(e){
-    if(!tracking) return;
-    tracking=false;
-    if(!horiz) return;
-    const dx=(e.changedTouches[0].clientX||sx)-sx;
-    if(dx>TH) closeDrawer();   // 向右滑（正方向）关闭
-  },{passive:true});
-  drawer.addEventListener("touchcancel",function(){ tracking=false; },{passive:true});
-})();
+// 抽屉滑动关闭已统一由公共层 common.js 的左右滑逐层返回处理（含左滑+右滑、关完不误跳首页）
 // ===== 清单悬浮球：可自由拖动，贴左右边时半隐藏 =====
 let fabDragP=null, fabMoved=false;
 function placeFab(){
@@ -2780,7 +2753,7 @@ function itemBand(it,i,cls){
   const starBtn=inSide&&!batchMode?`<button class="star-p${it.star?" on":""}" data-star-p="${i}" title="${it.star?"取消标星":"标星"}">${it.star?"★":"☆"}</button>`:"";
   const out=inSide&&itemOutRange(it);
   const outTag=out?'<span class="out-tag">范围外</span>':'';
-  return `<div class="pband ${p?"span-band":""} ${cls||""}${it.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="pending:${i}" data-pidx="${i}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${p?"时段 "+esc(p.label):"所有月份"}">${box}${starBtn}${tag}<span class="ptext">${typeInlineHtml(it.types)}${esc(it.text)}${noteTag(it.note)}</span>${outTag}${ops}<span class="handle">⠿</span></div>`;
+  return `<div class="pband ${p?"span-band":""} ${cls||""}${it.star?" starred":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="pending:${i}" data-pidx="${i}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${p?"时段 "+esc(p.label):"所有月份"}">${box}${starBtn}${tag}<span class="ptext">${typeInlineHtml(it.types)}${esc(it.text)}${normalizeAlarm(it.alarm)?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':''}${noteTag(it.note)}</span>${outTag}${ops}<span class="handle">⠿</span></div>`;
 }
 function _dayVal(dk){const p=dk.split("-").map(Number);return Date.UTC(p[0],p[1]-1,p[2])/86400000;}
 function _dkMonth(dk){const p=String(dk).split("-");return (+p[0])+"-"+p[1];}
@@ -2896,6 +2869,7 @@ function noteTag(note){
 }
 // 取组内备注：优先用户活动(moved)的 note，其次内置节日的 baseNote
 function groupNote(g){
+  if(g.pendingItem) return g.pendingItem.note||"";
   const ids=new Set(g.ids||[]);
   for(const dk of Object.keys(state.moved)){
     for(const it of (state.moved[dk]||[])) if(ids.has(it.id)&&it.note) return it.note;
@@ -2913,10 +2887,15 @@ function setGroupNote(g,note){
   (g.baseKeys||[]).forEach(bk=>{ if(note) state.baseNote[bk]=note; else delete state.baseNote[bk]; });
 }
 // ===== 闹钟：提前一次 + 固定日期循环，两种可并存，按「同名+相邻日期」成组读写 =====
-// 结构 {once:{d,h}|null, repeat:{from:'YYYY-MM-DD',every:N,unit:'day|week|month'}|null}
-// 老数据 {d,h} 自动认作 once；存 moved 的 it.alarm / 内置节日 state.baseAlarm[bk]
+// 结构 {once:{d,h}|{date,h}|null, repeat:{from:'YYYY-MM-DD',every:N,unit:'day|week|month'}|null}
+// 老数据 {d,h} 认作相对提前；待定活动用 {date,h} 指定日期（无基准日）；存 moved/items 的 it.alarm / 内置节日 state.baseAlarm[bk]
 function normOnce(a){
   if(!a) return null;
+  const date=String(a.date||"");
+  if(/^\d{4}-\d{2}-\d{2}$/.test(date)){
+    const h=Math.max(0,Math.min(23,parseInt(a.h,10)||0));
+    return {date:date,h:h};
+  }
   const d=Math.max(0,parseInt(a.d,10)||0), h=Math.max(0,parseInt(a.h,10)||0);
   return (d||h)?{d:d,h:h}:null;
 }
@@ -2936,6 +2915,7 @@ function normalizeAlarm(a){
   return legacy?{once:legacy,repeat:null}:null;
 }
 function groupAlarm(g){
+  if(g.pendingItem) return normalizeAlarm(g.pendingItem.alarm);
   const ids=new Set(g.ids||[]);
   for(const dk of Object.keys(state.moved)){
     for(const it of (state.moved[dk]||[])) if(ids.has(it.id)&&it.alarm){ const a=normalizeAlarm(it.alarm); if(a) return a; }
@@ -2945,6 +2925,7 @@ function groupAlarm(g){
 }
 function setGroupAlarm(g,a){
   const val=normalizeAlarm(a);
+  if(g.pendingItem){ if(val) g.pendingItem.alarm=JSON.parse(JSON.stringify(val)); else delete g.pendingItem.alarm; return; }
   const ids=new Set(g.ids||[]);
   Object.keys(state.moved).forEach(dk=>(state.moved[dk]||[]).forEach(it=>{
     if(ids.has(it.id)){ if(val) it.alarm=JSON.parse(JSON.stringify(val)); else delete it.alarm; }
@@ -2955,15 +2936,20 @@ function setGroupAlarm(g,a){
   });
 }
 function hasActiveAlarm(g){ const a=groupAlarm(g); return !!(a&&(a.once||a.repeat)); }
-// 提醒时点（北京时间分钟序列）：开始日 00:00 往前扣 d 天 h 小时
+// 提醒时点（北京时间分钟序列）：相对=开始日 00:00 往前扣 d 天 h 小时；指定日期=当天 00:00 加 h 小时
 function alarmOnceDueMin(g,a){
   const o=normOnce(a); if(!o) return null;
+  if(o.date){
+    const p=o.date.split("-").map(Number);
+    return daySerial(p[0],p[1],p[2])*1440+o.h*60;
+  }
   const first=g.dks[0].split("-").map(Number);
   const start=daySerial(first[0],first[1],first[2])*1440;
   return start-(o.d*1440+o.h*60);
 }
 function alarmOnceDesc(o){
   o=normOnce(o); if(!o) return "";
+  if(o.date) return "指定 "+o.date+" "+String(o.h).padStart(2,"0")+":00（一次性）";
   const parts=[]; if(o.d) parts.push(o.d+" 天"); if(o.h) parts.push(o.h+" 小时");
   return "提前 "+parts.join(" ")+"（一次性）";
 }
@@ -2981,7 +2967,17 @@ function saveAlarmFired(o){ try{ localStorage.setItem(ALARM_FIRED_KEY,JSON.strin
 // 提前提醒沿用老指纹（老已弹记录继续有效）；循环指纹与活动日期/备注无关，改起始日或间隔才重置
 function alarmFingerprint(g,a){
   const o=normOnce(a)||{d:0,h:0};
-  return g.dks[0]+"|"+g.text+"|"+(o.d||0)+"d"+(o.h||0)+"h";
+  return g.dks[0]+"|"+g.text+"|"+(o.date?o.date+"@":"")+(o.d||0)+"d"+(o.h||0)+"h";
+}
+// 待定活动的虚拟组：无确定日期，按提醒日期充当 dks[0]，复用现有检查/弹窗逻辑
+function pendingAlarmGroups(){
+  const out=[];
+  (state.items||[]).forEach((it,i)=>{
+    const a=normalizeAlarm(it.alarm); if(!a||!(a.once||a.repeat)) return;
+    const dk=(a.once&&a.once.date)||(a.repeat&&a.repeat.from)||dkey(bjNow().y,bjNow().m,bjNow().d);
+    out.push({key:"pending:"+i,text:it.text||"",dks:[dk],ids:[],baseKeys:[],ended:false,pendingItem:it});
+  });
+  return out;
 }
 // 兼容旧调用：任一模式到点即算到点
 function alarmIsDue(g){ return alarmHits(g).length>0; }
@@ -3032,7 +3028,8 @@ function alarmHits(g){
     if(due!==null){
       const b=bjNow(), nowMin=daySerial(b.y,b.m,b.d)*1440+b.hh*60+b.mm;
       const start=dkSerial(g.dks[0])*1440;
-      if(nowMin>=due&&nowMin<start) out.push({type:"once",fp:alarmFingerprint(g,a.once),desc:alarmOnceDesc(a.once)});
+      const absolute=!!(normOnce(a.once)&&normOnce(a.once).date);
+      if(nowMin>=due&&(absolute||nowMin<start)) out.push({type:"once",fp:alarmFingerprint(g,a.once),desc:alarmOnceDesc(a.once)});
     }
   }
   if(a.repeat&&alarmRepeatEnabled(g)){
@@ -3045,7 +3042,7 @@ function alarmHits(g){
 let alarmDueCache=[];
 function checkAlarms(){
   const fired=loadAlarmFired(), due=[];
-  collectDoneGroups().forEach(g=>{
+  collectDoneGroups().concat(pendingAlarmGroups()).forEach(g=>{
     const hits=alarmHits(g).filter(h=>!fired[h.fp]);
     if(hits.length) due.push({g:g,hits:hits});
   });
@@ -3068,7 +3065,7 @@ document.getElementById("alarmList").addEventListener("click",e=>{
   const btn=e.target.closest("[data-alarm-stop]"); if(!btn) return;
   const parts=btn.dataset.alarmStop.split("|"), x=alarmDueCache[+parts[0]], mode=parts[1];
   if(!x) return;
-  const g=findDoneGroup(x.g.key); if(!g) return;
+  const g=findDoneGroup(x.g.key)||pendingAlarmGroups().find(q=>q.key===x.g.key); if(!g) return;
   pushHistory();
   const cur=groupAlarm(g)||{once:null,repeat:null};
   setGroupAlarm(g,{once:mode==="once"?null:cur.once,repeat:mode==="repeat"?null:cur.repeat});
@@ -3189,7 +3186,11 @@ function setEvMode(m){
   const sr=document.getElementById("deStarBtn");
   if(sr) sr.hidden=(m!=="date"||!deCtx||deCtx.src!=="done");
   const ab=document.getElementById("deAlarmBox");
-  if(ab) ab.hidden=(m!=="date"||!deCtx||deCtx.src!=="done");
+  if(ab) ab.hidden=(!deCtx||(deCtx.src!=="done"&&deCtx.src!=="pend"));
+  const pd=!!(deCtx&&deCtx.src==="pend");
+  const od=document.getElementById("deAlarmOnceDone"), op=document.getElementById("deAlarmOncePend");
+  if(od) od.hidden=pd;
+  if(op) op.hidden=!pd;
   document.getElementById("deErr").textContent="";
   updateAlarmPreview();
 }
@@ -3198,8 +3199,9 @@ function updateAlarmPreview(){
   const get=id=>document.getElementById(id);
   if(!get("deAlarmBox")||get("deAlarmBox").hidden) return;
   const g=(deCtx&&deCtx.src==="done")?findDoneGroup(deCtx.key):null;
+  const isPend=!!(deCtx&&deCtx.src==="pend");
   const onceOn=get("deAlarmOnceOn").checked, repOn=get("deAlarmRepeatOn").checked;
-  const once=onceOn?normOnce({d:get("deAlarmD").value,h:get("deAlarmH").value}):null;
+  const once=onceOn?(isPend?normOnce({date:get("deAlarmDate").value,h:get("deAlarmPH").value}):normOnce({d:get("deAlarmD").value,h:get("deAlarmH").value})):null;
   const rep=repOn?normRepeat({from:get("deAlarmFrom").value,every:get("deAlarmEvery").value,unit:get("deAlarmUnit").value}):null;
   if(once){
     let txt="";
@@ -3222,19 +3224,20 @@ function updateAlarmPreview(){
   }else get("deAlarmRepeatPreview").textContent="";
   get("deAlarmSummary").textContent=(once||rep)?"":"还没设置提醒";
 }
-["deAlarmOnceOn","deAlarmD","deAlarmH","deAlarmRepeatOn","deAlarmFrom","deAlarmEvery","deAlarmUnit"].forEach(id=>{
+["deAlarmOnceOn","deAlarmD","deAlarmH","deAlarmDate","deAlarmPH","deAlarmRepeatOn","deAlarmFrom","deAlarmEvery","deAlarmUnit"].forEach(id=>{
   const el=document.getElementById(id);
   if(el){ el.addEventListener("input",updateAlarmPreview); el.addEventListener("change",updateAlarmPreview); }
 });
-// 读取编辑面板里的提醒配置；不在已定活动的日期模式下视为不适用
+// 读取编辑面板里的提醒配置；已定(日期模式)与待定活动都可设
 function readAlarmCfg(){
   const get=id=>document.getElementById(id);
-  if(get("deAlarmBox").hidden||!deCtx||deCtx.src!=="done") return {applicable:false,cfg:null,error:""};
+  if(get("deAlarmBox").hidden||!deCtx||(deCtx.src!=="done"&&deCtx.src!=="pend")) return {applicable:false,cfg:null,error:""};
+  const isPend=deCtx.src==="pend";
   const onceOn=get("deAlarmOnceOn").checked, repOn=get("deAlarmRepeatOn").checked;
   let once=null, repeat=null;
   if(onceOn){
-    once=normOnce({d:get("deAlarmD").value,h:get("deAlarmH").value});
-    if(!once) return {applicable:true,cfg:null,error:"提前提醒至少填 1 天或 1 小时"};
+    once=isPend?normOnce({date:get("deAlarmDate").value,h:get("deAlarmPH").value}):normOnce({d:get("deAlarmD").value,h:get("deAlarmH").value});
+    if(!once) return {applicable:true,cfg:null,error:isPend?"一次性提醒请选择日期":"提前提醒至少填 1 天或 1 小时"};
   }
   if(repOn){
     repeat=normRepeat({from:get("deAlarmFrom").value,every:get("deAlarmEvery").value,unit:get("deAlarmUnit").value});
@@ -3279,6 +3282,14 @@ function openEvEditPend(i, el){
   fillDeDate(startDk);
   document.getElementById("deDays").value=1;
   setTypeSel("de",it.types||[]);
+  const pa=normalizeAlarm(it.alarm)||{once:null,repeat:null};
+  document.getElementById("deAlarmOnceOn").checked=!!pa.once;
+  document.getElementById("deAlarmDate").value=(pa.once&&pa.once.date)||startDk;
+  document.getElementById("deAlarmPH").value=pa.once?pa.once.h:9;
+  document.getElementById("deAlarmRepeatOn").checked=!!pa.repeat;
+  document.getElementById("deAlarmFrom").value=(pa.repeat&&pa.repeat.from)||startDk;
+  document.getElementById("deAlarmEvery").value=pa.repeat?pa.repeat.every:3;
+  document.getElementById("deAlarmUnit").value=pa.repeat?pa.repeat.unit:"day";
   if(it.period){ fillPeriodPick("de", it.period); setEvMode("month"); }
   else { setEvMode("none"); }
   showDoneEdit(el);
@@ -3301,11 +3312,12 @@ function confirmDoneEdit(){
   if(alarmInfo.error){ err.textContent=alarmInfo.error; return; }
   const writePendNote=it=>{ if(it){ if(note) it.note=note; else delete it.note; } };
   const writePendTypes=it=>{ if(it){ if(tps.length) it.types=tps.slice(); else delete it.types; } };
+  const writePendAlarm=it=>{ if(it&&alarmInfo.applicable){ if(alarmInfo.cfg) it.alarm=JSON.parse(JSON.stringify(alarmInfo.cfg)); else delete it.alarm; } };
   if(evMode==="none"){
     pushHistory();
     if(c.src==="pend"){
       const it=state.items[c.idx];
-      if(it){ it.text=name; it.period=null; writePendNote(it); writePendTypes(it); }
+      if(it){ it.text=name; it.period=null; writePendNote(it); writePendTypes(it); writePendAlarm(it); }
     }else{
       evRemoveSource(c);
       state.items.push(Object.assign({text:name,period:null}, tps.length?{types:tps.slice()}:{}, note?{note:note}:{}));
@@ -3316,7 +3328,7 @@ function confirmDoneEdit(){
     pushHistory();
     if(c.src==="pend"){
       const it=state.items[c.idx];
-      if(it){ it.text=name; it.period=r.period; writePendNote(it); writePendTypes(it); }
+      if(it){ it.text=name; it.period=r.period; writePendNote(it); writePendTypes(it); writePendAlarm(it); }
     }else{
       evRemoveSource(c);
       state.items.push(Object.assign({text:name,period:r.period}, tps.length?{types:tps.slice()}:{}, note?{note:note}:{}));
@@ -3678,7 +3690,10 @@ function performDrop(z,d){
         pushHistory();
         const it=state.items.splice(idx,1)[0];
         placeMove(dk, it.text, "moved", 1, null, null, null, it.types);
-        if(it.note){ const gg=collectDoneGroups().find(x=>x.text===it.text&&x.dks.indexOf(dk)>=0); if(gg) setGroupNote(gg,it.note); }
+        if(it.note||it.alarm){
+          const gg=collectDoneGroups().find(x=>x.text===it.text&&x.dks.indexOf(dk)>=0);
+          if(gg){ if(it.note) setGroupNote(gg,it.note); if(it.alarm) setGroupAlarm(gg,it.alarm); }
+        }
       }
     }else if(d.type==="base"){
       const ev=(BASE_EVENTS[d.a]||[])[d.b];
@@ -4431,6 +4446,32 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&e.target.id==="saveName"){ doSave(); return; }
   if(e.key==="Enter"&&e.target.id==="newName"){ if(addFromForm()) closePendPick(); }
 });
+// 手机左右滑逐层返回：复用各面板的关闭函数，保证清理逻辑不丢
+if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
+  const show=id=>{ const el=document.getElementById(id); return el&&!el.hidden; };
+  if(show("doneEdit")){ closeDoneEdit(); return true; }
+  if(show("quickAdd")){ closeQuickAdd(); return true; }
+  if(show("pendMask")){ closePendPick(); return true; }
+  if(show("alarmMask")){ closeAlarms(); return true; }
+  if(show("importMask")){ closeImportModal(); return true; }
+  if(show("copyMask")){ closeCopyModal(); return true; }
+  if(show("exportMask")){ closeExportModal(); return true; }
+  if(show("typeMask")){ closeTypeMask(); return true; }
+  if(show("fMonthPanel")||show("fTypePanel")||show("sortPanel")){ closeFilterPanels(); return true; }
+  if(show("sideHint")){ closeSideHint(); return true; }
+  if(show("sideFmt")){ closeSideFmt(); return true; }
+  if(show("resetMask")){ closeResetConfirm(); return true; }
+  if(show("impMask2")){ closeImportConfirm2(); return true; }
+  if(show("starMask")){ closeStarClearConfirm(); return true; }
+  if(show("saveDelMask")){ closeSaveDelConfirm(); return true; }
+  if(show("saveMask")){ closeSaveModal(); return true; }
+  if(show("conflictMask")){ closeConflict(); return true; }
+  if(show("logMask")){ closeLogModal(); return true; }
+  if(show("themeMask")){ closeTheme(); return true; }
+  if(document.body.classList.contains("sideOpen")){ closeDrawer(); return true; }
+  return false;
+});
+if(window.Cal) Cal.swipeBackHome=true; // 关完所有层后回工具集首页
 // 多选筛选：按钮开关面板，勾选即时生效
 document.getElementById("fMonthBtn").addEventListener("click",e=>{ e.stopPropagation(); toggleFilterPanel("month"); });
 document.getElementById("fTypeBtn").addEventListener("click",e=>{ e.stopPropagation(); toggleFilterPanel("type"); });

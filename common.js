@@ -648,8 +648,11 @@
     const input = document.getElementById('clInput');
     document.getElementById('clUnlock').onclick = doUnlock;
     document.getElementById('clPwd').onclick = function () {
-      clMsg('已退出登录，请用账号密码重新登录解锁');
-      logoutKeepData().then(function () { setTimeout(function () { location.reload(); }, 300); });
+      // 解除本机锁标记（保留 PIN 配置与本机数据），退出登录后直接回首页登录框
+      // 不清 LOCK_KEY 会导致刷新后锁屏再次盖住登录框，用户卡在「PIN 失效/再点又刷新」的死循环
+      lsDel(LOCK_KEY);
+      hideLock();
+      logoutKeepData().then(function () { location.replace('/?login=1'); });
     };
     input.addEventListener('input', function () {
       clMsg('');

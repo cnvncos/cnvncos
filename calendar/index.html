@@ -5164,9 +5164,10 @@ function markParseApplied(r){
 
 // —— 解析日志管理页（仅管理员）——
 let logRows=[], logOffset=0, logDone=false, logOpenDetail=new Set();
+function logAdminUiOn(){ return isLogAdmin() && !!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive()); }
 function updateLogAdminBtn(){
   const b=document.getElementById("accLogBtn");
-  if(b) b.hidden=!isLogAdmin();
+  if(b) b.hidden=!logAdminUiOn();
 }
 // 视图切换：users=账号列表 / detail=某用户记录 / logs=全部日志
 function devShowView(v){
@@ -5178,12 +5179,12 @@ function devShowView(v){
 }
 function openLogModal(){
   // 卡顿修复：先立即弹窗，再异步向后端校验权限；校验期间不显示任何敏感内容。
-  if(!isLogAdmin()) return; // 入口按钮本就按 isLogAdmin 显隐，这里只做基本拦截
+  if(!logAdminUiOn()) return; // 入口按钮默认隐藏；只有管理员模式开启后才允许打开
   document.getElementById("logMask").hidden=false;
   devShowView("users");
   // 权限后台刷新：失败会自动收回入口并关闭（见 refreshLogAdmin 的回调）
   refreshLogAdmin(true).then(()=>{
-    if(!isLogAdmin()){ closeLogModal(); return; }
+    if(!logAdminUiOn()){ closeLogModal(); return; }
     loadUsers();
     loadTokenStats();
   });
@@ -5454,8 +5455,8 @@ function renderLogs(){
 function updateAdminPanel(){
   const wrap=document.getElementById("adminManageWrap");
   if(!wrap) return;
-  wrap.hidden=!isLogOwner(); // 只有超级管理员看得到；判定来自后端
-  if(isLogOwner()) loadAdmins();
+  wrap.hidden=!(isLogOwner()&&logAdminUiOn()); // 只有超级管理员、且开启管理员模式才看得到
+  if(!wrap.hidden) loadAdmins();
 }
 async function loadAdmins(){
   if(!isLogOwner()) return;
@@ -7153,6 +7154,12 @@ document.getElementById("guestLoginBtn").addEventListener("click",openAccountMod
 document.getElementById("accCloseBtn").addEventListener("click",()=>{ document.getElementById("accountMask").hidden=true; });
 // 解析日志弹窗事件
 document.getElementById("accLogBtn").addEventListener("click",openLogModal);
+// 管理员模式由账号面板切换：关闭时立刻收起开发者功能和管理员面板
+window.addEventListener(Cal.ADMIN_MODE_EVENT,function(){
+  if(!Cal.adminModeActive()) closeLogModal();
+  updateLogAdminBtn();
+  updateAdminPanel();
+});
 document.getElementById("logCloseBtn").addEventListener("click",closeLogModal);
 document.getElementById("logMask").addEventListener("click",e=>{ if(e.target.id==="logMask") closeLogModal(); });
 document.getElementById("logRefreshBtn").addEventListener("click",()=>loadLogs(true));

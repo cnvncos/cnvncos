@@ -24,13 +24,13 @@
   --accent-soft:#fce4ec;--accent-line:#f0c4d4;--accent-faint:#fff5f8;
   --pend-bg:#eef1f5;--pend-bg-hover:#e2e8f0;--pend-bd:#94a3b8;--pend-fg:#555f6d;
   --span-bg:#f3e8ff;--span-bg-hover:#ede9fe;--span-bd:#d8b4fe;--span-bar:#a78bfa;--span-fg:#6d28d9;
-  --ev1-bg:#b91c1c;--ev1-fg:#ffffff;
-  --ev2-bg:#a16207;--ev2-fg:#ffffff;
-  --ev3-bg:#1d4ed8;--ev3-fg:#ffffff;
-  --ev4-bg:#15803d;--ev4-fg:#ffffff;
-  --ev5-bg:#6d28d9;--ev5-fg:#ffffff;
-  --ev6-bg:#be185d;--ev6-fg:#ffffff;
-  --ev7-bg:#0369a1;--ev7-fg:#ffffff;
+  --ev1-bg:#fee2e2;--ev1-fg:#991b1b;--ev1-bd:#dc2626;
+  --ev2-bg:#fef3c7;--ev2-fg:#92400e;--ev2-bd:#d97706;
+  --ev3-bg:#dbeafe;--ev3-fg:#1e40af;--ev3-bd:#2563eb;
+  --ev4-bg:#d1fae5;--ev4-fg:#065f46;--ev4-bd:#059669;
+  --ev5-bg:#ede9fe;--ev5-fg:#5b21b6;--ev5-bd:#7c3aed;
+  --ev6-bg:#fce7f3;--ev6-fg:#9d174d;--ev6-bd:#db2777;
+  --ev7-bg:#e0f2fe;--ev7-fg:#075985;--ev7-bd:#0284c7;
   --card-bg:#ffffff;
   --input-bg:#ffffff;
   --text-main:#4a2c3a;
@@ -470,17 +470,16 @@ body.cal1 .layout{justify-content:center}
 .cell.weekend .dnum{color:#dc2626}
 .chip{position:relative;display:block;font-size:14px;line-height:1.25;padding:1px 14px 12px 2px;border-radius:3px;margin-top:3px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;text-align:center;cursor:grab;max-height:112px;overflow:hidden}
 .chip:active{cursor:grabbing}
-html.dark .chip{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
 .del-chip{position:absolute;top:-1px;right:-1px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1;border:0;background:rgba(255,255,255,.75);color:#64748b;border-radius:4px;cursor:pointer;padding:0;opacity:.5}
 .chip:hover .del-chip{opacity:1}
 .del-chip:hover{background:#fff;color:#dc2626}
-.ev-red{background:var(--ev1-bg);color:var(--ev1-fg)}
-.ev-gold{background:var(--ev2-bg);color:var(--ev2-fg)}
-.ev-blue{background:var(--ev3-bg);color:var(--ev3-fg)}
-.ev-green{background:var(--ev4-bg);color:var(--ev4-fg)}
-.ev-purple{background:var(--ev5-bg);color:var(--ev5-fg)}
-.ev-pink{background:var(--ev6-bg);color:var(--ev6-fg)}
-.ev-sky{background:var(--ev7-bg);color:var(--ev7-fg)}
+.ev-red{background:var(--ev1-bg);color:var(--ev1-fg);box-shadow:inset 0 0 0 1px var(--ev1-bd)}
+.ev-gold{background:var(--ev2-bg);color:var(--ev2-fg);box-shadow:inset 0 0 0 1px var(--ev2-bd)}
+.ev-blue{background:var(--ev3-bg);color:var(--ev3-fg);box-shadow:inset 0 0 0 1px var(--ev3-bd)}
+.ev-green{background:var(--ev4-bg);color:var(--ev4-fg);box-shadow:inset 0 0 0 1px var(--ev4-bd)}
+.ev-purple{background:var(--ev5-bg);color:var(--ev5-fg);box-shadow:inset 0 0 0 1px var(--ev5-bd)}
+.ev-pink{background:var(--ev6-bg);color:var(--ev6-fg);box-shadow:inset 0 0 0 1px var(--ev6-bd)}
+.ev-sky{background:var(--ev7-bg);color:var(--ev7-fg);box-shadow:inset 0 0 0 1px var(--ev7-bd)}
 .chip.moved{font-weight:600}
 /* ===== 活动类型：格子/清单角标、筛选条、类型选择与类型管理 ===== */
 /* 角标横排贴在活动条右下，星标固定在右上；文字下方/右侧留白，不再压住活动名 */
@@ -1558,7 +1557,7 @@ function askDelete(msg){
   return !on || window.confirm(msg);
 }
 // ===== 外观 / 主题定制 =====
-const DEF_THEME={accent:"#e91e63",bg:"#fff0f5",pend:"#eef1f5",span:"#f3e8ff",ev:["#b91c1c","#a16207","#1d4ed8","#15803d","#6d28d9","#be185d","#0369a1"]};
+const DEF_THEME={accent:"#e91e63",bg:"#fff0f5",pend:"#eef1f5",span:"#f3e8ff",ev:["#fee2e2","#fef3c7","#dbeafe","#d1fae5","#ede9fe","#fce7f3","#e0f2fe"]};
 /* 已停用 2026-12-03：外观设置面板无入口，预设主题保留备恢复
 const THEME_PRESETS=[
   {name:"经典蓝",accent:"#3b82f6",bg:"#eef2f7",span:"#f3e8ff"},

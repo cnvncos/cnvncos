@@ -109,7 +109,7 @@
       '.pwa-card{width:100%;max-width:340px;background:#fff;color:#1e293b;border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.32);padding:20px 18px 14px;font-size:14px;line-height:1.6;text-align:left}',
       '.pwa-card h4{margin:0 0 8px;font-size:16px;font-weight:700;color:#0f172a}',
       '.pwa-card p{margin:0;color:#475569}',
-      '.pwa-card .pwa-tip{margin-top:10px;color:#94a3b8;font-size:12px;line-height:1.55}',
+      '.pwa-card .pwa-tip{margin-top:10px;color:#64748b;font-size:12px;line-height:1.55}',
       '.pwa-card ol{margin:10px 0 0;padding-left:20px;color:#475569}',
       '.pwa-card ol li{margin:6px 0}',
       '.pwa-acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}',

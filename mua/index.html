@@ -129,8 +129,10 @@ html[data-theme="dark"] .mkname span{background:rgba(30,41,59,.96);color:#e2e8f0
 .placePanel{margin-top:8px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;max-height:260px;overflow:auto}
 .placePanel[hidden]{display:none}
 .poiTip{font-size:11px;color:var(--sub);padding:0 2px 6px}
-.poiItem{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:7px 9px;margin-bottom:6px;cursor:pointer;font-family:inherit;transition:.15s}
+.poiRow{display:flex;align-items:stretch;gap:6px;margin-bottom:6px}
+.poiItem{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:7px 9px;cursor:pointer;font-family:inherit;transition:.15s}
 .poiItem:hover{border-color:var(--brand);background:rgba(233,30,99,.06)}
+.poiAdd{flex:0 0 auto;align-self:center;white-space:nowrap;font-size:12px;padding:5px 8px}
 .poiItem .pn{font-size:13px;font-weight:600}
 .poiItem .pa{font-size:11px;color:var(--sub)}
 .poiNone{font-size:12px;color:var(--sub);padding:4px 2px}
@@ -224,6 +226,8 @@ textarea{resize:vertical;min-height:56px}
 .loginwrap p{color:var(--sub);font-size:14px;line-height:1.6}
 .mask{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
 .mask[hidden]{display:none}
+/* 种类管理可从「新增标记」弹窗内打开，需要盖在 entryMask 之上 */
+#kindMgrMask{z-index:1100}
 .modal{background:var(--panel);border-radius:14px;width:100%;max-width:440px;padding:20px;box-shadow:var(--shadow);max-height:90vh;overflow:auto}
 .modal h3{margin:0 0 12px;font-size:17px}
 .mfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
@@ -323,7 +327,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
             <label class="mapchk" title="在地图上显示/隐藏标记（关闭后点、名字都不显示）"><input type="checkbox" id="markChk" checked> 标记</label>
           </div>
           <div class="mapempty" id="mapEmpty" hidden><span id="mapEmptyText"></span><button class="btn sm" id="mapRetryData" type="button">重试</button></div>
-          <div class="mappickbar" id="mapPickBar" hidden>正在新增常用地图：请在下方地图上点选中心位置（可先拖动/缩放调整视野）。<button class="btn sm" id="mapPickCancel" type="button" style="margin-left:8px">取消</button></div>
+          <div class="mappickbar" id="mapPickBar" hidden></div>
           <div class="mapwrap">
             <div id="map" role="application" aria-label="北京市中心城区在线地图"></div>
             <button class="fsbtn" id="exitFsBtn" type="button" title="退出全屏" aria-label="退出全屏">✕</button>
@@ -356,7 +360,6 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <select id="entrySort" aria-label="清单排序方式"><option value="created">最新添加</option><option value="plan">最近计划</option><option value="name">名称</option></select>
           <select id="areaFilter" aria-label="按地区筛选"><option value="">全部地区</option></select>
           <select id="kindFilter" aria-label="按种类筛选"><option value="">全部种类</option></select>
-          <button class="btn sm" id="kindMgrBtn" type="button" title="管理标记种类"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3.4 13.4a2 2 0 0 1-.6-1.4V4.6A1.6 1.6 0 0 1 4.4 3h7.4a2 2 0 0 1 1.4.6l7.4 7.4a2 2 0 0 1 0 2.4z"/><circle cx="7.8" cy="7.8" r="1.1"/></svg>种类</button>
           <label title="只显示我加了星标的标记"><input type="checkbox" id="starFilter"> 只看星标</label>
           <label title="只显示有计划记录的标记"><input type="checkbox" id="planFilter"> 只看计划</label>
         </div>
@@ -410,10 +413,11 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   </div>
 </div>
 
-<!-- 新增常用地图：命名（中心点由地图点选带出） -->
+<!-- 新增常用地图：命名（中心点取当前地图视野中心） -->
 <div class="mask" id="mapNameMask" hidden>
   <div class="modal" style="max-width:380px">
     <h3 id="mapNameTitle">新增常用地图</h3>
+    <div class="hint" id="mapNameHint" style="margin:0 0 10px">将使用当前地图中心作为位置；想换位置请先拖好地图再点「新增地图」。</div>
     <div class="field"><label>地图名称</label><input id="mapNameInput" maxlength="20" placeholder="如 赣州市 / 上海"></div>
     <div class="msg" id="mapNameMsg"></div>
     <div class="mfoot">
@@ -583,7 +587,7 @@ let amap=null, markers=[], mapReady=false, markerClickTs=0, mapLoading=false;
 const MAPSKEY='mua_maps_v1';
 const DEFAULT_MAP={id:'default',name:'北京市中心城区地图',lng:HOME.lng,lat:HOME.lat,zoom:HOME.zoom};
 let maps=[], curMapId='default';
-let pickingMap=false, pendingMapCenter=null, renamingMapId=null;
+let pendingMapCenter=null, renamingMapId=null;
 function loadMaps(){
   let saved=null;
   try{ saved=JSON.parse(localStorage.getItem(MAPSKEY)||'{}')||{}; }catch(_){}
@@ -961,12 +965,6 @@ async function initMap(){
     closeEntryCard();                          // 点空白处收起标记卡片
     if(!e||!e.lnglat) return;
     const ll={lng:round6(e.lnglat.getLng()),lat:round6(e.lnglat.getLat())};
-    if(pickingMap){
-      pendingMapCenter={lng:ll.lng,lat:ll.lat,zoom:amap.getZoom()};
-      setPickingMap(false);
-      openMapName(null);
-      return;
-    }
     picking=ll;
   });
   mapLoading=false;
@@ -977,16 +975,22 @@ function focusLatLng(lng,lat){
   amap.setZoomAndCenter(14,[lng,lat]);
 }
 
-// ---------- 常用地图：新增 / 改名 / 删除 / 切换（本机） ----------
-function setPickingMap(on){
-  pickingMap=!!on;
-  const bar=$('mapPickBar'); if(bar) bar.hidden=!pickingMap;
-  document.body.classList.toggle('pickingMap',pickingMap);
-  if(pickingMap){ document.body.classList.remove('sideOpen'); closeEntryCard(); }
+// ---------- 地图页通用提示条：位置固定在地图正上方（2026-12-05 用户拍板）----------
+// 以后所有需要就地提示用户的信息都走这里，不再散落在页面顶部/弹窗里。
+let mapNoticeTimer=null;
+function mapNotice(text,ms){
+  const bar=$('mapPickBar'); if(!bar) return;
+  bar.textContent=text||'';
+  bar.hidden=!text;
+  clearTimeout(mapNoticeTimer);
+  if(text&&ms) mapNoticeTimer=setTimeout(function(){ bar.textContent=''; bar.hidden=true; },ms);
 }
+
+// ---------- 常用地图：新增 / 改名 / 删除 / 切换（本机） ----------
 function openMapName(id){
   renamingMapId=id||null;
   $('mapNameTitle').textContent=id?'地图改名':'新增常用地图';
+  $('mapNameHint').hidden=!!id;
   $('mapNameInput').value=id?(maps.find(function(m){return m.id===id;})||{}).name||'':'';
   msg('mapNameMsg','');
   $('mapNameMask').hidden=false; attachModal('mapNameMask');
@@ -1003,11 +1007,12 @@ function saveMapName(){
     const m=maps.find(function(x){return x.id===renamingMapId;});
     if(m) m.name=name;
   }else{
-    if(!pendingMapCenter){ msg('mapNameMsg','请先在地图上点选中心位置'); return; }
+    if(!pendingMapCenter){ msg('mapNameMsg','地图尚未就绪，请稍后再试'); return; }
     if(maps.some(function(x){return x.name===name;})){ msg('mapNameMsg','已有同名地图，换个名字'); return; }
     maps.push({id:uuid(),name:name,lng:pendingMapCenter.lng,lat:pendingMapCenter.lat,zoom:pendingMapCenter.zoom});
   }
   saveMaps(); applyMapSwitcher(); closeMapName(); pendingMapCenter=null;
+  mapNotice('已新增常用地图「'+name+'」',2600);
 }
 function renderMapMgr(){
   const box=$('mapMgrList'); if(!box) return;
@@ -1039,9 +1044,11 @@ function openMapMgr(){
 function closeMapMgr(){ $('mapMgrMask').hidden=true; detachModal('mapMgrMask'); }
 $('mapAddBtn').onclick=function(){
   closeMapMgr(); closeMapName();
-  setPickingMap(true);
+  if(!amap||!mapReady){ mapNotice('地图还没加载好，请稍等一下再试',3500); return; }
+  const c=amap.getCenter();
+  pendingMapCenter={lng:round6(c.getLng()),lat:round6(c.getLat()),zoom:amap.getZoom()};
+  openMapName(null);
 };
-$('mapPickCancel').onclick=function(){ setPickingMap(false); pendingMapCenter=null; };
 $('mapMgrBtn').onclick=openMapMgr;
 $('mapMgrClose').onclick=closeMapMgr;
 $('mapNameCancel').onclick=function(){ closeMapName(); pendingMapCenter=null; };
@@ -1168,16 +1175,23 @@ function renderPois(items,tag){
     panel.innerHTML='<div class="poiNone">没有找到匹配地点，换个说法试试（如「国贸」「三里屯」）</div>';
     return;
   }
-  let html='<div class="poiTip">'+items.length+' 个结果'+(tag?'（'+tag+'）':'')+' · 点一条定位并带入地址</div>';
+  let html='<div class="poiTip">'+items.length+' 个结果'+(tag?'（'+tag+'）':'')+' · 点一条定位，点「新增标记」带入地址</div>';
   items.forEach(function(p,i){
-    html+='<button class="poiItem" data-i="'+i+'"><span class="pn">'+esc(p.name)+'</span><span class="pa">'+esc(p.address||p.adname||'')+'</span></button>';
+    html+='<div class="poiRow" data-i="'+i+'"><button class="poiItem" type="button"><span class="pn">'+esc(p.name)+'</span><span class="pa">'+esc(p.address||p.adname||'')+'</span></button><button class="poiAdd btn sm primary" type="button" title="以该地点新增标记">新增标记</button></div>';
   });
   panel.innerHTML=html;
-  panel.querySelectorAll('.poiItem').forEach(function(b){
-    b.onclick=function(){ pickPoi(items[Number(b.getAttribute('data-i'))]); };
+  panel.querySelectorAll('.poiRow').forEach(function(row){
+    const p=items[Number(row.getAttribute('data-i'))];
+    row.querySelector('.poiItem').onclick=function(){ locatePoi(p); };
+    row.querySelector('.poiAdd').onclick=function(){ pickPoi(p); };
   });
 }
-// 选中搜索结果：地图定位 + 打开新增表单，地址/区域/坐标全部预填
+// 点搜索结果条目：只把地图定位过去，不弹新增标记框
+function locatePoi(p){
+  if(!p) return;
+  focusLatLng(p.lng,p.lat);
+}
+// 点结果旁「新增标记」：定位 + 打开新增表单，地址/区域/坐标全部预填
 function pickPoi(p){
   if(!p) return;
   picking={lng:round6(p.lng),lat:round6(p.lat)};
@@ -1469,12 +1483,17 @@ function rebuildKindOptions(){
   (entries||[]).forEach(function(en){ if(en.kind&&names.indexOf(en.kind)<0) names.push(en.kind); });
   names.sort(function(a,b){ return a.localeCompare(b,'zh-CN'); });
   if(f){
-    f.innerHTML='<option value="">全部种类</option>'+names.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join('');
+    f.innerHTML='<option value="">全部种类</option>'+names.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join('')+'<option value="__addkind__">＋ 添加种类</option>';
     f.value=(cur&&names.indexOf(cur)>=0)?cur:'';
     kindFilter=f.value;
   }
   const s=$('fKind');
-  if(s) s.innerHTML='<option value="">未分类</option>'+kinds.map(function(k){return '<option value="'+esc(k.name)+'">'+esc(k.name)+'</option>';}).join('');
+  if(s){
+    const curKind=s.value;
+    s.innerHTML='<option value="">未分类</option>'+kinds.map(function(k){return '<option value="'+esc(k.name)+'">'+esc(k.name)+'</option>';}).join('')+'<option value="__addkind__">＋ 添加种类</option>';
+    if(curKind==='__addkind__'||!kinds.some(function(k){return k.name===curKind;})) s.value='';
+    else s.value=curKind;
+  }
 }
 // 地区下拉从当前列表自动去重生成；筛选条件本身保持不动
 function rebuildAreaOptions(){
@@ -1524,7 +1543,16 @@ function onViewMoved(){
   viewMoveTimer=setTimeout(function(){ renderMarkers(); renderList(); },160);
 }
 $('areaFilter').onchange=function(){ areaFilter=this.value; renderMarkers(); renderList(); fitToEntries(); };
-$('kindFilter').onchange=function(){ kindFilter=this.value; renderMarkers(); renderList(); fitToEntries(); };
+$('kindFilter').onchange=function(){
+  if(this.value==='__addkind__'){ this.value=kindFilter||''; openKindMgr(); return; }
+  kindFilter=this.value; renderMarkers(); renderList(); fitToEntries();
+};
+// 从新增标记框的种类下拉进种类管理：记住当前选择，关闭后刷新两处下拉
+let fKindBeforeMgr='';
+$('fKind').onchange=function(){
+  if(this.value==='__addkind__'){ this.value=fKindBeforeMgr; openKindMgr(); return; }
+  fKindBeforeMgr=this.value;
+};
 $('starFilter').onchange=function(){ starOnly=!!this.checked; renderMarkers(); renderList(); fitToEntries(); };
 $('planFilter').onchange=function(){ planOnly=!!this.checked; ensurePlanMap(); renderMarkers(); renderList(); fitToEntries(); };
 document.addEventListener('click',function(e){
@@ -2014,8 +2042,20 @@ async function removeKind(k){
     await loadKinds(); await loadEntries(); renderKindMgr();
   }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
 }
-$('kindMgrBtn').onclick=function(){ attachModal('kindMgrMask'); msg('kindMgrMsg',''); renderKindMgr(); $('kindMgrMask').hidden=false; };
-$('kindMgrClose').onclick=function(){ $('kindMgrMask').hidden=true; detachModal('kindMgrMask'); };
+// 打开种类管理（清单筛选下拉、新增标记框种类下拉共用入口）
+function openKindMgr(){
+  attachModal('kindMgrMask'); msg('kindMgrMsg','');
+  renderKindMgr(); $('kindMgrMask').hidden=false;
+}
+$('kindMgrClose').onclick=function(){
+  $('kindMgrMask').hidden=true; detachModal('kindMgrMask');
+  rebuildKindOptions();   // 新增/改名/删除种类后，两处下拉都刷新
+  const s=$('fKind');
+  if(s&&!s.hidden&&$('entryMask')&&!$('entryMask').hidden){
+    // 从「新增标记」弹窗进来时，恢复用户之前选的种类（若该种类还在）
+    if(fKindBeforeMgr&&kinds.some(function(k){return k.name===fKindBeforeMgr;})) s.value=fKindBeforeMgr;
+  }
+};
 $('newKindAdd').onclick=async function(){
   const name=$('newKindName').value.trim();
   if(!name) return msg('kindMgrMsg','请填写种类名称');
@@ -2074,6 +2114,7 @@ function openEntry(en){
     const o=document.createElement('option'); o.value=cur; o.textContent=cur+'（已删种类）'; fk.appendChild(o);
   }
   fk.value=cur;
+  fKindBeforeMgr=cur;
   addrDirty=false; areaDirty=false;
   // 没选过点就留空并提示，不再默认填天安门（否则用户不检查直接保存会存错位置）
   var ll=en?entryLatLng(en):(picking?[picking.lng,picking.lat]:null);
@@ -2354,7 +2395,6 @@ if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   const closeMask=id=>{ const el=$(id); if(el&&!el.hidden){ el.hidden=true; detachModal(id); return true; } return false; };
   if(shown('mapNameMask')) return (closeMapName(), pendingMapCenter=null, true);
   if(shown('mapMgrMask')) return closeMask('mapMgrMask');
-  if(pickingMap){ setPickingMap(false); pendingMapCenter=null; return true; }
   if(shown('bookMask')) return closeMask('bookMask');
   if(shown('noteMask')) return closeMask('noteMask');
   if(shown('entryMask')) return closeMask('entryMask');

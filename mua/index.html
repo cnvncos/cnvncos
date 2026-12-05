@@ -312,7 +312,6 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
         <div class="card">
           <div class="cardhead">
             <select id="mapSel" aria-label="选择常用地图" title="选择常用地图" hidden></select>
-            <h3 id="mapTitle">北京市中心城区地图</h3>
             <span style="display:inline-flex;gap:6px;align-items:center">
               <button class="btn sm" id="mapAddBtn" type="button" title="新增一张常用地图：先浏览到目标区域，再点此命名保存"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v8M8 12h8"/><circle cx="12" cy="12" r="9"/></svg>新增地图</button>
               <button class="btn sm" id="mapMgrBtn" type="button" title="管理常用地图：改名 / 删除"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>管理</button>
@@ -417,7 +416,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
 <div class="mask" id="mapNameMask" hidden>
   <div class="modal" style="max-width:380px">
     <h3 id="mapNameTitle">新增常用地图</h3>
-    <div class="hint" id="mapNameHint" style="margin:0 0 10px">将使用当前地图中心作为位置；想换位置请先拖好地图再点「新增地图」。</div>
+    <div class="hint" id="mapNameHint" style="margin:0 0 10px">将当前地图加入常用地图；若当前不是你想要的地图，可在搜索栏里搜索或者拖动地图调整，再点击此按钮</div>
     <div class="field"><label>地图名称</label><input id="mapNameInput" maxlength="20" placeholder="如 赣州市 / 上海"></div>
     <div class="msg" id="mapNameMsg"></div>
     <div class="mfoot">
@@ -582,31 +581,58 @@ const HOME={lng:116.397,lat:39.908,zoom:11};   // 北京中心
 const GEO_LON0=116.05, GEO_LON1=116.70, GEO_LAT0=40.05, GEO_LAT1=39.79;
 let amap=null, markers=[], mapReady=false, markerClickTs=0, mapLoading=false;
 
-// ---------- 常用地图（每人本机独立，不进云端、不进存档） ----------
-// 一张地图 = 名字 + 中心点(GCJ-02) + 缩放；默认只有北京一张，≥2 张才显示下拉
+// ---------- 常用地图（本机缓存先显示 + 云端存档跟账号走，按账号隔离） ----------
+// 一张地图 = 名字 + 中心点(GCJ-02) + 缩放；默认一张，≥2 张才显示下拉
 const MAPSKEY='mua_maps_v1';
-const DEFAULT_MAP={id:'default',name:'北京市中心城区地图',lng:HOME.lng,lat:HOME.lat,zoom:HOME.zoom};
+const DEFAULT_MAP={id:'default',name:'默认地图',lng:HOME.lng,lat:HOME.lat,zoom:HOME.zoom};
 let maps=[], curMapId='default';
 let pendingMapCenter=null, renamingMapId=null;
+let mapsPushChain=Promise.resolve();   // 串行推云端，连续操作不乱序
+function normalizeMaps(data){
+  if(!data||typeof data!=='object'||!Array.isArray(data.maps)) return null;
+  const arr=data.maps.filter(function(m){return m&&m.id&&m.name&&isFinite(Number(m.lng))&&isFinite(Number(m.lat));}).map(function(m){
+    return {id:String(m.id),name:String(m.name).slice(0,20),lng:Number(m.lng),lat:Number(m.lat),zoom:Math.max(3,Math.min(18,Number(m.zoom)||HOME.zoom))};
+  });
+  if(!arr.length) return null;
+  const want=data.curId;
+  return {maps:arr,curId:arr.some(function(m){return m.id===want;})?want:arr[0].id};
+}
+function setMapsData(d){
+  maps=d.maps; curMapId=d.curId;
+  try{ localStorage.setItem(MAPSKEY,JSON.stringify({maps:maps,curId:curMapId})); }catch(_){}
+}
 function loadMaps(){
   let saved=null;
   try{ saved=JSON.parse(localStorage.getItem(MAPSKEY)||'{}')||{}; }catch(_){}
-  try{
-    if(saved&&Array.isArray(saved.maps)&&saved.maps.length){
-      const arr=saved.maps.filter(function(m){return m&&m.id&&m.name&&isFinite(Number(m.lng))&&isFinite(Number(m.lat));}).map(function(m){
-        return {id:String(m.id),name:String(m.name).slice(0,20),lng:Number(m.lng),lat:Number(m.lat),zoom:Math.max(3,Math.min(18,Number(m.zoom)||HOME.zoom))};
-      });
-      if(arr.length) maps=arr;
-    }
-  }catch(_){}
-  if(!maps.length) maps=[Object.assign({},DEFAULT_MAP)];
-  const want=saved&&saved.curId;
-  curMapId=maps.some(function(m){return m.id===want;})?want:maps[0].id;
+  const d=normalizeMaps(saved);
+  setMapsData(d||{maps:[Object.assign({},DEFAULT_MAP)],curId:'default'});
 }
-function saveMaps(){ try{ localStorage.setItem(MAPSKEY,JSON.stringify({maps:maps,curId:curMapId})); }catch(_){} }
+function pushMapsCloud(){
+  if(!(window.Cal&&Cal.loggedIn&&Cal.loggedIn())) return;
+  const a=Cal.getAcc(); if(!a||!a.uid) return;
+  const payload={user_id:a.uid,data:{maps:maps,curId:curMapId},updated_at:new Date().toISOString()};
+  mapsPushChain=mapsPushChain.then(function(){
+    return req('mua_maps?on_conflict=user_id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:payload}).catch(function(){ /* 离线不影响本机 */ });
+  });
+}
+function saveMaps(){
+  try{ localStorage.setItem(MAPSKEY,JSON.stringify({maps:maps,curId:curMapId})); }catch(_){}
+  pushMapsCloud();
+}
+async function loadCloudMaps(){
+  if(!(window.Cal&&Cal.loggedIn&&Cal.loggedIn())) return;
+  const a=Cal.getAcc(); if(!a||!a.uid) return;
+  let rows;
+  try{ rows=await req('mua_maps?select=data&user_id=eq.'+enc(a.uid)); }catch(_){ return; }
+  if(!rows||!rows.length) return;
+  const d=normalizeMaps(rows[0]&&rows[0].data); if(!d) return;
+  const oldCur=curMapId;
+  setMapsData(d); applyMapSwitcher();
+  if(mapReady&&amap&&curMapId!==oldCur) applyCurMapView();
+}
 function curMap(){ return maps.find(function(m){return m.id===curMapId;})||maps[0]; }
 function applyMapSwitcher(){
-  const sel=$('mapSel'), title=$('mapTitle'), multi=maps.length>1;
+  const sel=$('mapSel'), multi=maps.length>1;
   if(sel){
     sel.hidden=!multi;
     if(multi){
@@ -614,7 +640,6 @@ function applyMapSwitcher(){
       sel.value=curMapId;
     }
   }
-  if(title){ title.hidden=multi; title.textContent=curMap().name; }
   const el=$('map'); if(el) el.setAttribute('aria-label',curMap().name+'在线地图');
 }
 function applyCurMapView(){
@@ -1376,11 +1401,13 @@ function withTimeout(p,ms,fallback){
 async function init(){
   if(!Cal.loggedIn()){ $('loginView').hidden=false; $('mainView').hidden=true; return; }
   $('loginView').hidden=true; $('mainView').hidden=false;
-  loadMaps(); applyMapSwitcher();
   const a=Cal.getAcc();
   $('addBtn2').hidden=false;
   $('accOpen').hidden=false;
   if(Cal.guardAccountSwitch) Cal.guardAccountSwitch(a.uid);
+  // 必须在换账号清理之后加载，否则刚写的本机地图缓存会被清掉、旧账号地图也会串到新账号
+  loadMaps(); applyMapSwitcher();
+  loadCloudMaps();   // 本机先显示，云端异步覆盖；离线则用本机缓存
   // 一进页面就显示加载态：网差等待期间用户看到「正在加载」，不会误以为是数据丢失
   dataLoading=true;
   renderMarkers(); renderList();

@@ -681,34 +681,7 @@ makeFloatDraggable('fsListBtn','fbp');
 $('mobileSideBtn').onclick=function(){ document.body.classList.toggle('sideOpen'); };
 $('mobileMask').onclick=function(){ document.body.classList.remove('sideOpen'); };
 $('drawerArrow').onclick=function(){ document.body.classList.remove('sideOpen'); };
-// 右滑关闭清单抽屉：从抽屉内部向右滑超过阈值即收起清单、露出地图。
-// touch-action:pan-y + overscroll-behavior:contain 抑制横向手势传导给浏览器后退；
-// iPhone 从屏幕最左边缘的系统返回手势网页拦不住，靠上面的关闭箭头/遮罩兜底。
-(function(){
-  const drawer=$('sidePanel');
-  if(!drawer) return;
-  let sx=0, sy=0, tracking=false, horiz=false;
-  const TH=60;
-  drawer.addEventListener('touchstart',function(e){
-    if(!document.body.classList.contains('sideOpen')) return;
-    if(e.touches.length!==1){ tracking=false; return; }
-    sx=e.touches[0].clientX; sy=e.touches[0].clientY;
-    tracking=true; horiz=false;
-  },{passive:true});
-  drawer.addEventListener('touchmove',function(e){
-    if(!tracking||e.touches.length!==1) return;
-    const dx=e.touches[0].clientX-sx, dy=e.touches[0].clientY-sy;
-    if(!horiz && Math.abs(dx)>12 && Math.abs(dx)>Math.abs(dy)*1.4) horiz=true;
-  },{passive:true});
-  drawer.addEventListener('touchend',function(e){
-    if(!tracking) return;
-    tracking=false;
-    if(!horiz) return;
-    const dx=(e.changedTouches[0].clientX||sx)-sx;
-    if(dx>TH) document.body.classList.remove('sideOpen');   // 向右滑关闭
-  },{passive:true});
-  drawer.addEventListener('touchcancel',function(){ tracking=false; },{passive:true});
-})();
+// 抽屉滑动关闭已统一由公共层 common.js 的左右滑逐层返回处理（含左滑+右滑、关完不误跳首页）
 // ---------- 清单宽高拖拽（↔ ↕，照日历口径） ----------
 let sideWD=null, sideHD=null;
 $('widthDrag').addEventListener('mousedown',function(e){
@@ -2167,6 +2140,22 @@ window.addEventListener('resize',function(){
   clearTimeout(rzTimer);
   rzTimer=setTimeout(applyDevice,150);
 });
+
+// 手机左右滑逐层返回：关弹窗 → 关清单抽屉；返回工具集由公共层处理
+if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
+  const shown=id=>{ const el=$(id); return el&&!el.hidden; };
+  const closeMask=id=>{ const el=$(id); if(el&&!el.hidden){ el.hidden=true; detachModal(id); return true; } return false; };
+  if(shown('bookMask')) return closeMask('bookMask');
+  if(shown('noteMask')) return closeMask('noteMask');
+  if(shown('entryMask')) return closeMask('entryMask');
+  if(shown('kindMgrMask')) return closeMask('kindMgrMask');
+  if(shown('kindPickMask')) return closeMask('kindPickMask');
+  if(shown('placePanel')){ $('placePanel').hidden=true; $('placePanel').innerHTML=''; return true; }
+  if(document.querySelector('#entryList .entrymenu:not([hidden])')){ closeMenus(); return true; }
+  if(document.body.classList.contains('sideOpen')){ document.body.classList.remove('sideOpen'); return true; }
+  return false;
+});
+if(window.Cal) Cal.swipeBackHome=true;
 
 init();
 })();

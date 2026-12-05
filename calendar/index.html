@@ -549,13 +549,25 @@ html.dark .de-color-auto{background:#0f172a;border-color:#475569;color:#cbd5e1}
 .de-note-wrap{position:relative;margin-top:8px}
 .de-note{resize:vertical;min-height:44px;line-height:1.5;padding-bottom:18px}
 .de-note-count{position:absolute;right:8px;bottom:5px;font-size:11px;color:#94a3b8;pointer-events:none}
-/* 闹钟：编辑面板提前量输入 */
-.de-alarm-row{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:12px;color:#64748b;flex-wrap:wrap}
-.de-alarm-row .de-num{width:46px;padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;box-sizing:border-box}
-.de-alarm-row .de-num:focus{border-color:var(--accent);outline:none}
-.de-alarm-row .de-alarm-hint{font-size:11px;color:#94a3b8;margin-left:auto}
+/* 闹钟：编辑面板两种提醒 + 下次提醒预告 */
+.de-alarm-row{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:8px;font-size:12px;color:#64748b}
+.de-alarm-blk{border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;background:rgba(255,255,255,.55)}
+.de-alarm-blk .de-alarm-on{display:flex;align-items:center;gap:6px;font-weight:600;color:#475569;cursor:pointer}
+.de-alarm-fields{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}
+.de-alarm-row .de-num{width:50px;padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;box-sizing:border-box}
+.de-alarm-row input[type=date]{width:126px;padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;box-sizing:border-box}
+.de-alarm-row select{padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px}
+.de-alarm-row .de-num:focus,.de-alarm-row input[type=date]:focus,.de-alarm-row select:focus{border-color:var(--accent);outline:none}
+.de-alarm-preview{font-size:11px;color:#b45309;margin-top:5px;line-height:1.5}
+.de-alarm-summary{font-size:12px;color:#92400e}
+.de-alarm-hint{font-size:11px;color:#94a3b8;line-height:1.5}
 .de-alarm-row[hidden]{display:none}
 html.dark .de-alarm-row{color:#94a3b8}
+html.dark .de-alarm-blk{border-color:#475569;background:rgba(15,23,42,.35)}
+html.dark .de-alarm-blk .de-alarm-on{color:#cbd5e1}
+html.dark .de-alarm-row .de-num,html.dark .de-alarm-row input[type=date],html.dark .de-alarm-row select{background:#0f172a;border-color:#475569;color:#e2e8f0}
+html.dark .de-alarm-preview{color:#fbbf24}
+html.dark .de-alarm-summary{color:#fcd34d}
 /* 提醒标记（清单与日历格子） */
 .alarm-mark{font-size:11px;line-height:1;color:#d97706;flex:0 0 auto;cursor:help}
 html.dark .alarm-mark{color:#fbbf24}
@@ -566,6 +578,11 @@ html.dark .alarm-item{background:#3d3418;border-color:#6b5514}
 html.dark .alarm-item .an{color:#fcd34d}
 .alarm-item .ad{font-size:12px;color:#b45309}
 html.dark .alarm-item .ad{color:#fbbf24}
+.alarm-item .anote{font-size:12px;color:#92400e;word-break:break-word;white-space:pre-wrap}
+html.dark .alarm-item .anote{color:#fcd34d}
+.alarm-item .ad{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.alarm-item .astop{border:0;background:none;padding:0;font-size:11px;color:#b45309;text-decoration:underline;cursor:pointer}
+html.dark .alarm-item .astop{color:#fbbf24}
 /* 清单里的备注小字 + 小图标 */
 .pnote{display:block;font-size:11px;line-height:1.45;color:var(--note-fg,#6b7280);margin-top:2px;opacity:.9}
 .pnote i{font-style:normal;opacity:.7;margin-right:3px}
@@ -956,9 +973,18 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
   </div>
   <div class="de-alarm-row" id="deAlarmBox">
     <span class="de-colors-label">提醒</span>
-    <span>提前</span><input type="number" class="de-num" id="deAlarmD" min="0" max="365" value="0"><span>天</span>
-    <input type="number" class="de-num" id="deAlarmH" min="0" max="23" value="0"><span>小时</span>
-    <span class="de-alarm-hint">都填 0 = 不提醒</span>
+    <div class="de-alarm-blk">
+      <label class="de-alarm-on"><input type="checkbox" id="deAlarmOnceOn">提前提醒</label>
+      <div class="de-alarm-fields"><span>提前</span><input type="number" class="de-num" id="deAlarmD" min="0" max="365" value="0"><span>天</span><input type="number" class="de-num" id="deAlarmH" min="0" max="23" value="0"><span>小时</span></div>
+      <div class="de-alarm-preview" id="deAlarmOncePreview"></div>
+    </div>
+    <div class="de-alarm-blk">
+      <label class="de-alarm-on"><input type="checkbox" id="deAlarmRepeatOn">固定日期循环</label>
+      <div class="de-alarm-fields"><span>从</span><input type="date" id="deAlarmFrom"><span>起，每</span><input type="number" class="de-num" id="deAlarmEvery" min="1" max="365" value="3"><select id="deAlarmUnit"><option value="day">天</option><option value="week">周</option><option value="month">月</option></select><span>提醒一次</span></div>
+      <div class="de-alarm-preview" id="deAlarmRepeatPreview"></div>
+    </div>
+    <div class="de-alarm-summary" id="deAlarmSummary"></div>
+    <div class="de-alarm-hint">提醒时显示这条活动的备注内容；没写备注只显示活动名。</div>
   </div>
   <div class="ep-err" id="deErr"></div>
   <div class="qa-actions">
@@ -2847,7 +2873,7 @@ function doneBand(g){
   const ops=batchMode?"":`<button class="edit-p" data-edit-done="${esc(g.key)}" title="修改名称">✎</button><button class="del-p" data-del-done="${esc(g.key)}" title="删除这个活动">×</button>`;
   const starBtn=batchMode?"":`<button class="star-p${g.star?" on":""}" data-star-d="${esc(g.key)}" title="${g.star?"取消标星":"标星"}">${g.star?"★":"☆"}</button>`;
   const out=groupOutRange(g);
-const alarmHtml=(!batchMode&&alarmEnabled(g)&&groupAlarm(g))?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
+const alarmHtml=(!batchMode&&hasActiveAlarm(g))?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
   return `<div class="done-band${g.star?" starred":""}${g.ended?" ended":""}${selCls}${out?" out-range":""}" draggable="${batchMode?"false":"true"}" data-drag="done:${esc(g.key)}" data-donekey="${esc(g.key)}" data-hover-name="${esc(g.text)}" data-hover-note="${esc(groupNote(g)||"")}" data-hover-types="${esc(typeNames(g.types))}" title="${esc(g.text)} · ${esc(g.range)}${g.ended?" · 已结束":""}">${box}${starBtn}<span class="ddate">${esc(g.range)}</span><span class="ptext">${typeInlineHtml(g.types)}${esc(g.text)}${noteTag(groupNote(g))}</span>${alarmHtml}${g.ended?'<span class="end-tag">已结束</span>':''}${out?'<span class="out-tag">范围外</span>':''}${ops}<span class="handle">⠿</span></div>`;
 }
 // ===== 备注：清单条目按「同名+相邻日期」合并成组，备注在组内聚合读写 =====
@@ -2875,75 +2901,171 @@ function setGroupNote(g,note){
   }));
   (g.baseKeys||[]).forEach(bk=>{ if(note) state.baseNote[bk]=note; else delete state.baseNote[bk]; });
 }
-// ===== 闹钟：提前 N 天 M 小时，按「同名+相邻日期」成组读写 =====
-// 结构 {d:天数, h:小时}；d=h=0 或 null 表示不提醒。存 moved 的 it.alarm / 内置节日 state.baseAlarm[bk]
+// ===== 闹钟：提前一次 + 固定日期循环，两种可并存，按「同名+相邻日期」成组读写 =====
+// 结构 {once:{d,h}|null, repeat:{from:'YYYY-MM-DD',every:N,unit:'day|week|month'}|null}
+// 老数据 {d,h} 自动认作 once；存 moved 的 it.alarm / 内置节日 state.baseAlarm[bk]
+function normOnce(a){
+  if(!a) return null;
+  const d=Math.max(0,parseInt(a.d,10)||0), h=Math.max(0,parseInt(a.h,10)||0);
+  return (d||h)?{d:d,h:h}:null;
+}
+function normRepeat(a){
+  if(!a) return null;
+  const from=String(a.from||"");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)) return null;
+  const every=Math.max(1,parseInt(a.every,10)||1);
+  const unit=(a.unit==="week"||a.unit==="month")?a.unit:"day";
+  return {from:from,every:every,unit:unit};
+}
+function normalizeAlarm(a){
+  if(!a) return null;
+  const once=normOnce(a.once), repeat=normRepeat(a.repeat);
+  if(once||repeat) return {once:once,repeat:repeat};
+  const legacy=normOnce(a);
+  return legacy?{once:legacy,repeat:null}:null;
+}
 function groupAlarm(g){
   const ids=new Set(g.ids||[]);
   for(const dk of Object.keys(state.moved)){
-    for(const it of (state.moved[dk]||[])) if(ids.has(it.id)&&it.alarm) return it.alarm;
+    for(const it of (state.moved[dk]||[])) if(ids.has(it.id)&&it.alarm){ const a=normalizeAlarm(it.alarm); if(a) return a; }
   }
-  for(const bk of (g.baseKeys||[])) if(state.baseAlarm&&state.baseAlarm[bk]) return state.baseAlarm[bk];
+  for(const bk of (g.baseKeys||[])){ const a=normalizeAlarm(state.baseAlarm&&state.baseAlarm[bk]); if(a) return a; }
   return null;
 }
 function setGroupAlarm(g,a){
-  // a 为 {d,h}（d/h 至少一项>0）或 null/falsy（清除）
-  const valid=a&&((+a.d||0)>0||(+a.h||0)>0);
-  const val=valid?{d:Math.max(0,parseInt(a.d,10)||0),h:Math.max(0,parseInt(a.h,10)||0)}:null;
+  const val=normalizeAlarm(a);
   const ids=new Set(g.ids||[]);
   Object.keys(state.moved).forEach(dk=>(state.moved[dk]||[]).forEach(it=>{
-    if(ids.has(it.id)){ if(val) it.alarm=Object.assign({},val); else delete it.alarm; }
+    if(ids.has(it.id)){ if(val) it.alarm=JSON.parse(JSON.stringify(val)); else delete it.alarm; }
   }));
-  (g.baseKeys||[]).forEach(bk=>{ if(val) state.baseAlarm[bk]=Object.assign({},val); else delete state.baseAlarm[bk]; });
+  (g.baseKeys||[]).forEach(bk=>{
+    if(!state.baseAlarm) state.baseAlarm={};
+    if(val) state.baseAlarm[bk]=JSON.parse(JSON.stringify(val)); else delete state.baseAlarm[bk];
+  });
 }
+function hasActiveAlarm(g){ const a=groupAlarm(g); return !!(a&&(a.once||a.repeat)); }
 // 提醒时点（北京时间分钟序列）：开始日 00:00 往前扣 d 天 h 小时
-function alarmDueMin(g,a){
-  if(!a) return null;
-  const d=+a.d||0, h=+a.h||0;
-  if(!d&&!h) return null;
+function alarmOnceDueMin(g,a){
+  const o=normOnce(a); if(!o) return null;
   const first=g.dks[0].split("-").map(Number);
-  const start=daySerial(first[0],first[1],first[2])*1440; // 开始日 00:00
-  return start-(d*1440+h*60);
+  const start=daySerial(first[0],first[1],first[2])*1440;
+  return start-(o.d*1440+o.h*60);
 }
-// 内置节日（纯预置）不提醒；已结束不提醒；待定无日期不提醒
-function alarmEnabled(g){ return !isPureBuiltin(g)&&!g.ended; }
-// 已弹记录只存本机（换设备会再弹一次），指纹含组标识+起始日+提前量，改任一项都会重置
+function alarmOnceDesc(o){
+  o=normOnce(o); if(!o) return "";
+  const parts=[]; if(o.d) parts.push(o.d+" 天"); if(o.h) parts.push(o.h+" 小时");
+  return "提前 "+parts.join(" ")+"（一次性）";
+}
+function alarmUnitName(u){ return u==="week"?"周":u==="month"?"月":"天"; }
+function alarmFmtDue(min){
+  const day=Math.floor(min/1440), t=new Date(day*86400000), p=n=>String(n).padStart(2,"0");
+  return p(t.getUTCMonth()+1)+"-"+p(t.getUTCDate())+" "+p(Math.floor((min%1440)/60))+":"+p(min%1440%60);
+}
+// 内置节日（纯预置）两种提醒都不参与；提前提醒不提醒已结束，循环提醒一直循环到手动关
+function alarmOnceEnabled(g){ return !isPureBuiltin(g)&&!g.ended; }
+function alarmRepeatEnabled(g){ return !isPureBuiltin(g); }
 const ALARM_FIRED_KEY="plan_calendar_alarm_fired_v1";
 function loadAlarmFired(){ try{ const o=JSON.parse(localStorage.getItem(ALARM_FIRED_KEY)); if(o&&typeof o==="object") return o; }catch(e){} return {}; }
 function saveAlarmFired(o){ try{ localStorage.setItem(ALARM_FIRED_KEY,JSON.stringify(o)); }catch(e){} }
-function alarmFingerprint(g,a){ return g.dks[0]+"|"+g.text+"|"+(a.d||0)+"d"+(a.h||0)+"h"; }
-// 当前是否已到某活动的提醒窗口（到点、未开始）
-function alarmIsDue(g){
-  if(!alarmEnabled(g)) return false;
-  const a=groupAlarm(g); if(!a) return false;
-  const due=alarmDueMin(g,a); if(due===null) return false;
-  const b=bjNow(), nowMin=daySerial(b.y,b.m,b.d)*1440+b.hh*60+b.mm;
-  const first=g.dks[0].split("-").map(Number);
-  const start=daySerial(first[0],first[1],first[2])*1440;
-  return nowMin>=due&&nowMin<start;
+// 提前提醒沿用老指纹（老已弹记录继续有效）；循环指纹与活动日期/备注无关，改起始日或间隔才重置
+function alarmFingerprint(g,a){
+  const o=normOnce(a)||{d:0,h:0};
+  return g.dks[0]+"|"+g.text+"|"+(o.d||0)+"d"+(o.h||0)+"h";
 }
-// 检查提醒：打开时一次 + 每 3 分钟一次；到点且没弹过的，弹一次
-function checkAlarms(){
+// 兼容旧调用：任一模式到点即算到点
+function alarmIsDue(g){ return alarmHits(g).length>0; }
+function alarmGroupId(g){ return (g.ids||[]).slice().sort().join(",")+"|"+(g.baseKeys||[]).slice().sort().join(","); }
+function alarmRepeatFingerprint(g,cfg,dk){ return alarmGroupId(g)+"|R|"+cfg.from+"|"+cfg.every+cfg.unit+"|"+dk; }
+function dkSerial(dk){ const p=String(dk).split("-").map(Number); return daySerial(p[0],p[1],p[2]); }
+function alarmDayDiff(a,b){ return dkSerial(b)-dkSerial(a); }
+function alarmPadDk(y,m,d){ return y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0"); }
+function alarmAdvance(dk,unit,steps){
+  const p=String(dk).split("-").map(Number), y=p[0], m=p[1], d=p[2];
+  if(unit==="month"){
+    const t=new Date(Date.UTC(y,m-1+steps,1));
+    const ty=t.getUTCFullYear(), tm=t.getUTCMonth()+1;
+    const last=new Date(Date.UTC(ty,tm,0)).getUTCDate();
+    return alarmPadDk(ty,tm,Math.min(d,last));
+  }
+  const t=new Date(Date.UTC(y,m-1,d+steps*(unit==="week"?7:1)));
+  return alarmPadDk(t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate());
+}
+function alarmRepeatAt(cfg,idx){ return alarmAdvance(cfg.from,cfg.unit,cfg.every*idx); }
+function alarmRepeatHit(g,cfg){
+  const b=bjNow(), today=dkey(b.y,b.m,b.d), diff=alarmDayDiff(cfg.from,today);
+  if(diff<0) return null;
+  let idx=0;
+  if(cfg.unit==="month"){
+    const f=cfg.from.split("-").map(Number);
+    idx=Math.max(0,Math.floor(((b.y-f[0])*12+(b.m-f[1]))/cfg.every));
+  }else{
+    idx=Math.max(0,Math.floor(diff/(cfg.every*(cfg.unit==="week"?7:1))));
+  }
+  while(idx>0&&alarmDayDiff(cfg.from,alarmRepeatAt(cfg,idx))>diff) idx--;
+  while(alarmDayDiff(cfg.from,alarmRepeatAt(cfg,idx+1))<=diff) idx++;
+  return {idx:idx,dk:alarmRepeatAt(cfg,idx)};
+}
+function alarmNextRepeat(g,cfg){
+  const hit=alarmRepeatHit(g,cfg); if(!hit) return {idx:0,dk:cfg.from};
   const fired=loadAlarmFired();
-  const due=[];
+  let idx=hit.idx, dk=hit.dk, fp=alarmRepeatFingerprint(g,cfg,dk);
+  while(fired[fp]){ idx++; dk=alarmRepeatAt(cfg,idx); fp=alarmRepeatFingerprint(g,cfg,dk); }
+  return {idx:idx,dk:dk};
+}
+function alarmRepeatDesc(cfg,hit){ return cfg.from+" 起每 "+cfg.every+" "+alarmUnitName(cfg.unit)+" · 第 "+(hit.idx+1)+" 次（"+hit.dk+"）"; }
+// 当前所有到点提醒；同一活动两种都命中时返回两条，弹窗里合并成一条
+function alarmHits(g){
+  const out=[], a=groupAlarm(g); if(!a) return out;
+  if(a.once&&alarmOnceEnabled(g)){
+    const due=alarmOnceDueMin(g,a.once);
+    if(due!==null){
+      const b=bjNow(), nowMin=daySerial(b.y,b.m,b.d)*1440+b.hh*60+b.mm;
+      const start=dkSerial(g.dks[0])*1440;
+      if(nowMin>=due&&nowMin<start) out.push({type:"once",fp:alarmFingerprint(g,a.once),desc:alarmOnceDesc(a.once)});
+    }
+  }
+  if(a.repeat&&alarmRepeatEnabled(g)){
+    const hit=alarmRepeatHit(g,a.repeat);
+    if(hit) out.push({type:"repeat",fp:alarmRepeatFingerprint(g,a.repeat,hit.dk),desc:alarmRepeatDesc(a.repeat,hit),idx:hit.idx,dk:hit.dk});
+  }
+  return out;
+}
+// 检查提醒：打开时一次 + 每 3 分钟一次；每个周期/每种模式各弹一次，已弹记录只存本机
+let alarmDueCache=[];
+function checkAlarms(){
+  const fired=loadAlarmFired(), due=[];
   collectDoneGroups().forEach(g=>{
-    if(!alarmIsDue(g)) return;
-    const a=groupAlarm(g), fp=alarmFingerprint(g,a);
-    if(fired[fp]) return;
-    due.push({g:g,a:a,fp:fp});
+    const hits=alarmHits(g).filter(h=>!fired[h.fp]);
+    if(hits.length) due.push({g:g,hits:hits});
   });
   if(!due.length) return;
-  due.forEach(x=>{ fired[x.fp]=true; });
+  due.forEach(x=>x.hits.forEach(h=>{ fired[h.fp]=true; }));
   saveAlarmFired(fired);
+  alarmDueCache=due;
+  renderAlarmPopup(due);
+}
+function renderAlarmPopup(due){
   const list=document.getElementById("alarmList");
-  list.innerHTML=due.map(x=>{
-    const a=x.a, parts=[];
-    if(+a.d) parts.push(a.d+" 天");
-    if(+a.h) parts.push(a.h+" 小时");
-    const biz=x.g.range;
-    return '<div class="alarm-item"><span class="an">'+esc(x.g.text)+'</span><span class="ad">'+esc(biz)+' · 提前 '+esc(parts.join(" "))+' 提醒</span></div>';
+  list.innerHTML=due.map((x,i)=>{
+    const note=groupNote(x.g);
+    const lines=x.hits.map(h=>'<span class="ad">'+esc(h.desc)+'<button class="astop" type="button" data-alarm-stop="'+i+"|"+h.type+'">不再提醒</button></span>').join("");
+    return '<div class="alarm-item"><span class="an">'+esc(x.g.text)+'</span>'+(note?'<span class="anote">'+esc(note)+'</span>':"")+lines+'</div>';
   }).join("");
   document.getElementById("alarmMask").hidden=false;
 }
+document.getElementById("alarmList").addEventListener("click",e=>{
+  const btn=e.target.closest("[data-alarm-stop]"); if(!btn) return;
+  const parts=btn.dataset.alarmStop.split("|"), x=alarmDueCache[+parts[0]], mode=parts[1];
+  if(!x) return;
+  const g=findDoneGroup(x.g.key); if(!g) return;
+  pushHistory();
+  const cur=groupAlarm(g)||{once:null,repeat:null};
+  setGroupAlarm(g,{once:mode==="once"?null:cur.once,repeat:mode==="repeat"?null:cur.repeat});
+  save(); render();
+  x.hits=x.hits.filter(h=>h.type!==mode);
+  if(!x.hits.length) alarmDueCache=alarmDueCache.filter(y=>y!==x);
+  if(!alarmDueCache.length) closeAlarms(); else renderAlarmPopup(alarmDueCache);
+});
 function closeAlarms(){ document.getElementById("alarmMask").hidden=true; }
 document.getElementById("alarmOkBtn").addEventListener("click",closeAlarms);
 document.getElementById("alarmCloseBtn").addEventListener("click",closeAlarms);
@@ -3058,6 +3180,56 @@ function setEvMode(m){
   const ab=document.getElementById("deAlarmBox");
   if(ab) ab.hidden=(m!=="date"||!deCtx||deCtx.src!=="done");
   document.getElementById("deErr").textContent="";
+  updateAlarmPreview();
+}
+// 编辑面板提醒预告：两种模式各算各的下次时间，改配置时实时刷新
+function updateAlarmPreview(){
+  const get=id=>document.getElementById(id);
+  if(!get("deAlarmBox")||get("deAlarmBox").hidden) return;
+  const g=(deCtx&&deCtx.src==="done")?findDoneGroup(deCtx.key):null;
+  const onceOn=get("deAlarmOnceOn").checked, repOn=get("deAlarmRepeatOn").checked;
+  const once=onceOn?normOnce({d:get("deAlarmD").value,h:get("deAlarmH").value}):null;
+  const rep=repOn?normRepeat({from:get("deAlarmFrom").value,every:get("deAlarmEvery").value,unit:get("deAlarmUnit").value}):null;
+  if(once){
+    let txt="";
+    if(!g) txt="下次提醒："+alarmOnceDesc(once);
+    else{
+      const due=alarmOnceDueMin(g,once), b=bjNow();
+      const nowMin=daySerial(b.y,b.m,b.d)*1440+b.hh*60+b.mm;
+      txt=(due!==null&&nowMin<due?"下次提醒："+alarmFmtDue(due)+" · ":"提醒时间已过 · ")+alarmOnceDesc(once);
+    }
+    get("deAlarmOncePreview").textContent=txt;
+  }else get("deAlarmOncePreview").textContent="";
+  if(rep){
+    let txt="";
+    if(!g) txt="每 "+rep.every+" "+alarmUnitName(rep.unit);
+    else{
+      const nx=alarmNextRepeat(g,rep), b=bjNow(), today=alarmPadDk(b.y,b.m,b.d);
+      txt="下次提醒："+(nx.dk===today?"今天":nx.dk)+" · 每 "+rep.every+" "+alarmUnitName(rep.unit);
+    }
+    get("deAlarmRepeatPreview").textContent=txt;
+  }else get("deAlarmRepeatPreview").textContent="";
+  get("deAlarmSummary").textContent=(once||rep)?"":"还没设置提醒";
+}
+["deAlarmOnceOn","deAlarmD","deAlarmH","deAlarmRepeatOn","deAlarmFrom","deAlarmEvery","deAlarmUnit"].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el){ el.addEventListener("input",updateAlarmPreview); el.addEventListener("change",updateAlarmPreview); }
+});
+// 读取编辑面板里的提醒配置；不在已定活动的日期模式下视为不适用
+function readAlarmCfg(){
+  const get=id=>document.getElementById(id);
+  if(get("deAlarmBox").hidden||!deCtx||deCtx.src!=="done") return {applicable:false,cfg:null,error:""};
+  const onceOn=get("deAlarmOnceOn").checked, repOn=get("deAlarmRepeatOn").checked;
+  let once=null, repeat=null;
+  if(onceOn){
+    once=normOnce({d:get("deAlarmD").value,h:get("deAlarmH").value});
+    if(!once) return {applicable:true,cfg:null,error:"提前提醒至少填 1 天或 1 小时"};
+  }
+  if(repOn){
+    repeat=normRepeat({from:get("deAlarmFrom").value,every:get("deAlarmEvery").value,unit:get("deAlarmUnit").value});
+    if(!repeat) return {applicable:true,cfg:null,error:"循环提醒请选择起始日期并填写间隔"};
+  }
+  return {applicable:true,cfg:(once||repeat)?{once:once,repeat:repeat}:null,error:""};
 }
 function noteCount(){ const el=document.getElementById("deNoteCount"); if(el) el.textContent=(document.getElementById("deNote").value.length)+"/"+NOTE_MAX; }
 function setNote(v){ const el=document.getElementById("deNote"); if(el){ el.value=String(v||""); noteCount(); } }
@@ -3073,9 +3245,14 @@ function openDoneEdit(key, el){
   setDeColor(groupColorOf(g));
   setTypeSel("de",groupTypes(g));
   setDeStarBtn(!!g.star);
-  const ga=groupAlarm(g);
-  document.getElementById("deAlarmD").value=ga?(+ga.d||0):0;
-  document.getElementById("deAlarmH").value=ga?(+ga.h||0):0;
+  const ga=groupAlarm(g)||{once:null,repeat:null};
+  document.getElementById("deAlarmOnceOn").checked=!!ga.once;
+  document.getElementById("deAlarmD").value=ga.once?ga.once.d:0;
+  document.getElementById("deAlarmH").value=ga.once?ga.once.h:0;
+  document.getElementById("deAlarmRepeatOn").checked=!!ga.repeat;
+  document.getElementById("deAlarmFrom").value=ga.repeat?ga.repeat.from:g.dks[0];
+  document.getElementById("deAlarmEvery").value=ga.repeat?ga.repeat.every:3;
+  document.getElementById("deAlarmUnit").value=ga.repeat?ga.repeat.unit:"day";
   setEvMode("date");
   showDoneEdit(el);
   setTimeout(()=>document.getElementById("deName").focus({preventScroll:true}),0);
@@ -3109,6 +3286,8 @@ function confirmDoneEdit(){
   const c=deCtx, err=document.getElementById("deErr");
   const note=String(document.getElementById("deNote").value||"").trim().slice(0,NOTE_MAX);
   const tps=getTypeSel("de");
+  const alarmInfo=readAlarmCfg();
+  if(alarmInfo.error){ err.textContent=alarmInfo.error; return; }
   const writePendNote=it=>{ if(it){ if(note) it.note=note; else delete it.note; } };
   const writePendTypes=it=>{ if(it){ if(tps.length) it.types=tps.slice(); else delete it.types; } };
   if(evMode==="none"){
@@ -3164,8 +3343,8 @@ function confirmDoneEdit(){
     if(gg){
       if(c.src==="done") setGroupStar(gg,deStarOn());
       setGroupNote(gg,note);
-      // 闹钟：仅已定活动（date 模式）可设；待定条目没有日期不设闹钟
-      setGroupAlarm(gg,{d:document.getElementById("deAlarmD").value,h:document.getElementById("deAlarmH").value});
+      // 闹钟：仅已定活动（date 模式）可设；提前与循环两种可并存，待定条目没有日期不设闹钟
+      if(alarmInfo.applicable) setGroupAlarm(gg,alarmInfo.cfg);
     }
   }
   save(); render(); closeDoneEdit();
@@ -3211,7 +3390,7 @@ function monthCard(y,m){
         const btip=esc(full)+(bnote?"\n备注："+esc(bnote):"");
         const btypes=state.baseTypes[`${mk}#${idx}`]||[];
         const bmarks=typeMarksHtml(btypes);
-        const balarm=(state.baseAlarm&&state.baseAlarm[`${mk}#${idx}`])?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
+        const balarm=normalizeAlarm(state.baseAlarm&&state.baseAlarm[`${mk}#${idx}`])?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
         const box=batchMode?`<input class="bsel" type="checkbox" data-bsel="${esc(bkey)}" ${batchSel.has(bkey)?"checked":""}>`:"";
         const selCls=batchMode&&batchSel.has(bkey)?" selected":"";
         const starBtn=batchMode?"":`<button class="star-chip${starred?" on":""}" data-star-base="${mk}#${idx}" title="${starred?"取消标星":"标星"}">${starred?"★":"☆"}</button>`;
@@ -3226,7 +3405,7 @@ function monthCard(y,m){
       const starBtn=batchMode?"":`<button class="star-chip${it.star?" on":""}" data-star-id="${esc(it.id)}" title="${it.star?"取消标星":"标星"}">${it.star?"★":"☆"}</button>`;
       const mtip=esc(it.text)+(it.note?"\n备注："+esc(it.note):"");
       const mmarks=typeMarksHtml(it.types);
-      const malarm=it.alarm?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
+      const malarm=normalizeAlarm(it.alarm)?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
       labels+=`<span class="chip ${col} moved${it.star?" starred":""}${selCls}${mmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${mmarks}${malarm}${esc(it.text)}</span>`;
     });
     const we=(new Date(y,m-1,d).getDay()===0||new Date(y,m-1,d).getDay()===6);

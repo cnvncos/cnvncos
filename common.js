@@ -17,6 +17,8 @@
   const PRIVACY_LOCK_KEY = 'plan_calendar_privacy_lock_v1';
   // 全站偏好设置（三页共用 + 以后新页面直接接入；不属于业务数据，退出/闲置清数据时保留）
   const SETTINGS_KEY = 'cos_settings_v1';
+  // 全站明暗主题：三页共用同一键，切一处另两页继承；兼容首页旧键
+  const THEME_KEY = 'cos_theme_v1';
   const IDLE_LIMIT = 24 * 60 * 60 * 1000;
   const ACC_RE = /^[\u4e00-\u9fa5A-Za-z0-9]{2,20}$/;
   const USER_RE = /^[\u4e00-\u9fa5A-Za-z0-9]{1,20}$/;
@@ -32,6 +34,34 @@
   function loadSettings() { try { const s = JSON.parse(lsGet(SETTINGS_KEY, '{}')); return (s && typeof s === 'object' && !Array.isArray(s)) ? s : {}; } catch (e) { return {}; } }
   function getSetting(k, d) { const s = loadSettings(); return Object.prototype.hasOwnProperty.call(s, k) ? s[k] : d; }
   function setSetting(k, v) { const s = loadSettings(); s[k] = v; lsSet(SETTINGS_KEY, JSON.stringify(s)); }
+
+  // —— 全站主题：同时写 data-theme 与 .dark，让两套旧选择器都生效 ——
+  function getTheme() {
+    const v = lsGet(THEME_KEY, '');
+    if (v === 'dark' || v === 'light') return v;
+    const old = lsGet('tool_hub_theme_v1', '');
+    if (old === 'dark' || old === 'light') return old;
+    return 'light';
+  }
+  function applyThemeAttrs(v) {
+    const root = document.documentElement;
+    if (!root) return;
+    if (v === 'dark') { root.setAttribute('data-theme', 'dark'); root.classList.add('dark'); }
+    else { root.setAttribute('data-theme', 'light'); root.classList.remove('dark'); }
+  }
+  function setTheme(mode) {
+    const v = mode === 'dark' ? 'dark' : 'light';
+    lsSet(THEME_KEY, v);
+    lsSet('tool_hub_theme_v1', v); // 兼容仍读旧键的历史页面
+    applyThemeAttrs(v);
+    return v;
+  }
+  applyThemeAttrs(getTheme());
+  try {
+    window.addEventListener('storage', function (e) {
+      if (e.key === THEME_KEY || e.key === 'tool_hub_theme_v1') applyThemeAttrs(getTheme());
+    });
+  } catch (e) {}
 
   let acc = null;
   try { acc = JSON.parse(lsGet(ACC_KEY, 'null')) || null; } catch (e) { acc = null; }
@@ -1016,6 +1046,7 @@
     logoutKeepData: logoutKeepData, logoutClearData: logoutClearData,
     setPin: setPin, checkPin: checkPin, clearPin: clearPin, pinConfig: pinConfig,
     isLocked: isLocked, lockNow: lockNow, unlockNow: unlockNow,
-    openAccount: openAccount
+    openAccount: openAccount,
+    getTheme: getTheme, setTheme: setTheme
   };
 })(window);

@@ -116,7 +116,6 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       <button class="btn sm" id="moreBtn" type="button" title="更多设置" aria-label="更多设置" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>更多设置</button>
       <button class="btn primary" id="loginBtn"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>登录 / 注册</button>
       <button class="btn" id="accBtn" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>我的账号</button>
-      <button class="btn" id="logoutBtn" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>退出</button>
     </div>
   </header>
 
@@ -317,7 +316,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 
   function afterAuth(){
     const a=Cal.getAcc();
-    $('userChip').hidden=!a; $('loginBtn').hidden=!!a; $('logoutBtn').hidden=!a; $('accBtn').hidden=!a;
+    $('userChip').hidden=!a; $('loginBtn').hidden=!!a; $('accBtn').hidden=!a;
     if(a) $('uname').textContent=a.username||a.account;
     if(a && Cal.guardAccountSwitch) Cal.guardAccountSwitch(a.uid);
     refreshAdmin();
@@ -332,10 +331,6 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     $('accDelStart').hidden=owner;
     $('accSub').textContent=owner?'超级管理员账号不可删除':'删除账号会把云端数据移入回收站，30 天后自动清理';
   }
-  $('logoutBtn').onclick=function(){
-    Cal.openAccount({ page:'home', focusLogout:true });
-  };
-
   // —— 我的账号 / 删除账号（移入回收站，30 天后自动清理）——
   function accMsg(t,ok){ const el=$('accMsg'); el.textContent=t||''; el.className='msg'+(ok?' ok':''); }
   function accPane(which){

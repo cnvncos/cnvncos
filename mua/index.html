@@ -539,6 +539,18 @@ function loadUI(){
   }catch(_){}
 }
 function saveUI(){ try{ localStorage.setItem(UIKEY,JSON.stringify(MUI)); }catch(_){} }
+// 布局操作撤回（2026-12-05）：只改本机界面，不写云端。before/after 是 MUI 字段快照
+function snapUi(keys){ const o={}; keys.forEach(function(k){ o[k]=JSON.parse(JSON.stringify(MUI[k])); }); return o; }
+function pushUiOp(label,before,keys){
+  const after=snapUi(keys);
+  try{ if(JSON.stringify(before)===JSON.stringify(after)) return; }catch(_){}
+  pushOp(label,[{t:'ui',before:before,after:after}]);
+}
+function applyUiAll(){
+  applySideSize(); applyMapToggles(); applyListOpts();
+  applyFloatPos($('mobileSideBtn'),MUI.mbp); applyFloatPos($('fsListBtn'),MUI.fbp);
+  const ac=$('autoFitChk'); if(ac) ac.checked=MUI.autoFit!==false;
+}
 
 // ---------- 地图上方两个开关：名称 / 标记（只影响地图显示，不动数据和筛选） ----------
 function applyMapToggles(){
@@ -592,7 +604,7 @@ function makeFloatDraggable(id,key){
     if(!isMobileLayout()) return;                       // 桌面按钮不参与拖动
     if(e.pointerType==='mouse'&&e.button!==0) return;
     const box=fbtnHostBox(el), sz=fbtnSize(el), r=el.getBoundingClientRect();
-    st={id:e.pointerId,x0:e.clientX,y0:e.clientY,left:r.left,top:r.top,box:box,sz:sz,moved:false};
+    st={id:e.pointerId,x0:e.clientX,y0:e.clientY,left:r.left,top:r.top,box:box,sz:sz,moved:false,uiBefore:snapUi([key])};
     try{ el.setPointerCapture(e.pointerId); }catch(_){}
   });
   el.addEventListener('pointermove',function(e){
@@ -611,6 +623,7 @@ function makeFloatDraggable(id,key){
       const lx=parseFloat(el.style.left), ly=parseFloat(el.style.top);
       MUI[key]={rx:fclamp(lx/Math.max(1,box.w),0,1),ry:fclamp(ly/Math.max(1,box.h),0,1)};
       saveUI();
+      pushUiOp('移动悬浮按钮',st.uiBefore,[key]);
       el.__dragSuppress=true; setTimeout(function(){ el.__dragSuppress=false; },0);
     }
     el.classList.remove('dragging'); st=null;
@@ -683,13 +696,13 @@ let sideWD=null, sideHD=null;
 $('widthDrag').addEventListener('mousedown',function(e){
   if(e.button!==0) return;
   e.preventDefault(); e.stopPropagation();
-  sideWD={x0:e.clientX,w0:$('sidePanel').offsetWidth};
+  sideWD={x0:e.clientX,w0:$('sidePanel').offsetWidth,uiBefore:snapUi(['w','h'])};
   document.body.style.cursor='ew-resize'; document.body.style.userSelect='none';
 });
 $('heightDrag').addEventListener('mousedown',function(e){
   if(e.button!==0) return;
   e.preventDefault(); e.stopPropagation();
-  sideHD={y0:e.clientY,h0:$('sidePanel').offsetHeight};
+  sideHD={y0:e.clientY,h0:$('sidePanel').offsetHeight,uiBefore:snapUi(['w','h'])};
   document.body.style.cursor='ns-resize'; document.body.style.userSelect='none';
 });
 document.addEventListener('mousemove',function(e){
@@ -706,9 +719,11 @@ document.addEventListener('mousemove',function(e){
 });
 document.addEventListener('mouseup',function(){
   if(!sideWD&&!sideHD) return;
+  const before=(sideWD||sideHD).uiBefore;
   sideWD=null; sideHD=null;
   document.body.style.cursor=''; document.body.style.userSelect='';
   saveUI();
+  pushUiOp('调整清单大小',before,['w','h']);
 });
 // ---------- 自动定位：地图自动滑到标记所在区域（默认勾选） ----------
 function fitToEntries(){
@@ -730,7 +745,9 @@ function fitToEntries(){
   return false;
 }
 $('autoFitChk').onchange=function(){
+  const before=snapUi(['autoFit']);
   MUI.autoFit=!!this.checked; saveUI();
+  pushUiOp('自动定位',before,['autoFit']);
   if(MUI.autoFit) fitToEntries();
 };
 
@@ -1608,6 +1625,11 @@ async function doStep(s,forward){
     if(on) await api('addStar',{entryId:s.eid}); else await api('delStar',{entryId:s.eid});
     return;
   }
+  if(s.t==='ui'){
+    Object.assign(MUI,JSON.parse(JSON.stringify(forward?s.after:s.before)));
+    saveUI(); applyUiAll();
+    return;
+  }
   if(s.t==='booking'){
     if(row){ await api('addBooking',{row:row}); planMap=null; }
     else if(old) await api('deleteBooking',{id:old.id});
@@ -1621,6 +1643,7 @@ async function applyOp(op,forward){
   const steps=forward?op.steps:op.steps.slice().reverse();
   for(let i=0;i<steps.length;i++) await doStep(steps[i],forward);
 }
+function isUiOnlyOp(op){ return !!op&&Array.isArray(op.steps)&&op.steps.length>0&&op.steps.every(function(s){ return s.t==='ui'; }); }
 async function undo(){
   if(!undoStack.length||undoBusy) return;
   undoBusy=true; updateHistBtns();
@@ -1628,8 +1651,10 @@ async function undo(){
   try{
     await applyOp(op,false);
     redoStack.push(op);
-    await loadStars(); await loadKinds(); await loadEntries();
-    if(!$('bookMask').hidden&&curEntry) await loadBookings();
+    if(!isUiOnlyOp(op)){ // 纯布局步骤只改本机，不必重载云端（离线也能撤回）
+      await loadStars(); await loadKinds(); await loadEntries();
+      if(!$('bookMask').hidden&&curEntry) await loadBookings();
+    }
   }catch(e){
     undoStack.push(op);
     try{ alert('撤回失败：'+Cal.friendly(e)); }catch(_){}
@@ -1642,8 +1667,10 @@ async function redo(){
   try{
     await applyOp(op,true);
     undoStack.push(op);
-    await loadStars(); await loadKinds(); await loadEntries();
-    if(!$('bookMask').hidden&&curEntry) await loadBookings();
+    if(!isUiOnlyOp(op)){
+      await loadStars(); await loadKinds(); await loadEntries();
+      if(!$('bookMask').hidden&&curEntry) await loadBookings();
+    }
   }catch(e){
     redoStack.push(op);
     try{ alert('恢复失败：'+Cal.friendly(e)); }catch(_){}
@@ -2111,12 +2138,12 @@ $('autoFitChk').checked=MUI.autoFit!==false;
 applyDevice();
 // 地图上方两个显示开关（名称 / 标记），状态只存本机
 applyMapToggles();
-$('nameChk').onchange=function(){ MUI.showNames=!!this.checked; saveUI(); applyMapToggles(); };
-$('markChk').onchange=function(){ MUI.showMarks=!!this.checked; saveUI(); applyMapToggles(); };
+$('nameChk').onchange=function(){ const b=snapUi(['showNames']); MUI.showNames=!!this.checked; saveUI(); applyMapToggles(); pushUiOp('标记名称显示',b,['showNames']); };
+$('markChk').onchange=function(){ const b=snapUi(['showMarks']); MUI.showMarks=!!this.checked; saveUI(); applyMapToggles(); pushUiOp('标记显示',b,['showMarks']); };
 // 清单上方两个勾选（隐藏地址默认开、隐藏备注默认关），状态只存本机
 applyListOpts();
-$('hideAddrChk').onchange=function(){ MUI.hideAddr=!!this.checked; saveUI(); applyListOpts(); };
-$('hideNoteChk').onchange=function(){ MUI.hideNote=!!this.checked; saveUI(); applyListOpts(); };
+$('hideAddrChk').onchange=function(){ const b=snapUi(['hideAddr']); MUI.hideAddr=!!this.checked; saveUI(); applyListOpts(); pushUiOp('隐藏地址',b,['hideAddr']); };
+$('hideNoteChk').onchange=function(){ const b=snapUi(['hideNote']); MUI.hideNote=!!this.checked; saveUI(); applyListOpts(); pushUiOp('隐藏备注',b,['hideNote']); };
 let rzTimer=null;
 window.addEventListener('resize',function(){
   clearTimeout(rzTimer);

@@ -39,6 +39,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .btn.primary:hover{background:var(--brand2);color:#fff}
 .btn.danger{color:var(--danger)}
 .btn.sm{padding:5px 9px;font-size:12px}
+.ib{width:13px;height:13px;flex:none;vertical-align:-2px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.entry .acts .ib{width:12px;height:12px;margin-right:3px}
 .hint{color:var(--sub);font-size:13px;margin:8px 0}
 /* 布局照日历：地图占主区，清单固定右侧栏（宽高可拖） */
 .layout{display:flex;gap:16px;margin-top:12px;align-items:flex-start}
@@ -265,8 +267,8 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
     <div style="display:flex;gap:8px;align-items:center">
       <span id="who" style="font-size:12px;color:var(--sub)"></span>
       <button class="btn sm" id="pwaAddBtn" type="button" hidden title="把 cos地图 加到手机主屏">📲 主屏</button>
-      <button class="btn sm" id="moreBtn" type="button" title="更多设置" aria-label="更多设置" hidden>更多设置</button>
-      <button class="btn sm" id="accOpen" type="button" hidden>账号</button>
+      <button class="btn sm" id="moreBtn" type="button" title="更多设置" aria-label="更多设置" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>更多设置</button>
+      <button class="btn sm" id="accOpen" type="button" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>账号</button>
     </div>
   </header>
 
@@ -282,14 +284,14 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
         <div class="hint">搜索地点或点地图选点新增标记，地址由高德自动带出；滚轮／双指可缩放，拖动可平移。</div>
         <div class="searchbox">
           <input id="placeSearch" type="search" placeholder="搜索地点，如 国贸 / 三里屯 / 某咖啡店（回车搜索）" autocomplete="off">
-          <button class="btn sm primary" id="searchGo">搜索</button>
+          <button class="btn sm primary" id="searchGo"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>搜索</button>
           <button class="btn sm" id="searchClear" title="清除搜索">✕</button>
         </div>
         <div class="placePanel" id="placePanel" hidden></div>
         <div class="adminbar" id="adminBar" hidden>
           <span>按用户筛选：</span>
           <select id="userFilter" style="width:auto"><option value="">全部用户</option></select>
-          <button class="btn sm" id="refreshBtn">刷新</button>
+          <button class="btn sm" id="refreshBtn"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4.5L4 8.5M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14 4.5l2-2M20 20v-4.5h-4.5"/></svg>刷新</button>
         </div>
         <div class="card">
           <div class="cardhead">
@@ -326,7 +328,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
         <div class="sidehead">
           <span class="sidetitle" id="listTitle">我的标记</span>
           <span class="grow"></span>
-          <button class="btn sm" id="addBtn2" hidden>新增+</button>
+          <button class="btn sm" id="addBtn2" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>新增+</button>
           <button class="dragbtn" id="widthDrag" type="button" title="按住左右拖动，调节清单宽度">↔</button>
           <button class="dragbtn ns" id="heightDrag" type="button" title="按住上下拖动，调节清单高度">↕</button>
           <button class="btn sm fsfold" id="fsSideClose" type="button" title="收起清单" aria-label="收起清单">✕</button>
@@ -335,7 +337,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <select id="entrySort" aria-label="清单排序方式"><option value="created">最新添加</option><option value="plan">最近计划</option><option value="name">名称</option></select>
           <select id="areaFilter" aria-label="按地区筛选"><option value="">全部地区</option></select>
           <select id="kindFilter" aria-label="按种类筛选"><option value="">全部种类</option></select>
-          <button class="btn sm" id="kindMgrBtn" type="button" title="管理标记种类">种类⚙</button>
+          <button class="btn sm" id="kindMgrBtn" type="button" title="管理标记种类"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3.4 13.4a2 2 0 0 1-.6-1.4V4.6A1.6 1.6 0 0 1 4.4 3h7.4a2 2 0 0 1 1.4.6l7.4 7.4a2 2 0 0 1 0 2.4z"/><circle cx="7.8" cy="7.8" r="1.1"/></svg>种类</button>
           <label title="只显示我加了星标的标记"><input type="checkbox" id="starFilter"> 只看星标</label>
           <label title="只显示有计划记录的标记"><input type="checkbox" id="planFilter"> 只看计划</label>
         </div>
@@ -1432,8 +1434,8 @@ function renderList(){
     const on=stars.has(en.id);
     d.innerHTML='<div class="acts">'+
       '<button class="btn sm starbtn'+(on?' on':'')+'" data-star title="'+(on?'取消星标':'标星')+'" aria-label="'+(on?'取消星标':'标星')+'">'+(on?'★':'☆')+'</button>'+
-      '<button class="btn sm" data-book>计划</button>'+
-      '<button class="btn sm" data-note>备注</button>'+
+      '<button class="btn sm" data-book><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>计划</button>'+
+      '<button class="btn sm" data-note><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>备注</button>'+
       '<button class="btn sm" data-more title="更多操作（改 / 删）" aria-label="更多操作">⋯</button>'+
       '</div>'+
       '<div class="entrymenu" hidden><button type="button" data-setkind>设置种类</button><button type="button" data-edit>改</button><button type="button" class="danger" data-del>删</button></div>'+

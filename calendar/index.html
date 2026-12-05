@@ -24,13 +24,13 @@
   --accent-soft:#fce4ec;--accent-line:#f0c4d4;--accent-faint:#fff5f8;
   --pend-bg:#eef1f5;--pend-bg-hover:#e2e8f0;--pend-bd:#94a3b8;--pend-fg:#555f6d;
   --span-bg:#f3e8ff;--span-bg-hover:#ede9fe;--span-bd:#d8b4fe;--span-bar:#a78bfa;--span-fg:#6d28d9;
-  --ev1-bg:#fee2e2;--ev1-fg:#991b1b;
-  --ev2-bg:#fef3c7;--ev2-fg:#92400e;
-  --ev3-bg:#dbeafe;--ev3-fg:#1e40af;
-  --ev4-bg:#d1fae5;--ev4-fg:#065f46;
-  --ev5-bg:#ede9fe;--ev5-fg:#5b21b6;
-  --ev6-bg:#fce7f3;--ev6-fg:#9d174d;
-  --ev7-bg:#e0f2fe;--ev7-fg:#075985;
+  --ev1-bg:#b91c1c;--ev1-fg:#ffffff;
+  --ev2-bg:#a16207;--ev2-fg:#ffffff;
+  --ev3-bg:#1d4ed8;--ev3-fg:#ffffff;
+  --ev4-bg:#15803d;--ev4-fg:#ffffff;
+  --ev5-bg:#6d28d9;--ev5-fg:#ffffff;
+  --ev6-bg:#be185d;--ev6-fg:#ffffff;
+  --ev7-bg:#0369a1;--ev7-fg:#ffffff;
   --card-bg:#ffffff;
   --input-bg:#ffffff;
   --text-main:#4a2c3a;
@@ -470,6 +470,7 @@ body.cal1 .layout{justify-content:center}
 .cell.weekend .dnum{color:#dc2626}
 .chip{position:relative;display:block;font-size:14px;line-height:1.25;padding:1px 14px 12px 2px;border-radius:3px;margin-top:3px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;text-align:center;cursor:grab;max-height:112px;overflow:hidden}
 .chip:active{cursor:grabbing}
+html.dark .chip{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
 .del-chip{position:absolute;top:-1px;right:-1px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1;border:0;background:rgba(255,255,255,.75);color:#64748b;border-radius:4px;cursor:pointer;padding:0;opacity:.5}
 .chip:hover .del-chip{opacity:1}
 .del-chip:hover{background:#fff;color:#dc2626}
@@ -1557,7 +1558,7 @@ function askDelete(msg){
   return !on || window.confirm(msg);
 }
 // ===== 外观 / 主题定制 =====
-const DEF_THEME={accent:"#e91e63",bg:"#fff0f5",pend:"#eef1f5",span:"#f3e8ff",ev:["#fee2e2","#fef3c7","#dbeafe","#d1fae5","#ede9fe","#fce7f3","#e0f2fe"]};
+const DEF_THEME={accent:"#e91e63",bg:"#fff0f5",pend:"#eef1f5",span:"#f3e8ff",ev:["#b91c1c","#a16207","#1d4ed8","#15803d","#6d28d9","#be185d","#0369a1"]};
 /* 已停用 2026-12-03：外观设置面板无入口，预设主题保留备恢复
 const THEME_PRESETS=[
   {name:"经典蓝",accent:"#3b82f6",bg:"#eef2f7",span:"#f3e8ff"},

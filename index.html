@@ -475,6 +475,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     }
   }
 
+  // 手机左右滑关闭浮层（首页本身不回跳）
+  if(Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
+    const ids=['adminMask','accMask','authMask'];
+    for(let i=0;i<ids.length;i++){ const el=$(ids[i]); if(el&&!el.hidden){ el.hidden=true; return true; } }
+    return false;
+  });
+
   afterAuth();
   applyToolAccess();
   if(Cal.loggedIn() && window.CalSync){

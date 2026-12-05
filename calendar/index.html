@@ -866,11 +866,11 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
       <div class="sortrow"><div class="sortpick"><button class="sortbtn" id="sortBtn" type="button" title="选择排序方式">⇅ 排序：时间</button><div class="sortpanel" id="sortPanel" hidden></div></div><span class="sidecount" id="sideCount">0 项</span></div>
       <div class="filterbar">
         <div class="msfilter">
-          <button class="msbtn" id="fMonthBtn" type="button" title="按月份筛选，可多选；不选=全部月份">全部月份</button>
+          <button class="msbtn" id="fMonthBtn" type="button" title="按时间筛选，可多选；不选=全部">按时间筛选</button>
           <div class="mspanel" id="fMonthPanel" hidden></div>
         </div>
         <div class="msfilter">
-          <button class="msbtn" id="fTypeBtn" type="button" title="按类型筛选，可多选；不选=全部类型">全部类型</button>
+          <button class="msbtn" id="fTypeBtn" type="button" title="按类型筛选，可多选；不选=全部">按类型筛选</button>
           <div class="mspanel" id="fTypePanel" hidden></div>
         </div>
       </div>
@@ -3515,10 +3515,10 @@ function buildFilterUI(months){
   document.getElementById("fTypePanel").innerHTML='<div class="msall"><span>按类型</span><span><button type="button" data-msall="type">全选</button><button type="button" data-msnone="type">清空</button></span></div>'
     +Object.keys(FILTER_TYPES).map(k=>'<label><input type="checkbox" data-mst="'+k+'" '+(fTypes.has(k)?"checked":"")+'>'+FILTER_TYPES[k]+'</label>').join("");
   const mBtn=document.getElementById("fMonthBtn"), tBtn=document.getElementById("fTypeBtn");
-  if(fMonths.size===0) mBtn.textContent="全部月份";
+  if(fMonths.size===0) mBtn.textContent="按时间筛选";
   else if(fMonths.size===1){ const p=[...fMonths][0].split("-"); mBtn.textContent=(+p[0])+"年"+(+p[1])+"月"; }
   else mBtn.textContent="已选 "+fMonths.size+" 个月";
-  tBtn.textContent=fTypes.size===0?"全部类型":(fTypes.size===1?FILTER_TYPES[[...fTypes][0]]:"已选 "+fTypes.size+" 项");
+  tBtn.textContent=fTypes.size===0?"按类型筛选":(fTypes.size===1?FILTER_TYPES[[...fTypes][0]]:"已选 "+fTypes.size+" 项");
   mBtn.classList.toggle("on",fMonths.size>0);
   tBtn.classList.toggle("on",fTypes.size>0);
 }

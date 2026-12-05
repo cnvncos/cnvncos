@@ -18,14 +18,17 @@
 <style>
 :root{
   --bg:#fff0f5; --panel:#ffffff; --text:#4a2c3a; --sub:#7a5060; --line:#f0c4d4;
-  --brand:#e91e63; --brand2:#f06292; --danger:#e11d48; --ok:#16a34a; --map:#fff5f8;
+  --brand:#e91e63; --brand2:#f06292; --brand-strong:#ad1457; --danger:#e11d48; --ok:#16a34a; --map:#fff5f8;
+  --input-bg:#ffffff;
   --shadow:0 6px 22px rgba(233,30,99,.09);
 }
 html[data-theme="dark"]{
   --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --sub:#94a3b8; --line:#475569;
-  --brand:#60a5fa; --brand2:#93c5fd; --danger:#fb7185; --ok:#4ade80; --map:#172033;
+  --brand:#60a5fa; --brand2:#93c5fd; --brand-strong:#93c5fd; --danger:#fb7185; --ok:#4ade80; --map:#172033;
+  --input-bg:#0f172a;
   --shadow:0 6px 22px rgba(0,0,0,.35);
 }
+html[data-theme="dark"] .btn.primary,html[data-theme="dark"] .btn.primary:hover,html[data-theme="dark"] .mkcard-f button.primary{color:#0b1220}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;min-height:100%}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);transition:.2s;-webkit-font-smoothing:antialiased}
@@ -34,7 +37,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .brand{display:flex;align-items:center;gap:9px;font-size:20px;font-weight:800}
 .back{color:var(--sub);text-decoration:none;font-size:13px}
 .btn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;padding:8px 13px;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
-.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn:hover{border-color:var(--brand);color:var(--brand-strong)}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn.primary:hover{background:var(--brand2);color:#fff}
 .btn.danger{color:var(--danger)}
@@ -53,7 +56,7 @@ select:focus{border-color:var(--brand)}
 .sidehead .sidetitle{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sidehead .grow{flex:1;min-width:0}
 .dragbtn{width:22px;height:22px;border:1px solid var(--line);background:var(--panel);color:var(--sub);border-radius:6px;font-size:12px;line-height:1;cursor:ew-resize;padding:0;flex:0 0 auto;font-family:inherit}
-.dragbtn:hover{border-color:var(--brand);color:var(--brand)}
+.dragbtn:hover{border-color:var(--brand);color:var(--brand-strong)}
 .dragbtn.ns{cursor:ns-resize}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .cardhead h3{margin:0}
@@ -107,7 +110,7 @@ html[data-theme="dark"] .mkname span{background:rgba(30,41,59,.96);color:#e2e8f0
 .mapfallback[hidden]{display:none}
 .maptools{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:5px;z-index:3}
 .maptools button{width:34px;height:34px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;font-size:17px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.14);font-family:inherit;padding:0}
-.maptools button:hover{border-color:var(--brand);color:var(--brand)}
+.maptools button:hover{border-color:var(--brand);color:var(--brand-strong)}
 .maptools button:active{transform:scale(.94)}
 .mapempty{background:var(--danger);color:#fff;font-size:13px;font-weight:700;text-align:center;padding:9px 12px;border-radius:9px;margin-bottom:10px;box-shadow:0 2px 8px rgba(225,29,72,.28);display:flex;align-items:center;justify-content:center;gap:10px}
 .mapempty.loading{background:var(--brand);box-shadow:none}
@@ -143,7 +146,7 @@ body.mobile .mapwrap:fullscreen .side.open{transform:translateX(0);pointer-event
 body.mobile .mapwrap:fullscreen .fsfold{display:inline-flex}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .toolbar .grow{flex:1}
-select,input,textarea{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:8px 9px;font-size:13px;font-family:inherit}
+select,input,textarea{width:100%;border:1px solid var(--line);background:var(--input-bg);color:var(--text);border-radius:8px;padding:8px 9px;font-size:13px;font-family:inherit}
 textarea{resize:vertical;min-height:56px}
 .field{margin-bottom:10px}
 .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
@@ -156,7 +159,7 @@ textarea{resize:vertical;min-height:56px}
 .entry:hover{border-color:var(--brand)}
 .entry.sel{border-color:var(--brand);background:rgba(233,30,99,.06)}
 .entry .nm{font-size:14px;font-weight:600;cursor:pointer;width:calc(100% - 180px)}
-.entry .nm:hover{color:var(--brand)}
+.entry .nm:hover{color:var(--brand-strong)}
 .entry .ar{font-size:12px;color:var(--sub);margin-top:2px}
 .entry .ad{font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .entry .acts{position:absolute;right:10px;top:9px;display:flex;gap:5px;align-items:center}
@@ -165,7 +168,7 @@ textarea{resize:vertical;min-height:56px}
 .entrymenu{position:absolute;right:10px;top:38px;z-index:6;min-width:92px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px}
 .entrymenu[hidden]{display:none}
 .entrymenu button{border:0;background:transparent;color:var(--text);text-align:left;padding:6px 9px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit}
-.entrymenu button:hover{background:rgba(233,30,99,.1);color:var(--brand)}
+.entrymenu button:hover{background:rgba(233,30,99,.1);color:var(--brand-strong)}
 /* 2026-12-02 种类：清单小标签 + 种类管理弹窗 */
 .entry .kd{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:1.2;padding:2px 6px;border-radius:5px;margin-top:3px;cursor:pointer;border:1px solid transparent}
 .entry .kd:hover{filter:brightness(1.08)}

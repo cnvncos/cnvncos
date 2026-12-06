@@ -66,6 +66,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .tool h3{margin:0 0 6px;font-size:17px}
 .tool p{margin:0;color:var(--sub);font-size:13px;line-height:1.5}
 .tool .lock{position:absolute;top:14px;right:14px;font-size:12px;color:var(--sub);background:var(--bg);border-radius:20px;padding:3px 9px}
+.tool .lock[hidden]{display:none!important}
 .tool.disabled{opacity:.55;cursor:not-allowed}
 .tool.disabled:hover{transform:none;border-color:var(--line)}
 .foot{margin-top:40px;text-align:center;color:var(--sub);font-size:12px}
@@ -443,9 +444,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   }
   $('adminClose').onclick=function(){ $('adminMask').hidden=true; };
   $('adminMask').addEventListener('click',function(e){ if(e.target===this) this.hidden=true; });
+  // 工具卡「仅管理员」角标：只在管理员模式开启时显示，关闭时隐藏
+  function applyLockBadge(){
+    const show=!!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive());
+    document.querySelectorAll('.tool .lock').forEach(function(s){ s.hidden=!show; });
+  }
   window.addEventListener(Cal.ADMIN_MODE_EVENT,function(){
     if(!Cal.adminModeActive()) $('adminMask').hidden=true;
     refreshAdmin();
+    applyLockBadge();
   });
 
   // 主题（全站共用 common.js 的 cos_theme_v1，切一处另两页继承）
@@ -473,6 +480,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
         el.classList.add('disabled');
         el.removeAttribute('href');
         if(!el.querySelector('.lock')){ const s=document.createElement('span'); s.className='lock'; s.textContent='仅管理员'; el.appendChild(s); }
+        applyLockBadge();
       }else{
         el.classList.remove('disabled');
         el.href=id==='mua'?'/mua/':'/calendar/';

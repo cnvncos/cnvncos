@@ -223,6 +223,8 @@
     adminModeOn = false; canAdminModeCache = null;
     if (lock !== false) lsSet(PRIVACY_LOCK_KEY, '1');
     lsDel(ACC_KEY);
+    // 账号没了，本机锁就成了孤儿：下次打开 PIN 配置对不上会卡在解锁框，一起清掉
+    lsDel(LOCK_KEY); hideLock();
     touchIdle(true);
     if (had && typeof idleCb === 'function') { try { idleCb(); } catch (e) {} }
   }
@@ -277,6 +279,7 @@
     adminModeOn = false; canAdminModeCache = null;
     lsSet(PRIVACY_LOCK_KEY, '1');
     lsDel(ACC_KEY);
+    lsDel(LOCK_KEY); hideLock();                      // 退出即解锁，避免留下验不过的孤儿 PIN 锁
     touchIdle(true);
     if (had) authBroadcast('logout');                 // 一个标签退出，其他标签同步退出
   }
@@ -598,6 +601,7 @@
     if (had) { const tk = acc.access; api('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () {}); }
     acc = null;
     lsDel(ACC_KEY);
+    lsDel(LOCK_KEY); hideLock();                      // 退出即解锁，避免留下验不过的孤儿 PIN 锁
     touchIdle(true);
     authBroadcast('logout_keep');
   }
@@ -608,6 +612,7 @@
     acc = null;
     lsSet(PRIVACY_LOCK_KEY, '1');
     lsDel(ACC_KEY);
+    lsDel(LOCK_KEY); hideLock();                      // 退出即解锁，避免留下验不过的孤儿 PIN 锁
     touchIdle(true);
     authBroadcast('logout');
   }
@@ -667,6 +672,13 @@
     });
   }
   function showLock() {
+    // 孤儿锁兜底：账号已退出或 PIN 配置对不上当前账号时，PIN 永远验不过，
+    // 直接解掉锁标记，让人去登录，别卡在解锁框（页面启动/跨标签同步/定时锁屏都走这里）
+    if (!loggedIn() || !pinConfig()) {
+      if (isLocked()) lsDel(LOCK_KEY);
+      hideLock();
+      return;
+    }
     buildLock();
     const m = document.getElementById('cosLockMask');
     if (!m) return;

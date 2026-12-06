@@ -523,9 +523,18 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     return false;
   });
 
-  // 从锁屏「用账号密码解锁」跳回首页：自动弹出登录框
+  // 从锁屏「用账号密码解锁」跳回首页：自动弹出登录框（只弹一次）
+  // 旧逻辑只弹框不清参数，登录成功后地址栏仍留 ?login=1，每次刷新都再弹一次。
+  // 现在弹完立即用 replaceState 抹掉参数（不刷新、不影响其他参数/hash），已登录时直接不弹。
   try{
-    if(new URLSearchParams(location.search).get('login')==='1') $('loginBtn').click();
+    if(new URLSearchParams(location.search).get('login')==='1' && !Cal.getAcc()) $('loginBtn').click();
+  }catch(e){}
+  try{
+    const u=new URL(location.href);
+    if(u.searchParams.get('login')==='1'){
+      u.searchParams.delete('login');
+      history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);
+    }
   }catch(e){}
 
   afterAuth();

@@ -740,7 +740,7 @@
     + '<button class="pa-btn" id="paRename" type="button">修改用户名</button>'
     + '<button class="pa-btn" id="paLock" type="button">本机锁</button>'
     + '<button class="pa-btn" id="paAdminMode" type="button" hidden>管理员模式：关</button>'
-    + '<button class="pa-btn pa-danger" id="paLogout" type="button">退出登录</button>'
+    + '<button class="pa-btn pa-danger" id="paDelete" type="button" hidden>删除账号</button>'
     + '</div>'
     + '<div class="pa-pane" id="paPwdWrap" hidden>'
     + '<div class="pa-field"><label>旧密码</label><input type="password" id="paOldPass" maxlength="20" autocomplete="current-password"></div>'
@@ -770,7 +770,7 @@
     + '<div class="pa-info">退出登录后，本机数据是否一起清空？</div>'
     + '<div class="pa-row"><button class="pa-btn" id="paLogoutKeep" type="button">只退出（保留本机数据）</button><button class="pa-btn pa-danger" id="paLogoutClear" type="button">退出并清空本机数据</button></div>'
     + '</div>'
-    + '<div class="pa-row" id="paDeleteWrap" hidden style="margin-top:10px"><button class="pa-btn pa-danger" id="paDelete" type="button">删除账号</button></div>'
+    + '<div class="pa-row" id="paLogoutRow" style="margin-top:10px"><button class="pa-btn pa-danger" id="paLogout" type="button">退出登录</button></div>'
     + '<div class="pa-msg" id="paMsg"></div>'
     + '</div></div>';
 
@@ -1051,7 +1051,7 @@
     paPane('');
     paMsg('');
     panelSyncInfo();
-    pa$('paDeleteWrap').hidden = !(typeof opts.onDeleteAccount === 'function');
+    pa$('paDelete').hidden = !(typeof opts.onDeleteAccount === 'function');
     // 管理员模式按钮：后端判定后才显示；默认关，刷新页面不会保持
     const ab = pa$('paAdminMode');
     if (ab) {

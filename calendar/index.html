@@ -50,12 +50,15 @@ h1{font-size:36px;margin:0;letter-spacing:2px;color:#4a2c3a}
 .rangectl select{font-size:13px;padding:5px 6px;border:1px solid var(--accent-line);border-radius:9px;background:var(--card-bg);color:var(--text-main);outline:none}
 .rangectl select:focus{border-color:var(--accent)}
 .rangectl .tbtn{font-size:13px;padding:5px 12px}
+/* 桌面端：显示范围与尺寸控制分成两组，中间一道竖线分隔 */
+.range-group-sep{width:1px;height:20px;background:var(--accent-line);margin:0 6px;flex:0 0 auto}
 /* 显示范围起止分组：桌面保持一行（display:contents），手机版拆成两行 */
 .rl-tag{display:none}
 .rl-wrap{display:contents}
 .rl-sep{display:inline}
 .rl-pad{display:none}
 .rangeerr{font-size:12px;color:#dc2626;min-width:110px;text-align:left}
+.rangeerr:empty{min-width:0}
 .tbtn{font-size:14px;padding:6px 16px;border:1px solid var(--accent-line);background:var(--card-bg);border-radius:9px;cursor:pointer;color:#6d4c5a}
 .ib{width:14px;height:14px;flex:none;vertical-align:-2px;margin-right:5px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tbtn:hover:not(:disabled){background:#fce4ec}
@@ -107,9 +110,11 @@ html.dark .widthdrag{background:#2a3143;border-color:#3a4459;color:#cfe0ff}
 html.dark .ev-mode{background:#2a3143;color:#dbe3f0;border-color:#3a4459}
 html.dark .ev-mode.active{background:#2c3d63;border-color:#5b8bf7;color:#cfe0ff}
 .sizereset .tbtn{font-size:12px;padding:3px 10px}
-.autosave-toggle{font-size:13px;color:#475569;display:inline-flex;align-items:center;gap:4px;cursor:pointer;user-select:none}
+.autosave-toggle{font-size:13px;color:#475569;display:inline-flex;align-items:center;gap:4px;cursor:pointer;user-select:none;white-space:nowrap}
 .autosave-toggle input{width:15px;height:15px;cursor:pointer;accent-color:var(--accent-dark)}
-.autosave-int{font-size:13px;color:#475569;display:inline-flex;align-items:center;gap:4px}
+.autosave-int{font-size:13px;color:#475569;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+/* 自动存档与间隔：桌面并排一组，手机合并一行居中 */
+.autosave-group{display:inline-flex;align-items:center;gap:12px;justify-content:center}
 .autosave-int input{width:56px;font-size:13px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:6px;outline:none;background:var(--input-bg);color:var(--text-main)}
 .autosave-last{font-size:12px;color:#94a3b8;min-width:150px;display:inline-flex;align-items:center}
 .save-wrap{position:relative;display:inline-flex}
@@ -674,9 +679,8 @@ body.mobile .toolbar.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content
 body.mobile .toolbar.actions > .tbtn{flex:1 1 calc(50% - 4px);max-width:calc(50% - 4px)}
 body.mobile .toolbar.actions > .save-wrap{flex:1 1 calc(50% - 4px);max-width:calc(50% - 4px);display:flex}
 body.mobile .toolbar.actions > .save-wrap .tbtn{width:100%}
-body.mobile .toolbar.actions .autosave-toggle,
-body.mobile .toolbar.actions .autosave-int{flex:0 0 auto}
-body.mobile .toolbar.actions .autosave-toggle{margin-left:auto}
+/* 自动存档与间隔合并为一组，整行居中 */
+body.mobile .toolbar.actions .autosave-group{flex:0 0 100%;order:1}
 body.mobile .toolbar.actions .autosave-last{display:none}
 body.mobile .toolbar.actions #resetBtn{flex:1 1 100%;max-width:100%;color:#b91c1c;background:#fff5f5;border-color:#fecaca}
 body.mobile .toolbar.actions #mobileBtn{flex:0 1 auto;margin:0 auto;min-height:34px;padding:6px 14px;font-size:12px;color:#64748b;background:#f8fafc;border-color:#e2e8f0}
@@ -706,12 +710,15 @@ body.mobile h1{font-size:28px;letter-spacing:1px}
 body.mobile .sub{font-size:13px;margin-top:2px}
 /* 显示范围两行：同一套网格列，起始/结束严格上下对齐 */
 body.mobile .rangectl{display:grid;grid-template-columns:26px 74px 14px 56px 14px 64px;gap:8px 4px;justify-content:center;align-items:center;font-size:12px}
-body.mobile .range-label,body.mobile .rl-sep{display:none}
+body.mobile .range-label,body.mobile .rl-sep,body.mobile .range-group-sep{display:none}
 body.mobile .rl-wrap{display:contents}
 body.mobile .rl-tag{display:inline;font-size:12px;color:#64748b;text-align:right;white-space:nowrap}
 body.mobile .rl-pad{display:block}
 body.mobile .rangectl select{font-size:13px;padding:5px 2px;width:100%;text-align:center}
-body.mobile #rangeBtn{width:64px;padding:0;justify-self:start}
+/* 「应用」单独一行居中，起始/结束两行保持严格对齐 */
+body.mobile #rangeBtn{grid-column:1/-1;justify-self:center;width:96px;min-height:34px;padding:6px 12px}
+body.mobile .rangeerr{grid-column:1/-1;justify-self:center;text-align:center;min-width:0}
+body.mobile .rangeerr:empty{display:none}
 /* 手机版不再提供尺寸重置（日历与清单都不需要） */
 body.mobile #sizeResetBtn{display:none!important}
 /* 帮助与时段说明浮层：手机版固定在视口内，避免绝对定位跑到页面底部 */
@@ -818,8 +825,10 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
       <span class="rl-wrap to"><span class="rl-tag">结束</span>
         <select id="rangeToY"></select><span>年</span>
         <select id="rangeToM"></select><span>月</span>
+        <span class="rl-pad"></span>
       </span>
       <button class="tbtn" id="rangeBtn">应用</button>
+      <span class="range-group-sep" aria-hidden="true"></span>
       <button class="tbtn calcolbtn" id="calCol1Btn" type="button" hidden title="日历一列显示">一列显示</button>
       <button class="tbtn calcolbtn" id="calCol2Btn" type="button" hidden title="日历两列显示">两列显示</button>
       <button class="widthdrag" id="calWidthDrag" title="按住左右拖动，调节日历宽度">↔</button>
@@ -835,8 +844,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
     <span class="save-wrap"><button class="tbtn" id="saveBtn">存档</button><span class="save-toast" id="saveToast" hidden>✓ 保存成功</span><span class="save-toast" id="loadToast" hidden>✓ 已载入该存档</span></span>
     <button class="tbtn" id="pwaAddBtn" type="button" hidden title="把 cos日历 加到手机主屏">📲 主屏</button>
     <button class="tbtn" id="accountBtn" title="登录后把活动、存档和界面设置同步到云端">☁ 账号</button>
-    <label class="autosave-toggle" title="开启后每隔设定的时间自动存档一次"><input type="checkbox" id="autoSaveChk"> 自动存档</label>
-    <span class="autosave-int">每 <input type="number" id="autoInterval" min="1" max="999" value="5"> 分钟</span>
+    <span class="autosave-group"><label class="autosave-toggle" title="开启后每隔设定的时间自动存档一次"><input type="checkbox" id="autoSaveChk"> 自动存档</label><span class="autosave-int">每 <input type="number" id="autoInterval" min="1" max="999" value="5"> 分钟</span></span>
     <span class="autosave-last" id="autoLastText"></span>
     <span class="save-wrap"><button class="tbtn" id="exportBtn" title="把所有数据导出成一个备份文件" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11l-4-4-4 4M12 7v10"/><path d="M20.4 15.5A4.5 4.5 0 0 0 18 7h-1.3A7 7 0 1 0 5 15.6"/></svg>导出</button><span class="save-toast" id="exportToast" hidden>✓ 已导出</span></span>
     <button class="tbtn" id="importBtn" title="从备份文件恢复所有数据" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 13l-4 4-4-4M12 17V7"/><path d="M20.4 15.5A4.5 4.5 0 0 0 18 7h-1.3A7 7 0 1 0 5 15.6"/></svg>导入</button>

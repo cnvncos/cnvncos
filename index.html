@@ -67,6 +67,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .tool p{margin:0;color:var(--sub);font-size:13px;line-height:1.5}
 .tool .lock{position:absolute;top:14px;right:14px;font-size:12px;color:var(--sub);background:var(--bg);border-radius:20px;padding:3px 9px}
 .tool .lock[hidden]{display:none!important}
+/* 工具卡默认隐藏，判定通过才显示；.tool 自带 display:block，需显式压掉 */
+.tool[hidden],.grid[hidden],.section-title[hidden]{display:none!important}
 .tool.disabled{opacity:.55;cursor:not-allowed}
 .tool.disabled:hover{transform:none;border-color:var(--line)}
 .foot{margin-top:40px;text-align:center;color:var(--sub);font-size:12px}
@@ -128,14 +130,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     <p>登录一次，所有工具通用。数据只在你需要的地方出现。</p>
   </div>
 
-  <div class="section-title">工具</div>
+  <div class="section-title" id="toolTitle">工具</div>
   <div class="grid" id="toolGrid">
-    <a class="tool" href="/calendar/">
+    <a class="tool" id="calTool" href="/calendar/" hidden>
       <span class="ic"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
       <h3>画饼日历</h3>
       <p>把想法排进日子，已定与待定一目了然。</p>
     </a>
-    <a class="tool" id="muaTool" href="/mua/">
+    <a class="tool" id="muaTool" href="/mua/" hidden>
       <span class="ic"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2z"/></svg></span>
       <h3>标记地图</h3>
       <p>在地图上添加标记，记录计划信息。</p>
@@ -444,15 +446,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   }
   $('adminClose').onclick=function(){ $('adminMask').hidden=true; };
   $('adminMask').addEventListener('click',function(e){ if(e.target===this) this.hidden=true; });
-  // 工具卡「仅管理员」角标：只在管理员模式开启时显示，关闭时隐藏
-  function applyLockBadge(){
-    const show=!!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive());
-    document.querySelectorAll('.tool .lock').forEach(function(s){ s.hidden=!show; });
-  }
+  // 工具卡「仅管理员」角标由 applyToolAccess 统一处理：只在管理员模式开启、且该工具对所有人关闭时才显示
   window.addEventListener(Cal.ADMIN_MODE_EVENT,function(){
     if(!Cal.adminModeActive()) $('adminMask').hidden=true;
     refreshAdmin();
-    applyLockBadge();
+    applyToolAccess();
   });
 
   // 主题（全站共用 common.js 的 cos_theme_v1，切一处另两页继承）
@@ -469,24 +467,53 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     applyTheme();
   };
 
-  // 工具可见性：后端函数判定（匿名看开关；登录用户=开关开启或自己是管理员），前端不直读 tools 表
+  // 工具可见性：公共工具所有人可见；仅管理员工具只在本机管理员模式开启时可见。
+  // 关键：以「匿名身份」问后端 tool_open（auth:false，不带登录态）。匿名调用没有管理员豁免，
+  // 返回的就是纯粹的「该工具是否对所有人开放」，不受当前账号是不是管理员影响。
+  // 判定失败（网络异常）一律隐藏：宁可空着，也不把仅管理员工具漏给普通用户，且不参考历史结果。
+  async function toolIsPublic(id){
+    try{
+      const r=await Cal.api('/rest/v1/rpc/tool_open',{method:'POST',body:{p_tool_id:id},auth:false});
+      return r===true;
+    }catch(e){ return null; }
+  }
+  let toolAccessRetried=false;
   async function applyToolAccess(){
-    for (const id of ['calendar','mua']){
-      const el=id==='mua'?$('muaTool'):document.querySelector('a[href="/calendar/"]');
+    const adminView=!!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive());
+    const ids=['calendar','mua'];
+    const pubs=await Promise.all(ids.map(toolIsPublic));   // 并行问，别串行等两次网络
+    let shown=0, failed=false;
+    for (let i=0;i<ids.length;i++){
+      const id=ids[i];
+      const el=$(id==='mua'?'muaTool':'calTool');
       if(!el) continue;
-      const allowed=await Cal.toolOpen(id);
-      if(allowed===null) continue; // 判定失败（网络异常）时保持默认可点，不误锁工具
-      if(!allowed){
-        el.classList.add('disabled');
+      const isPublic=pubs[i];
+      if(isPublic===null) failed=true;
+      // 管理员模式开启时管理员本来就能用全部工具；开关的公共性只决定要不要挂「仅管理员」角标
+      const visible=adminView ? true : isPublic===true;
+      el.hidden=!visible;
+      el.classList.remove('disabled');
+      const lock=el.querySelector('.lock');
+      if(!visible){
         el.removeAttribute('href');
-        if(!el.querySelector('.lock')){ const s=document.createElement('span'); s.className='lock'; s.textContent='仅管理员'; el.appendChild(s); }
-        applyLockBadge();
+        if(lock) lock.remove();
       }else{
-        el.classList.remove('disabled');
         el.href=id==='mua'?'/mua/':'/calendar/';
-        const s=el.querySelector('.lock'); if(s) s.remove();
+        shown++;
+        const adminOnly=adminView&&isPublic===false;
+        if(adminOnly){
+          if(!lock){ const s=document.createElement('span'); s.className='lock'; s.hidden=false; s.textContent='仅管理员'; el.appendChild(s); }
+          else lock.hidden=false;
+        }else if(lock){ lock.remove(); }
       }
     }
+    // 一张都不可见时，「工具」标题和网格一起隐藏，页面什么都不留
+    const title=$('toolTitle'), grid=$('toolGrid');
+    if(title) title.hidden=shown===0;
+    if(grid) grid.hidden=shown===0;
+    // 判定失败时给一次重试（5 秒），网络恢复后卡片按真实状态出现；成功一次后重置
+    if(failed&&!toolAccessRetried){ toolAccessRetried=true; setTimeout(applyToolAccess,5000); }
+    else if(!failed){ toolAccessRetried=false; }
   }
 
   // 手机左右滑关闭浮层（首页本身不回跳）

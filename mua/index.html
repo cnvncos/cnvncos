@@ -159,6 +159,7 @@ textarea{resize:vertical;min-height:56px}
 .field{margin-bottom:10px}
 .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
 .timesel{display:flex;gap:5px;align-items:center;flex-wrap:nowrap}
+.tgroup{display:inline-flex;gap:5px;align-items:center}
 .timesel select{width:auto;flex:1 1 40px;min-width:42px;padding:7px 3px;font-size:12px}
 .timesel.end select{flex:0 1 96px}
 .timesel select:disabled{opacity:.45}
@@ -215,6 +216,10 @@ textarea{resize:vertical;min-height:56px}
 .histbtn{padding:8px 14px;font-size:13px;min-height:36px;font-weight:600}
 .histbtn:disabled{opacity:.4;cursor:default}
 .tlabel{flex:0 0 30px;color:var(--sub);font-size:12px;white-space:nowrap}
+.entry.planrow{padding:9px 10px}
+.entry.planrow .prow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.entry.planrow .pname{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.entry.planrow .row{display:flex;gap:6px 12px;flex-wrap:wrap;font-size:13px;color:var(--text)}
 .booking{border-left:3px solid var(--brand);padding:8px 10px;margin-bottom:7px;background:var(--bg);border-radius:0 8px 8px 0;font-size:13px}
 .booking .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:3px}
 .booking .k{color:var(--sub)}
@@ -255,17 +260,15 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
   .brand{font-size:18px}
   #map{height:420px}
 }
-/* 窄屏弹窗里五个下拉要挤进一行：缩短选项文字后仍要压缩间距与字号 */
-@media(max-width:420px){
-  .timesel{gap:4px}
-  .timesel select{min-width:32px;flex:1 1 30px;padding:6px 2px;font-size:11px}
-  .timesel select:first-of-type{min-width:38px;flex:1.2 1 38px}  /* 年份四位数字，别被截成 20 */
-  .timesel:not(.end) select:nth-of-type(4){min-width:36px}       /* 「全天」两个字别被截成「全」 */
-  .timesel span{font-size:11px}
-  .tlabel{flex-basis:26px}
-}
-@media(max-width:360px){
-  .timesel{flex-wrap:wrap}
+/* 窄屏弹窗：起始时间两组各占一行（年月日 / 时分），避免五个下拉挤一行截字 */
+@media(max-width:430px){
+  .timesel{gap:6px;flex-wrap:wrap}
+  .timesel .tlabel{flex:0 0 26px;line-height:34px}
+  .timesel .tgroup{flex:1 1 calc(100% - 32px);gap:6px}
+  .timesel select{min-width:0;flex:1 1 0;padding:7px 6px;font-size:13px}
+  .timesel .tgroup select:first-child{flex:1.3 1 0}   /* 年份四位数字 */
+  .timesel span{font-size:12px}
+  .timesel.end select{flex:1 1 0}
 }
 /* 窄屏全屏：撤回/重做 + 两个开关挤不进退出按钮右侧，整体挪到按钮下方一行 */
 @media(max-width:560px){
@@ -460,11 +463,11 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
     <h4 id="bookFormTitle" style="margin:0 0 8px;font-size:14px">新增一条</h4>
     <div class="field"><label>时间（起始：年月日必填，时分不选＝全天；结束：只选时分，可留空）</label>
       <div class="timesel"><span class="tlabel">起始</span>
-        <select id="bYear" aria-label="开始年"></select><span>年</span>
+        <span class="tgroup"><select id="bYear" aria-label="开始年"></select><span>年</span>
         <select id="bMonth" aria-label="开始月"></select><span>月</span>
-        <select id="bDay" aria-label="开始日"></select><span>日</span>
-        <select id="bHour" aria-label="开始时"></select><span>时</span>
-        <select id="bMin" aria-label="开始分"></select><span>分</span>
+        <select id="bDay" aria-label="开始日"></select><span>日</span></span>
+        <span class="tgroup"><select id="bHour" aria-label="开始时"></select><span>时</span>
+        <select id="bMin" aria-label="开始分"></select><span>分</span></span>
       </div>
       <div class="timesel end" style="margin-top:6px"><span class="tlabel">结束</span>
         <select id="bEH" aria-label="结束时"></select><span>时</span>
@@ -1013,6 +1016,7 @@ async function initMap(){
   amap.on('click',function(e){
     if(Date.now()-markerClickTs<350) return;   // 点在标记上，交给标记处理
     closeEntryCard();                          // 点空白处收起标记卡片
+    clearSelection();                          // 点空白处取消选中高亮
     if(!e||!e.lnglat) return;
     const ll={lng:round6(e.lnglat.getLng()),lat:round6(e.lnglat.getLat())};
     picking=ll;
@@ -1729,6 +1733,45 @@ function renderList(){
   const box=$('entryList'); box.innerHTML='';
   if(loadErr){ box.innerHTML='<div class="empty">网络原因，数据未能加载（数据没有丢失）。'+esc(loadErr)+'</div>'; return; }
   if(dataLoading){ box.innerHTML='<div class="empty">正在加载标记数据，请稍候…</div>'; return; }
+  // 「只看计划」：清单直接列每条计划（按时间排序），标记名作小字，不用点开标记
+  if(planOnly){
+    if(planMap===null){ box.innerHTML='<div class="empty">正在加载计划，请稍候…</div>'; return; }
+    const vis=visibleEntries(), ids={};
+    vis.forEach(function(en){ ids[en.id]=en; });
+    const flat=[];
+    Object.keys(planMap||{}).forEach(function(eid){
+      if(!ids[eid]) return;
+      (planMap[eid]||[]).forEach(function(b){ flat.push({b:b,en:ids[eid]}); });
+    });
+    if(!flat.length){ box.innerHTML='<div class="empty">'+(entries.length?'当前筛选下没有计划记录':'还没有标记记录')+'</div>'; return; }
+    // 排序口径与「最近计划」一致：未来最近在前 → 过去由近及远 → 没时间的最后
+    const now=new Date(), p2=function(n){ return String(n).padStart(2,'0'); };
+    const nk=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
+    flat.sort(function(x,y){
+      const kx=planSortValue(x.b), ky=planSortValue(y.b);
+      if(!kx&&!ky) return String(y.b.created_at||'').localeCompare(String(x.b.created_at||''));
+      if(!kx) return 1; if(!ky) return -1;
+      const xf=kx>=nk, yf=ky>=nk;
+      if(xf&&yf) return kx.localeCompare(ky);
+      if(!xf&&!yf) return ky.localeCompare(kx);
+      return xf?-1:1;
+    });
+    flat.forEach(function(item){
+      const b=item.b, en=item.en;
+      const d=document.createElement('div'); d.className='entry planrow';
+      const parts=[];
+      if(b.meet_time) parts.push('<span><span class="k">时间：</span>'+esc(b.meet_time)+'</span>');
+      if(b.place) parts.push('<span><span class="k">地点：</span>'+esc(b.place)+'</span>');
+      if(b.role_name) parts.push('<span><span class="k">角色：</span>'+esc(b.role_name)+'</span>');
+      if(b.note) parts.push('<span><span class="k">备注：</span>'+esc(b.note)+'</span>');
+      d.innerHTML='<div class="prow"><span class="pname">'+esc(en.name)+'</span>'+
+        '<button class="btn sm" data-openbook title="打开这条计划">计划</button></div>'+
+        '<div class="row">'+parts.join('')+'</div>';
+      d.querySelector('[data-openbook]').onclick=function(ev){ ev.stopPropagation(); openBookings(en); };
+      box.appendChild(d);
+    });
+    return;
+  }
   const shown=orderedEntries(visibleEntries());
   if(!shown.length){
     const tip=scopeFilter==='view'?'当前地图范围内没有妆娘，移动地图或切换「全部妆娘」查看':(entries.length?'没有符合筛选条件的标记':'还没有标记记录');
@@ -1849,6 +1892,8 @@ async function showEntryCard(en){
 }
 
 function selectEntry(id){ selected=id; renderMarkers(); renderList(); }
+// 取消选中高亮：关计划弹窗、点地图空白处时调用，避免改完计划后红框一直留着
+function clearSelection(){ if(selected==null) return; selected=null; renderMarkers(); renderList(); }
 // 点清单名字：只移动视野 + 高亮标记/清单条目；不改数据、不弹窗。手机端顺手收起抽屉让人看到地图。
 function focusEntry(id){
   const en=entries.find(function(x){ return x.id===id; });
@@ -2425,7 +2470,7 @@ async function exportBookingsIcs(){
   finally{ if(btn) btn.disabled=false; }
 }
 $('bookIcs').onclick=exportBookingsIcs;
-$('bookClose').onclick=function(){ $('bookMask').hidden=true; detachModal('bookMask'); };
+$('bookClose').onclick=function(){ $('bookMask').hidden=true; detachModal('bookMask'); clearSelection(); };
 $('bookAdd').onclick=async function(){
   const meetTime=buildMeetTime();
   if(!meetTime) return msg('bookMsg','请选择计划日期（年 / 月 / 日）');
@@ -2465,7 +2510,7 @@ window.addEventListener('resize',function(){
 // 手机左右滑逐层返回：关弹窗 → 关清单抽屉；返回工具集由公共层处理
 if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   const shown=id=>{ const el=$(id); return el&&!el.hidden; };
-  const closeMask=id=>{ const el=$(id); if(el&&!el.hidden){ el.hidden=true; detachModal(id); return true; } return false; };
+  const closeMask=id=>{ const el=$(id); if(el&&!el.hidden){ el.hidden=true; detachModal(id); if(id==='bookMask') clearSelection(); return true; } return false; };
   if(shown('mapNameMask')) return (closeMapName(), pendingMapCenter=null, true);
   if(shown('mapMgrMask')) return closeMask('mapMgrMask');
   if(shown('bookMask')) return closeMask('bookMask');

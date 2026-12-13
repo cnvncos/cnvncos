@@ -30,7 +30,7 @@
  *     浏览器不给查询/删除主屏图标的接口，网页只能清自己的标记，
  *     真删图标要用户在桌面长按手动删；切换框里明确说明这一点。
  *   判断「已添加」只能近似：本机标记 + 是否 App 全屏。已知边界：只装了
- *   「cos工具集」时从 App 内进日历页会误判（浏览器无查询接口）。
+ *   「cos小工具」时从 App 内进日历页会误判（浏览器无查询接口）。
  */
 (function () {
   /* ───────── 一、service worker ───────── */
@@ -51,7 +51,7 @@
     var p = (location.pathname || '/').replace(/\/+$/, '') || '/';
     if (/^\/calendar(\/|$)/.test(p)) return { id: '/calendar/', name: 'cos日历', kind: 'cal' };
     if (/^\/mua(\/|$)/.test(p)) return { id: '/mua/', name: 'cos地图', kind: 'mua' };
-    return { id: '/', name: 'cos工具集', kind: 'home' };
+    return { id: '/', name: 'cos小工具', kind: 'home' };
   })();
 
   var ua = navigator.userAgent;

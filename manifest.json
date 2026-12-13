@@ -1,7 +1,7 @@
 {
   "name": "cos小工具",
   "short_name": "cos小工具",
-  "description": "cos 用的日历、标记地图与账本",
+  "description": "cos 的日历、标记地图与账本",
   "id": "/",
   "start_url": "/",
   "scope": "/",

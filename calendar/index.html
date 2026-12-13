@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <title>cos日历</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -35,7 +35,8 @@
   --input-bg:#ffffff;
   --text-main:#4a2c3a;
 }
-body{margin:0;background:var(--page-bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--text-main,#1f2937)}
+body{margin:0;background:var(--page-bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--text-main,#1f2937);padding-top:env(safe-area-inset-top,0px)}
+/* 刘海/挖孔机在 App 里顶部留白用 safe-area；普通浏览器 env 为 0，无影响 */
 .wrap{width:1800px;max-width:calc(100% - 24px);margin:0 auto;padding:18px 20px 24px;background:var(--page-bg)}
 .header{padding:0 4px 12px;text-align:center}
 .backhome{display:inline-block;font-size:13px;color:#7a5060;text-decoration:none;margin-bottom:2px}

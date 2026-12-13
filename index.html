@@ -35,7 +35,9 @@ body{
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   background:var(--bg); color:var(--text); transition:background .2s,color .2s;
   -webkit-font-smoothing:antialiased;
+  padding-top:env(safe-area-inset-top,0px);
 }
+/* 刘海/挖孔机在 App 里顶部留白用 safe-area；普通浏览器 env 为 0，无影响 */
 .wrap{max-width:960px;margin:0 auto;padding:0 16px 60px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 0 10px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;letter-spacing:.5px}

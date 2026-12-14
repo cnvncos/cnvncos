@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "1.9",
-  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.9.apk",
+  "versionCode": 11,
+  "versionName": "1.10",
+  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.10.apk",
   "size": 5403065,
-  "notes": "笔记改为仅 App 内可用（网页端显示说明与下载入口）；日历同步修复两处丢数据：只改「类型/提醒」不再漏传、已把待定全部定下日期的本地数据不再被云端覆盖；连点「立即下载」不再重复下载；返回键卡住时自动退出；相册/拍照复制中断不再残留半截文件"
+  "notes": "修复 App 冷启动黑屏：启动图改走 AndroidX SplashScreen + 浅色正式主题，等待期间显示品牌启动图而非纯黑（等待时长仍取决于网络，根治需换 CDN 或内嵌网页）；四页左上角统一 cos logo，点 logo 回首页，去掉日历/地图的文字返回按钮"
 }

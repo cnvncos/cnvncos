@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "1.18",
-  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.18.apk",
-  "size": 7334099,
-  "notes": "默认加载画面改成三张 Q 版青雀随机一张，每次冷启动随机，App 内切页面不会换脸\n系统启动图同步换成新图并去掉原图自带的浅青底色，三张图里的人物大小已统一\n修复切到日历页只看到空壳的问题：页面加载完主动通知加载层，脚本引用加版本号防旧缓存"
+  "versionCode": 20,
+  "versionName": "1.19",
+  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.19.apk",
+  "size": 7334890,
+  "notes": "修切页时加载画面一直转、重启按钮不出现的问题：轮询链不再依赖网页回调，卡住时按钮照样会出现\n加载画面 3 秒后出现「不用等了，直接进入」，8 秒后出现「点此重启 App」，切页最多等 12 秒就提示超时\n网页侧兜底提前到 3 秒（页面没画完也会自动撤遮罩），页面根本没加载出来时直接提示检查网络"
 }

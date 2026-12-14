@@ -447,6 +447,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
     </div>
     <div class="msg" id="entryMsg"></div>
     <div class="mfoot">
+      <button class="btn" id="entryNoteBtn" hidden title="给这个标记写笔记并自动关联">写笔记</button>
       <button class="btn" id="entryCancel">取消</button>
       <button class="btn danger" id="entryDel" hidden>删除</button>
       <button class="btn primary" id="entrySave">保存</button>
@@ -2224,6 +2225,7 @@ function openEntry(en){
   // 全屏态把弹窗挂进地图容器内，既不退出全屏又能看见弹窗（关闭时归位 body）
   attachModal('entryMask');
   $('entryTitle').textContent=en?'编辑标记':'新增标记';
+  $('entryNoteBtn').hidden=!en;   // 只有已存在的标记才能挂笔记
   $('fName').value=en?en.name:'';
   $('fAddr').value=en?(en.addr||''):'';
   $('fArea').value=en?(en.area||''):'';
@@ -2300,6 +2302,11 @@ async function delEntry(en){
   }catch(e){ try{ alert(Cal.friendly(e)); }catch(_){} }
 }
 $('entryDel').onclick=function(){ if(editing) delEntry(editing); };
+$('entryNoteBtn').onclick=function(){
+  if(!editing||!editing.id) return;
+  const label=(editing.name||'标记').slice(0,30);
+  location.href='/note/?ref='+encodeURIComponent('mua_entry:'+editing.id)+'&label='+encodeURIComponent(label);
+};
 
 // ---------- 计划信息 ----------
 let curEntry=null;
@@ -2391,8 +2398,13 @@ async function loadBookings(){
       if(b.place) parts.push('<span><span class="k">地点：</span>'+esc(b.place)+'</span>');
       if(b.role_name) parts.push('<span><span class="k">角色：</span>'+esc(b.role_name)+'</span>');
       const canEdit=effAdmin()||b.user_id===(Cal.getAcc()&&Cal.getAcc().uid);
-      d.innerHTML='<div class="acts">'+(canEdit?'<button class="btn sm danger" data-del="1">删</button>':'')+'</div>'+
+      d.innerHTML='<div class="acts"><button class="btn sm" data-note="1" title="给这条计划写笔记并关联">笔记</button>'+(canEdit?'<button class="btn sm danger" data-del="1">删</button>':'')+'</div>'+
         '<div class="row">'+parts.join('')+'</div>'+(b.note?'<div><span class="k">备注：</span>'+esc(b.note)+'</div>':'');
+      const nb=d.querySelector('[data-note]');
+      if(nb) nb.onclick=function(){
+        const label=(String(b.meet_time||'').slice(0,16)+' '+(b.place||b.role_name||'计划')).slice(0,30);
+        location.href='/note/?ref='+encodeURIComponent('mua_booking:'+b.id)+'&label='+encodeURIComponent(label);
+      };
       const del=d.querySelector('[data-del]');
       if(del) del.onclick=async function(){
         if(!confirm('确认删除这条计划记录？删错了可用「↩ 撤回」找回。')) return;

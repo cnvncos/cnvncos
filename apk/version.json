@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
-  "versionName": "1.13",
-  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.13.apk",
-  "size": 5526027,
-  "notes": "加载画面可自定义：更多设置 → 「加载画面」能上传图片（不超过 5MB）或视频（不超过 20MB），只存本机，不上传云端、与账号无关\n默认加载页换成 cos 圆标（白底居中 + 呼吸动画），不再显示开发框架的默认蓝色图标\n系统启动图同步换成 cos 圆标"
+  "versionCode": 15,
+  "versionName": "1.14",
+  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.14.apk",
+  "size": 5526704,
+  "notes": "更新下载中按钮改为「取消更新」：点了立即停止下载并删除半截安装包，更新弹窗保留\n加载画面自定义限制放宽到图片 50MB、视频 200MB，大文件改分块传输，不再导致 App 闪退\n修复「加载画面」设置面板关不掉的问题"
 }

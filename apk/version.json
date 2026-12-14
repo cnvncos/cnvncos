@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
-  "apkUrl": "https://cnvn.top/apk/cos-tools-v1.5.apk",
-  "size": 5401377,
-  "notes": "修复拍照 / 录像打不开相机；版本源迁到 cnvn.top，App 内更新改为本域名"
+  "versionCode": 7,
+  "versionName": "1.6",
+  "apkUrl": "https://cnvn.top/apk/cos-tools-v1.6.apk",
+  "size": 5401961,
+  "notes": "返回键 / 边缘滑动不再直接退出：先关弹窗、再回上一级；首页再按一次退出。笔记页左上角 cos 图标可点回首页"
 }

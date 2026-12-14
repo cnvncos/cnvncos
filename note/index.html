@@ -37,6 +37,7 @@ body{
 .wrap{max-width:1080px;margin:0 auto;padding:14px 16px 70px}
 .topbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px;color:var(--text)}
+a.brand{text-decoration:none;-webkit-tap-highlight-color:transparent}
 .brand .logo{display:inline-flex;align-items:center;justify-content:center;background:var(--brand);color:#fff;border-radius:9px;padding:3px 9px;font-size:14px;letter-spacing:.5px}
 .topbar .spacer{flex:1}
 button,input,textarea{font-family:inherit}
@@ -98,7 +99,7 @@ input:focus,textarea:focus{border-color:var(--brand2)}
 <body>
 <div class="wrap">
   <div class="topbar">
-    <div class="brand"><span class="logo">cos</span><span>笔记</span></div>
+    <a class="brand" href="/" title="返回 cos 小工具首页"><span class="logo">cos</span><span>笔记</span></a>
     <span class="spacer"></span>
     <button class="btn sm" id="accountBtn" type="button">☁ 账号</button>
     <button class="btn sm" id="moreBtn" type="button" hidden>更多设置</button>
@@ -479,6 +480,12 @@ input:focus,textarea:focus{border-color:var(--brand2)}
   $('loginSubmit').onclick=doLogin;
   $('loginClose').onclick=function(){ $('loginMask').hidden=true; };
   $('refClose').onclick=function(){ $('refMask').hidden=true; };
+  // 返回键 / 左右滑逐层返回：本页的两层弹窗优先关，关完再由公共层回上一级（2026-12-14）
+  if(window.Cal && Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
+    if(!$('refMask').hidden){ $('refMask').hidden=true; return true; }
+    if(!$('loginMask').hidden){ $('loginMask').hidden=true; return true; }
+    return false;
+  });
   $('refTabs').addEventListener('click',function(e){
     var b=e.target.closest('button[data-tab]'); if(!b) return;
     Array.prototype.forEach.call($('refTabs').querySelectorAll('button'),function(x){ x.classList.remove('on'); });

@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos小工具">
-<script src="/common.js"></script>
+<script src="/common.js?v=20261215"></script>
 <script src="/sync.js"></script>
-<script src="/pwa.js" defer></script>
+<script src="/pwa.js?v=20261215" defer></script>
 <style>
 :root{
   --bg:#fff0f5; --panel:#ffffff; --text:#4a2c3a; --sub:#7a5060; --line:#f0c4d4;
@@ -793,6 +793,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 
   afterAuth();
   applyToolAccess();
+  // 工具卡与登录态都渲染完，通知原生可以撤加载层了（v1.18）
+  try{ window.__cosMarkReady&&window.__cosMarkReady(); }catch(e){}
   if(Cal.loggedIn() && window.CalSync){
     setTimeout(function(){ CalSync.ensureDailyBackup({}); }, 2500);
   }

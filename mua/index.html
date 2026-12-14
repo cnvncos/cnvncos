@@ -505,6 +505,8 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
 'use strict';
 const $=function(id){return document.getElementById(id);};
 const Cal=window.Cal;
+// 笔记只在 App 内开放（2026-12-14）：网页端不露出任何「笔记」入口
+const NOTE_IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 // 全站主题：与首页/日历共用 cos_theme_v1，切一处另两页继承
 function applyThemeBtn(){
   const b=$('themeBtn'); if(!b) return;
@@ -1977,8 +1979,9 @@ async function doStep(s,forward){
     return;
   }
   if(s.t==='booking'){
-    if(row){ await api('addBooking',{row:row}); planMap=null; }
+    if(row){ await api('addBooking',{row:row}); }
     else if(old) await api('deleteBooking',{id:old.id});
+    planMap=null;   // 计划变了就把缓存作废，否则「只看计划」和排序还用旧数据
     return;
   }
   if(row&&!old) await api('addEntry',{row:row});
@@ -2225,7 +2228,7 @@ function openEntry(en){
   // 全屏态把弹窗挂进地图容器内，既不退出全屏又能看见弹窗（关闭时归位 body）
   attachModal('entryMask');
   $('entryTitle').textContent=en?'编辑标记':'新增标记';
-  $('entryNoteBtn').hidden=!en;   // 只有已存在的标记才能挂笔记
+  $('entryNoteBtn').hidden=!en || !NOTE_IN_APP;   // 只有已存在的标记、且 App 内才能挂笔记
   $('fName').value=en?en.name:'';
   $('fAddr').value=en?(en.addr||''):'';
   $('fArea').value=en?(en.area||''):'';
@@ -2398,7 +2401,7 @@ async function loadBookings(){
       if(b.place) parts.push('<span><span class="k">地点：</span>'+esc(b.place)+'</span>');
       if(b.role_name) parts.push('<span><span class="k">角色：</span>'+esc(b.role_name)+'</span>');
       const canEdit=effAdmin()||b.user_id===(Cal.getAcc()&&Cal.getAcc().uid);
-      d.innerHTML='<div class="acts"><button class="btn sm" data-note="1" title="给这条计划写笔记并关联">笔记</button>'+(canEdit?'<button class="btn sm danger" data-del="1">删</button>':'')+'</div>'+
+      d.innerHTML='<div class="acts">'+(NOTE_IN_APP?'<button class="btn sm" data-note="1" title="给这条计划写笔记并关联">笔记</button>':'')+(canEdit?'<button class="btn sm danger" data-del="1">删</button>':'')+'</div>'+
         '<div class="row">'+parts.join('')+'</div>'+(b.note?'<div><span class="k">备注：</span>'+esc(b.note)+'</div>':'');
       const nb=d.querySelector('[data-note]');
       if(nb) nb.onclick=function(){
@@ -2410,8 +2413,9 @@ async function loadBookings(){
         if(!confirm('确认删除这条计划记录？删错了可用「↩ 撤回」找回。')) return;
         try{
           await api('deleteBooking',{id:b.id});
+          planMap=null;                 // 缓存作废：清单/「只看计划」下次用到时重新拉
           pushOp('删除计划记录',[{t:'booking',before:Object.assign({},b),after:null}]);
-          await loadBookings();
+          await loadBookings(); renderList();
         }catch(e){ msg('bookMsg',Cal.friendly(e)); }
       };
       box.appendChild(d);

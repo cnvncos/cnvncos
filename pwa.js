@@ -344,7 +344,9 @@
 
   /* ── 加载画面（v1.13，仅 App 内）：自定义启动图片/视频，只存 App 私有目录 ── */
   var lpMask = null;
-  function closeLoadingPicker() { if (lpMask) lpMask.hidden = true; }
+  // 注意：遮罩用内联 style.display 控制，不能用 hidden 属性——
+  // hidden 只是 UA 的 display:none，会被内联 display:flex 覆盖，导致面板关不掉（v1.13 修复）。
+  function closeLoadingPicker() { if (lpMask) lpMask.style.display = 'none'; }
   function refreshLoadingState() {
     var el = document.getElementById('lpState');
     if (!el) return;
@@ -356,6 +358,13 @@
       }).catch(function () { el.textContent = '当前：默认 cos 图标'; });
     } catch (e) { el.textContent = '当前：默认 cos 图标'; }
   }
+  function bufToB64(buf) {
+    var bytes = new Uint8Array(buf), bin = '', STEP = 0x8000;
+    for (var i = 0; i < bytes.length; i += STEP) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + STEP));
+    }
+    return btoa(bin);
+  }
   function pickLoadingMedia(isVideo) {
     var inp = document.createElement('input');
     inp.type = 'file';
@@ -366,28 +375,45 @@
       var f = inp.files && inp.files[0];
       document.body.removeChild(inp);
       if (!f) return;
-      var limit = isVideo ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
-      if (f.size > limit) { toast(isVideo ? '视频不能超过 20MB' : '图片不能超过 5MB'); return; }
-      var fr = new FileReader();
-      fr.onload = function () {
-        var s = String(fr.result || '');
-        var i = s.indexOf(',');
-        var b64 = i >= 0 ? s.slice(i + 1) : s;
-        toast('正在保存…');
-        Capacitor.nativePromise('CosLoading', 'setMedia', {
-          data: b64,
-          mime: f.type || (isVideo ? 'video/mp4' : 'image/jpeg')
-        }).then(function () {
-          toast('已保存，下次打开 App 生效', 3000);
-          refreshLoadingState();
-        }).catch(function (e) {
-          toast((e && (e.message || e.error)) || '保存失败', 3000);
-        });
-      };
-      fr.onerror = function () { toast('读取文件失败'); };
-      fr.readAsDataURL(f);
+      var limit = isVideo ? 200 * 1024 * 1024 : 50 * 1024 * 1024;
+      if (f.size > limit) { toast(isVideo ? '视频不能超过 200MB' : '图片不能超过 50MB'); return; }
+      var mime = f.type || (isVideo ? 'video/mp4' : 'image/jpeg');
+      saveLoadingFile(f, mime);
     };
     inp.click();
+  }
+  // 分块上传：每块 4MB，避免大视频一次性 base64 把 WebView 内存打爆（v1.14）
+  async function saveLoadingFile(f, mime) {
+    var CHUNK = 4 * 1024 * 1024;
+    var saved = 0;
+    try {
+      toast('正在保存…', 60000);
+      await Capacitor.nativePromise('CosLoading', 'begin', { mime: mime, total: f.size });
+      for (var off = 0; off < f.size; off += CHUNK) {
+        var blob = f.slice(off, Math.min(off + CHUNK, f.size));
+        var ab = await blob.arrayBuffer();
+        await Capacitor.nativePromise('CosLoading', 'append', { data: bufToB64(ab) });
+        saved += ab.byteLength;
+        toast('正在保存… ' + Math.round(saved * 100 / f.size) + '%', 60000);
+      }
+      await Capacitor.nativePromise('CosLoading', 'finish', {});
+      toast('已保存，下次打开 App 生效', 3000);
+      refreshLoadingState();
+    } catch (e) {
+      // 老版本 App（v1.13）没有 begin/append：小文件回退到单块 setMedia，至少还能用
+      var legacyLimit = /^video\//.test(mime) ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+      if (f.size <= legacyLimit) {
+        try {
+          var ab2 = await f.arrayBuffer();
+          await Capacitor.nativePromise('CosLoading', 'setMedia', { data: bufToB64(ab2), mime: mime });
+          toast('已保存，下次打开 App 生效', 3000);
+          refreshLoadingState();
+          return;
+        } catch (e3) { /* 继续走下面的失败提示 */ }
+      }
+      try { await Capacitor.nativePromise('CosLoading', 'abort', {}); } catch (e2) { /* 清理失败无妨 */ }
+      toast((e && (e.message || e.error)) || '保存失败', 3500);
+    }
   }
   function openLoadingPicker() {
     if (!isInApp()) return;
@@ -399,8 +425,8 @@
           '<div style="font-weight:800;font-size:15px;color:#2b2b33;margin-bottom:6px">加载画面</div>' +
           '<div style="font-size:12px;color:#8a8a96;line-height:1.65;margin-bottom:10px">启动 App 时显示的图片或视频。只保存在本机，不上传云端、与账号无关。</div>' +
           '<div id="lpState" style="font-size:12px;color:#5d5d6b;background:#f6f4f7;border-radius:10px;padding:9px 11px;margin-bottom:12px">当前：默认 cos 图标</div>' +
-          '<button type="button" data-lp="img" style="width:100%;margin-bottom:8px;padding:10px;border:0;border-radius:10px;background:#f2eef4;color:#3b3b46;font-size:13px;font-weight:600">选择图片（不超过 5MB）</button>' +
-          '<button type="button" data-lp="vid" style="width:100%;margin-bottom:8px;padding:10px;border:0;border-radius:10px;background:#f2eef4;color:#3b3b46;font-size:13px;font-weight:600">选择视频（不超过 20MB）</button>' +
+          '<button type="button" data-lp="img" style="width:100%;margin-bottom:8px;padding:10px;border:0;border-radius:10px;background:#f2eef4;color:#3b3b46;font-size:13px;font-weight:600">选择图片（不超过 50MB）</button>' +
+          '<button type="button" data-lp="vid" style="width:100%;margin-bottom:8px;padding:10px;border:0;border-radius:10px;background:#f2eef4;color:#3b3b46;font-size:13px;font-weight:600">选择视频（不超过 200MB）</button>' +
           '<button type="button" data-lp="reset" style="width:100%;margin-bottom:8px;padding:10px;border:0;border-radius:10px;background:#f2eef4;color:#3b3b46;font-size:13px;font-weight:600">恢复默认（cos 图标）</button>' +
           '<button type="button" data-lp="close" style="width:100%;padding:10px;border:0;border-radius:10px;background:#e0356b;color:#fff;font-size:13px;font-weight:700">关闭</button>' +
           '<div style="font-size:11px;color:#b0aeb8;margin-top:10px;text-align:center">选择后下次打开 App 生效</div>' +
@@ -421,7 +447,7 @@
         }
       });
     }
-    lpMask.hidden = false;
+    lpMask.style.display = 'flex';
     refreshLoadingState();
   }
 
@@ -430,7 +456,7 @@
     try {
       if (window.Cal && typeof Cal.registerSwipeBack === 'function') {
         Cal.registerSwipeBack(function () {
-          if (lpMask && !lpMask.hidden) { closeLoadingPicker(); return true; }
+          if (lpMask && lpMask.style.display !== 'none') { closeLoadingPicker(); return true; }
           return false;
         });
       }

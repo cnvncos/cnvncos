@@ -1141,6 +1141,8 @@
   }
   // App 内系统返回键 / 边缘手势由原生 evaluateJavascript 调它（见 MainActivity）。
   global.__cosBack = function () { try { return handleBack(false); } catch (e) { return false; } };
+  // 告诉原生「本页脚本已就绪」：没这个标记时原生不调 __cosBack，避免网页还没加载完就误判
+  global.__cosReady = true;
   function swipeBackIsMobile() {
     try { if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) return false; } catch (e) { return false; }
     return screen.width < 700;
@@ -1152,8 +1154,12 @@
     document.addEventListener('touchstart', function (e) {
       if (e.touches.length !== 1) { tracking = false; return; }
       const t = e.touches[0];
-      // 地图主区域内左右滑用于平移，不触发返回
-      if (t.target && t.target.closest && t.target.closest('#map')) { tracking = false; return; }
+      const tg = t.target;
+      if (tg && tg.closest) {
+        // 地图主区域内左右滑用于平移；输入框 / 下拉 / 可编辑区里左右滑是移光标、选文字、拖滑块，
+        // 这些都不该触发返回（2026-12-14 补）
+        if (tg.closest('#map') || tg.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"]')) { tracking = false; return; }
+      }
       sx = t.clientX; sy = t.clientY; tracking = true; horiz = false;
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {

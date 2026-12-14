@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "1.15",
-  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.15.apk",
-  "size": 5526967,
-  "notes": "加载层改成等页面真正画完才撤走，不再中途露出半成品网页（最短也显示 0.6 秒，网络快时不会闪）\n日历活动标题改为单行显示，字号随格子宽度自动调整，屏幕窄时自动切成一列，不再只剩一个字\n「更多设置」里「加载画面」改名为「自定义加载画面」"
+  "versionCode": 17,
+  "versionName": "1.16",
+  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.16.apk",
+  "size": 5527360,
+  "notes": "切换页面也走加载画面：首页、日历、地图之间跳转时先盖住，新页面完全画好才显示，不再看到未完成的页面\n日历活动标题在手机上也按格子宽度自动调字号，两列过窄会自动变一列，不再只显示一个字"
 }

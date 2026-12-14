@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos日历">
-<script src="/common.js"></script>
+<script src="/common.js?v=20261215"></script>
 <script src="/sync.js"></script>
-<script src="/pwa.js" defer></script>
+<script src="/pwa.js?v=20261215" defer></script>
 <style>
 *{box-sizing:border-box}
 :root{
@@ -7409,6 +7409,8 @@ updateAccBtn();
 if(loggedIn()) resetSyncIfAccountChanged(acc.uid); // 本机上次登录的可能是另一个账号
 updateSyncWarn();
 fillLastAccount();
+// 首屏（下拉、月份表格）已同步渲染完，通知原生可以撤加载层了（v1.18）
+try{ window.__cosMarkReady&&window.__cosMarkReady(); }catch(e){}
 // 已登录时打开页面静默对齐一次（换设备可直接拉到云端数据）
 // 刚导入过备份时改为直接上传本地，避免被云端旧数据覆盖
 if(CLOUD_ON&&loggedIn()) setTimeout(()=>{

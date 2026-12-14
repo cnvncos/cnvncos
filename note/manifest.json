@@ -1,0 +1,17 @@
+{
+  "name": "cos小工具 · 笔记",
+  "short_name": "笔记",
+  "description": "cos 的笔记，可关联日历计划与地图标记",
+  "id": "/note/",
+  "start_url": "/note/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "1.19",
-  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.19.apk",
-  "size": 7334890,
-  "notes": "修切页时加载画面一直转、重启按钮不出现的问题：轮询链不再依赖网页回调，卡住时按钮照样会出现\n加载画面 3 秒后出现「不用等了，直接进入」，8 秒后出现「点此重启 App」，切页最多等 12 秒就提示超时\n网页侧兜底提前到 3 秒（页面没画完也会自动撤遮罩），页面根本没加载出来时直接提示检查网络"
+  "versionCode": 21,
+  "versionName": "1.20",
+  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.20.apk",
+  "size": 7334976,
+  "notes": "修复退出 App 后加载层轮询仍在后台空转的问题，减少无效唤醒与耗电\n地图标记与计划里的「笔记」入口改走加载遮罩，切到笔记页不再先白屏一下\n上一版的三张青雀加载图、新版本红点、检查失败只给重试，全部保持"
 }

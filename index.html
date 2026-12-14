@@ -49,6 +49,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .btn.primary:hover{background:var(--brand2);border-color:var(--brand2);color:#fff}
 .btn.ghost{background:transparent}
 .btn.sm{padding:6px 10px;font-size:12px}
+/* 顶栏「更新」按钮右上角的新版本红点（v1.20） */
+#updateBtn{position:relative}
+#updateBtn.has-update::after{content:'';position:absolute;top:-1px;right:-1px;width:8px;height:8px;border-radius:50%;background:#e0356b;box-shadow:0 0 0 2px #fff}
 .ib{width:14px;height:14px;flex:none;vertical-align:-2px;margin-right:5px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .user-chip{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--sub)}
 .user-chip b{color:var(--text)}
@@ -176,7 +179,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       <div class="prog-txt" id="updateProgTxt"></div>
     </div>
     <button class="btn primary" id="updateDo" style="width:100%" hidden>立即更新</button>
-    <button class="btn" id="updateBrowser" style="width:100%;margin-top:8px" hidden>用浏览器下载</button>
+    <button class="btn" id="updateBrowser" style="width:100%;margin-top:8px" hidden>去浏览器下载</button>
+    <button class="btn" id="updateRetry" style="width:100%;margin-top:8px" hidden>重试检查</button>
     <div style="text-align:center;margin-top:10px"><button class="link" id="updateClose">关闭</button></div>
   </div>
 </div>
@@ -594,6 +598,17 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   var updInfo = null, updPoll = null, updSettled = true;
 
   function updText(m){ $('updateMsg').textContent=m||''; }
+  // 顶栏「更新」按钮上的新版本红点（v1.20）：静默检查查到新版就点亮，用户点开弹窗后熄灭
+  function markUpdateDot(){
+    var b=$('updateBtn'); if(!b) return;
+    b.classList.add('has-update');
+    b.title='有新版本可以更新';
+  }
+  function clearUpdateDot(){
+    var b=$('updateBtn'); if(!b) return;
+    b.classList.remove('has-update');
+    b.title='检查 App 更新';
+  }
   // 更新日志逐条展示（2026-12-14）：notes 按换行拆条；兼容旧版用「；」分隔的写法
   function renderNotes(s){
     var box=$('updateNotes'); if(!box) return;
@@ -672,7 +687,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     updText('');
     updSettled=false;
     setProg(-1,'正在连接…');
-    showPageBtn('用浏览器下载');
+    showPageBtn('去浏览器下载');
     // 轮询进度；老包没有 getProgress 时恒失败，保持不确定进度条并注明，不报错
     var fails=0;
     updPoll=setInterval(function(){
@@ -691,7 +706,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       if(r&&r.needPermission){
         setProg(100,'已下载完成');
         updText('请在系统设置里允许「安装未知应用」，然后重新点「立即下载」');
-        showPageBtn('用浏览器下载');
+        showPageBtn('去浏览器下载');
       }else if(r&&r.installed===false){
         setProg(100,'下载完成');
         updText('已取消安装');
@@ -723,6 +738,18 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     },300);
   }
 
+  // 展示「发现新版本」：文案 + 更新日志 + 「立即更新」+「去浏览器下载」（v1.20）
+  function renderUpdateFound(r){
+    $('updateInfo').textContent='有新版本可以更新：v'+(r.versionName||r.remote)+'（当前 v'+(r.current||'?')+'）';
+    renderNotes(r.notes||'');
+    $('updateDo').textContent='立即更新';
+    $('updateDo').disabled=false;
+    $('updateDo').hidden=false;
+    $('updateBrowser').hidden=false;
+    $('updateRetry').hidden=true;
+    hideProg();
+    updText('');
+  }
   async function checkUpdate(silent){
     if(!inApp || !window.Capacitor || !Capacitor.nativePromise) return;
     if(!silent) $('updateInfo').textContent='正在检查新版本…';
@@ -730,44 +757,44 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       var r=await nativeCall('check',{},8000);
       updInfo=r;
       if(r.hasUpdate){
-        $('updateInfo').textContent='发现新版本 v'+(r.versionName||r.remote)+'，当前 v'+(r.current||'?')+'。';
-        renderNotes(r.notes||'');
-        // 一步到位：看完更新内容直接点「立即更新」开始下载（2026-12-14 按用户要求去掉「继续更新」中间步骤）
-        $('updateDo').textContent='立即更新';
-        $('updateDo').disabled=false;
-        $('updateDo').hidden=false;
-        $('updateBrowser').hidden=true;
-        hideProg();
-        updText('');
+        markUpdateDot();               // 顶栏红点：有新版本可以更新
+        renderUpdateFound(r);
         if(!silent) $('updateMask').hidden=false;
       }else{
+        clearUpdateDot();
         $('updateInfo').textContent='已是最新版本（v'+(r.versionName||r.current)+'）。';
         $('updateNotes').hidden=true;
         $('updateDo').hidden=true;
         $('updateBrowser').hidden=true;
+        $('updateRetry').hidden=true;
         hideProg();
         if(!silent) $('updateMask').hidden=false;
       }
     }catch(e){
-      // 检查失败：拿不到版本信息，但留「直接下载」兜底，别让用户卡死在弹窗里
+      // 检查失败 = 不确定有没有新版本：只提示并给「重试检查」，不给任何下载按钮（v1.20）
       updInfo=null;
-      updText('检查更新失败，可点下面的按钮直接下载');
-      if(!silent){
-        $('updateInfo').textContent='暂时连不上更新服务器';
-        $('updateNotes').hidden=true;
-        $('updateDo').textContent='直接下载';
-        $('updateDo').disabled=false;
-        $('updateDo').hidden=false;
-        $('updateBrowser').hidden=true;
-        hideProg();
-        $('updateMask').hidden=false;
-      }
+      clearUpdateDot();
+      updText('');
+      hideProg();
+      $('updateNotes').hidden=true;
+      $('updateDo').hidden=true;
+      $('updateBrowser').hidden=true;
+      $('updateRetry').hidden=false;
+      $('updateInfo').textContent='暂时连不上更新服务器，请检查网络后重试';
+      if(!silent) $('updateMask').hidden=false;
     }
   }
   $('updateBtn').onclick=function(){
-    if(inApp){ $('updateMask').hidden=false; updText(''); checkUpdate(false); }
+    if(inApp){
+      $('updateMask').hidden=false; updText('');
+      clearUpdateDot();   // 用户已经看到弹窗，红点熄灭
+      // 后台已经查到新版本就用缓存结果，不再重连服务器（网络差时重查反而容易失败）
+      if(updInfo && updInfo.hasUpdate) renderUpdateFound(updInfo);
+      else checkUpdate(false);
+    }
     else{ (window.__cosNav||function(u){location.href=u})(APK_PAGE); }
   };
+  $('updateRetry').onclick=function(){ checkUpdate(false); };
   $('updateClose').onclick=function(){
     $('updateMask').hidden=true;
     $('updateDo').disabled=false;

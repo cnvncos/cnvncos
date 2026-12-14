@@ -1525,7 +1525,7 @@ async function loadAdminUsers(){
   });
   sel.onchange=function(){ curUserFilter=this.value; loadEntries(); };
 }
-$('goLogin').onclick=function(){ location.href='/'; };
+$('goLogin').onclick=function(){ (window.__cosNav||function(u){location.href=u})('/'); };
 // 不再自动退出（登录态长期保持）
 
 async function loadEntries(){

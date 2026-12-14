@@ -178,9 +178,31 @@ input:focus,textarea:focus{border-color:var(--brand2)}
   var saveTimer = null;
   var inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
+  // 网页端不开放笔记（2026-12-14）：笔记依赖手机本地媒体目录与相机，浏览器里只能看到残缺功能，
+  // 直接整页换成说明 + 下载入口，避免用户在网页里写出「换设备就丢」的数据。
+  if(!inApp){ showAppOnly(); return; }
+  function showAppOnly(){
+    try{
+      document.title='笔记 · 仅 App 支持';
+      document.body.innerHTML='<div style="max-width:520px;margin:14vh auto 0;padding:0 22px;text-align:center">'
+        +'<div style="font-size:14px;letter-spacing:1px;color:#7a5060">cos 小工具</div>'
+        +'<h1 style="font-size:21px;margin:10px 0 12px;color:#4a2c3a">笔记仅在 App 内可用</h1>'
+        +'<p style="font-size:13px;line-height:1.8;color:#7a5060;margin:0 0 20px">笔记要读写手机本机的图片和视频，还支持拍照录像，所以只在 App 里开放；网页端请继续使用日历与地图。</p>'
+        +'<a href="/apk/" style="display:inline-block;background:#e91e63;color:#fff;text-decoration:none;padding:11px 22px;border-radius:10px;font-size:14px">下载 App</a>'
+        +'<div style="margin-top:16px"><a href="/" style="color:#7a5060;font-size:13px">返回首页</a></div></div>';
+    }catch(e){}
+  }
+
   // CosMedia：本地媒体能力（仅 App）。原生插件 CosMedia 用 Capacitor.nativePromise 直接调，
   // 不依赖任何打包进网页的插件 JS 包（本套壳加载远程网页）。网页端这些方法不会被调用。
-  function np(method, opts){ return window.Capacitor.nativePromise('CosMedia', method, opts||{}); }
+  // 统一入口：网页端或插件缺失时直接返回 rejected，调用方 .catch 就能兜住，
+  // 老写法 window.Capacitor.nativePromise 为 undefined 会抛同步 TypeError，整个操作直接中断。
+  function np(method, opts){
+    if(!inApp || !window.Capacitor || typeof Capacitor.nativePromise!=='function'){
+      return Promise.reject(new Error('该功能仅在 App 内可用'));
+    }
+    return Capacitor.nativePromise('CosMedia', method, opts||{});
+  }
   window.CosMedia = {
     pick: async function(){
       var r = await np('pick', {kind:'any', multiple:true});
@@ -222,7 +244,9 @@ input:focus,textarea:focus{border-color:var(--brand2)}
     catch(e){ notes=[]; }
   }
   function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(notes.map(function(n){
-    return {id:n.id,title:n.title,body:n.body,refs:n.refs||[],media:n.media||[],created:n.created,updated:n.updated};
+    // _dirty 必须一起落盘：否则刷新后「没同步到云端」的笔记被当成已同步，
+    // 下次 pullCloud 直接用云端旧数据覆盖，本机新写的内容就没了。
+    return {id:n.id,title:n.title,body:n.body,refs:n.refs||[],media:n.media||[],created:n.created,updated:n.updated,_dirty:!!n._dirty};
   }))); }catch(e){} }
 
   // —— 云端 CRUD（Cal.api 带登录态；RLS 只认本人）——
@@ -234,21 +258,33 @@ input:focus,textarea:focus{border-color:var(--brand2)}
       return {id:r.id, title:d.title||'', body:d.body||'', refs:d.refs||[], media:d.media||[],
               created:d.created||Date.now(), updated:d.updated||(r.updated_at?Date.parse(r.updated_at):Date.now()), _dirty:false};
     });
-    // 合并：本地有未同步(_dirty)的保留其正文，其余以云端为准
+    // 合并规则（2026-12-14 修正）：云端为准，但「本地未同步且不比云端旧」的必须留下并补传。
+    // 老逻辑只看「云端有没有这一条」，本地改过、云端也有旧版本时，本地改动会被静默丢弃。
     var byId={}; cloud.forEach(function(n){ byId[n.id]=n; });
-    notes.forEach(function(n){ if(n._dirty && !byId[n.id]) byId[n.id]=n; });
+    var resend=[];
+    notes.forEach(function(n){
+      if(!n._dirty) return;                              // 已同步：直接用云端副本
+      var c=byId[n.id];
+      if(!c || (n.updated||0)>(c.updated||0)){ byId[n.id]=n; resend.push(n); }
+    });
     notes = Object.keys(byId).map(function(k){ return byId[k]; });
     notes.sort(function(a,b){ return (b.updated||0)-(a.updated||0); });
     saveLocal(); renderList();
+    // 补传：静默进行，失败就继续保留 _dirty，下次进来再试
+    resend.forEach(function(n){ pushNote(n).catch(function(){}); });
   }
   async function pushNote(n){
     if(!logged()){ n._dirty=true; saveLocal(); return; }
     var data = {title:n.title||'', body:n.body||'', refs:n.refs||[], media:n.media||[], created:n.created, updated:Date.now()};
-    var isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(n.id);
+    // 用 UPSERT 一次请求完成「有则改、无则插」。
+    // 老写法是「先 PATCH 再靠返回行数猜」，云端行被删或从未插入时 PATCH 命中 0 行却不报错，
+    // 笔记就静默丢了。id 为 uuid 时直接带上 id 走 on_conflict=id。
+    var isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n.id);
     if(isUuid){
-      await Cal.api('/rest/v1/notes?id=eq.'+encodeURIComponent(n.id), {
-        method:'PATCH', body:{data:data, updated_at:new Date().toISOString()},
-        headers:{'Prefer':'return=minimal'}
+      await Cal.api('/rest/v1/notes?on_conflict=id', {
+        method:'POST',
+        body:{id:n.id, user_id:uid(), data:data, updated_at:new Date().toISOString()},
+        headers:{'Prefer':'resolution=merge-duplicates,return=minimal'}
       });
     }else{
       var rows = await Cal.api('/rest/v1/notes', {
@@ -258,17 +294,26 @@ input:focus,textarea:focus{border-color:var(--brand2)}
     }
     n.updated = data.updated; n._dirty=false; saveLocal();
   }
+  // 把输入框当前内容立刻落库（切换笔记 / 页面隐藏时调用），避免 700ms 防抖窗口内丢字
+  function flushSave(){
+    var n=curNote(); if(!n) return;
+    clearTimeout(saveTimer); saveTimer=null;
+    var t=$('fTitle').value, b=$('fBody').value;
+    if(t===(n.title||'') && b===(n.body||'')) return;   // 没改就不产生一次云端写入
+    n.title=t; n.body=b; n.updated=Date.now(); saveLocal(); renderList();
+    $('saveDot').textContent='保存中…';
+    pushNote(n).then(function(){
+      if(curId===n.id) $('saveDot').textContent='✓ 已保存';
+    }).catch(function(e){
+      n._dirty=true; saveLocal();                        // 本机已存，标记未同步，下次进来会补传
+      if(curId===n.id){ $('saveDot').textContent=''; say('云端同步失败，已存本机：'+(e&&e.message||'')); }
+    });
+  }
   function scheduleSave(){
     var n=curNote(); if(!n) return;
     $('saveDot').textContent='保存中…';
     clearTimeout(saveTimer);
-    saveTimer=setTimeout(async function(){
-      n.title=$('fTitle').value; n.body=$('fBody').value; n.updated=Date.now();
-      saveLocal();
-      try{ await pushNote(n); $('saveDot').textContent='✓ 已保存'; }
-      catch(e){ n._dirty=true; saveLocal(); $('saveDot').textContent=''; say('云端同步失败，已存本机：'+(e&&e.message||'')); }
-      renderList();
-    }, 700);
+    saveTimer=setTimeout(flushSave, 700);   // 回调里重新取 curNote，不再捕获点击时的笔记
   }
 
   function curNote(){ return notes.find(function(n){ return n.id===curId; })||null; }
@@ -290,11 +335,13 @@ input:focus,textarea:focus{border-color:var(--brand2)}
     });
   }
   function openNote(id){
+    if(curId && curId!==id) flushSave();   // 切走前先把上一条的输入落库
     curId=id; var n=curNote();
     $('fTitle').value=n?n.title:''; $('fBody').value=n?n.body:'';
     renderRefs(); renderMedia(); renderList();
   }
   function newNote(preRef){
+    flushSave();                            // 新建前同样先落库，否则上一条可能停在防抖窗口里
     var n={id:newId(), title:'', body:'', refs:preRef?[preRef]:[], media:[], created:Date.now(), updated:Date.now(), _dirty:true};
     notes.unshift(n); curId=n.id; saveLocal();
     openNote(n.id); $('fTitle').focus();
@@ -304,8 +351,8 @@ input:focus,textarea:focus{border-color:var(--brand2)}
   function delNote(){
     var n=curNote(); if(!n) return;
     if(!confirm('确定删除这条笔记？图片视频会一并从本机删除。')) return;
-    // 删本地媒体文件
-    (n.media||[]).forEach(function(m){ window.CosMedia && CosMedia.remove && CosMedia.remove(m.id, m.kind); });
+    // 删本地媒体文件（失败也继续删笔记，不能因为一个文件删不掉就卡住）
+    (n.media||[]).forEach(function(m){ try{ CosMedia.remove(m.id, m.kind); }catch(e){} });
     var idx=notes.findIndex(function(x){ return x.id===n.id; });
     if(idx>=0) notes.splice(idx,1);
     if(logged() && /^[0-9a-f]{8}-/i.test(n.id)){
@@ -393,7 +440,7 @@ input:focus,textarea:focus{border-color:var(--brand2)}
         var n2=curNote(); if(!n2) return;
         var m=n2.media[+b.getAttribute('data-i')];
         if(!confirm('删除这个'+(m.kind==='video'?'视频':'图片')+'？本机文件会一并删除。')) return;
-        window.CosMedia && CosMedia.remove && CosMedia.remove(m.id,m.kind);
+        try{ CosMedia.remove(m.id,m.kind); }catch(e){}
         n2.media.splice(+b.getAttribute('data-i'),1); n2.updated=Date.now();
         renderMedia(); scheduleSave();
       };
@@ -467,6 +514,9 @@ input:focus,textarea:focus{border-color:var(--brand2)}
   $('newBtn').onclick=function(){ newNote(); };
   $('delBtn').onclick=delNote;
   $('search').oninput=renderList;
+  // 切后台 / 关页面时补一次落库：云端请求可能来不及，但 localStorage 一定写下去了
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') flushSave(); });
   $('fTitle').addEventListener('input',scheduleSave);
   $('fBody').addEventListener('input',scheduleSave);
   $('addRefBtn').onclick=function(){ if(ensureLogin()) openRefPicker(); };

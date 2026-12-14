@@ -1406,6 +1406,8 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
 
 <script>
 const WEEK = ["一","二","三","四","五","六","日"];
+// 笔记只在 App 内开放（2026-12-14）：网页端一律不露出「写笔记」入口
+const NOTE_IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
 // ===== 节日标注：农历 1900-2100 数据表 + 公历节日 + 清明天文计算 =====
 const LUNAR_INFO=[
@@ -1486,7 +1488,11 @@ function qingmingDay(y){
   qmCache[y]=day;
   return day;
 }
+// 每月节日算一次要遍历整月并逐日推农历，翻月份时很费；农历数据是固定的，直接按年月缓存结果
+const festMonthCache={};
 function festivalsForMonth(y,m){
+  const ck=y+'-'+m;
+  if(festMonthCache[ck]) return festMonthCache[ck];
   const map={}, days=new Date(y,m,0).getDate(), qmd=(m===4)?qingmingDay(y):0;
   for(let d=1;d<=days;d++){
     const names=[];
@@ -1498,6 +1504,7 @@ function festivalsForMonth(y,m){
     if(l&&nl&&nl.y===l.y+1&&nl.m===1&&nl.d===1) names.push("除夕");
     if(names.length) map[d]=names.join("、");
   }
+  festMonthCache[ck]=map;
   return map;
 }
 
@@ -4013,6 +4020,7 @@ document.getElementById("deDel").addEventListener("click",()=>{
   pushHistory(); evRemoveSource(c); save(); render(); closeDoneEdit();
 });
 // 给当前活动写笔记：拿永久 rid（没有就现场补并存档），跳笔记页自动关联。
+if(!NOTE_IN_APP) document.getElementById("deNoteBtn").hidden=true;   // 网页端不开放笔记
 document.getElementById("deNoteBtn").addEventListener("click",()=>{
   if(!deCtx) return;
   const name=(document.getElementById("deName").value||"计划").trim();
@@ -6822,7 +6830,10 @@ async function afterLogin(){
   const cloudAt=new Date(row.updated_at).getTime()||0;
   const localAt=localModifiedAt||0;
   const lastPush=syncMeta.lastPushAt||0;
-  const localEmpty=(state.items||[]).length===0&&loadSaves().length===0;
+  // 「本地空」必须连已定计划一起看：只看 items 会把「已把待定全定下日期」的用户判成空，
+  // 直接套用云端数据，本地已定的计划就被抹掉了（2026-12-14 补）
+  const hasMoved=Object.keys(state.moved||{}).some(function(k){ return (state.moved[k]||[]).length>0; });
+  const localEmpty=(state.items||[]).length===0&&!hasMoved&&loadSaves().length===0;
   if(localEmpty&&!lastPush){ applyCloudData(row.data); syncMeta.lastPushAt=cloudAt; syncMeta.uid=acc.uid; saveSync(); return; }
   if(sameContent(cloudPayload(),row.data)){ syncMeta.lastPushAt=Math.max(lastPush,cloudAt); saveSync(); return; }
   if(!lastPush){ openConflict(cloudAt,localAt,row); return; }
@@ -6835,7 +6846,17 @@ async function afterLogin(){
 // 只比较活动与存档，忽略各设备不同的界面布局和浏览位置
 // 比较前统一补齐默认字段并排序，避免旧数据缺字段、数组顺序不同造成“看起来一样却报不同”
 function _normPeriod(p){ return p?{label:p.label||"",months:(p.months||[]).slice().sort()}:null; }
-function _normItem(it){ return {id:it.id||"",text:it.text||"",star:!!it.star,color:it.color||"",note:String(it.note||""),period:_normPeriod(it.period)}; }
+// 类型、提醒也要参与比较：漏掉它们时「只改了类型/提醒」的两份数据会被判成完全相同，
+// 判等后直接 return，改动就永远传不上去（2026-12-14 补）
+function _normAlarm(a){
+  if(!a||typeof a!=="object") return null;
+  const o={};
+  Object.keys(a).sort().forEach(function(k){ o[k]=a[k]; });
+  Object.keys(o).forEach(function(k){ if(o[k]===undefined) delete o[k]; });
+  return o;
+}
+function _normTypes(ts){ return (ts||[]).slice().sort(); }
+function _normItem(it){ return {id:it.id||"",text:it.text||"",star:!!it.star,color:it.color||"",note:String(it.note||""),period:_normPeriod(it.period),types:_normTypes(it.types),alarm:_normAlarm(it.alarm)}; }
 function _sortItems(a){ return a.sort(function(x,y){ return (x.id+x.text).localeCompare(y.id+y.text); }); }
 function _sortObj(o){
   const r={};
@@ -6847,7 +6868,14 @@ function _normState(st){
   const items=_sortItems((st.items||[]).map(_normItem));
   const moved={};
   Object.keys(st.moved||{}).sort().forEach(function(dk){ moved[dk]=_sortItems((st.moved[dk]||[]).map(_normItem)); });
-  return {items:items,moved:moved,deleted:_sortObj(st.deletedBase),baseName:_sortObj(st.baseName),baseColor:_sortObj(st.baseColor),baseStar:_sortObj(st.baseStar),baseNote:_sortObj(st.baseNote)};
+  const baseTypes={};
+  Object.keys(st.baseTypes||{}).sort().forEach(function(k){ const v=_normTypes(st.baseTypes[k]); if(v.length) baseTypes[k]=v; });
+  const baseAlarm={};
+  Object.keys(st.baseAlarm||{}).sort().forEach(function(k){ const v=_normAlarm(st.baseAlarm[k]); if(v) baseAlarm[k]=v; });
+  const types=(st.types||[]).map(function(t){ return {id:t.id||"",name:t.name||"",color:t.color||"",mark:t.mark||""}; })
+    .sort(function(a,b){ return (a.id||"").localeCompare(b.id||""); });
+  return {items:items,moved:moved,deleted:_sortObj(st.deletedBase),baseName:_sortObj(st.baseName),baseColor:_sortObj(st.baseColor),baseStar:_sortObj(st.baseStar),baseNote:_sortObj(st.baseNote),
+    types:types,baseTypes:baseTypes,baseAlarm:baseAlarm};
 }
 function _normSaves(saves){
   return (Array.isArray(saves)?saves:[]).map(function(s){ return {name:s.name||"",time:s.time||"",locked:!!s.locked,auto:!!s.auto,state:_normState(s.state)}; })
@@ -6938,7 +6966,12 @@ function openConflict(cloudAt,localAt,row){
   document.getElementById("conflictMask").hidden=false;
   setSyncInfo();
 }
-function closeConflict(){ document.getElementById("conflictMask").hidden=true; }
+function closeConflict(){
+  document.getElementById("conflictMask").hidden=true;
+  // 关弹窗就把暂停一起解除：否则用户点「取消」后 syncPaused 一直是 true，
+  // 顶部「自动同步已暂停」永久挂着，界面看着像坏了（2026-12-14 补）
+  syncPaused=false; updateSyncWarn();
+}
 
 // —— 本地改动 → 1.5 秒防抖上传 ——
 function cloudMarkDirty(){
@@ -6977,7 +7010,8 @@ let lastDataSig=null;
 function dataCoreSig(){
   return JSON.stringify({
     items:state.items||[], moved:state.moved||{}, deleted:state.deletedBase||{},
-    baseName:state.baseName||"", baseColor:state.baseColor||{}, baseStar:state.baseStar||{}, baseNote:state.baseNote||{}
+    baseName:state.baseName||"", baseColor:state.baseColor||{}, baseStar:state.baseStar||{}, baseNote:state.baseNote||{},
+    types:state.types||[], baseTypes:state.baseTypes||{}, baseAlarm:state.baseAlarm||{}
   });
 }
 (function wrapWriters(){

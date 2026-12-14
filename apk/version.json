@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "1.14",
-  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.14.apk",
-  "size": 5526704,
-  "notes": "更新下载中按钮改为「取消更新」：点了立即停止下载并删除半截安装包，更新弹窗保留\n加载画面自定义限制放宽到图片 50MB、视频 200MB，大文件改分块传输，不再导致 App 闪退\n修复「加载画面」设置面板关不掉的问题"
+  "versionCode": 16,
+  "versionName": "1.15",
+  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.15.apk",
+  "size": 5526967,
+  "notes": "加载层改成等页面真正画完才撤走，不再中途露出半成品网页（最短也显示 0.6 秒，网络快时不会闪）\n日历活动标题改为单行显示，字号随格子宽度自动调整，屏幕窄时自动切成一列，不再只剩一个字\n「更多设置」里「加载画面」改名为「自定义加载画面」"
 }

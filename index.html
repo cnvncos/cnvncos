@@ -119,6 +119,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     <div class="brand"><span class="logo">cos</span><span>cos小工具</span></div>
     <div class="head-actions">
       <button class="btn ghost sm" id="themeBtn" title="切换明暗">🌙</button>
+      <button class="btn ghost sm" id="updateBtn" title="检查 App 更新" hidden>更新</button>
       <span class="user-chip" id="userChip" hidden>你好，<b id="uname"></b></span>
       <button class="btn sm" id="pwaAddBtn" type="button" hidden title="把 cos小工具 加到手机主屏">📲 主屏</button>
       <button class="btn sm" id="moreBtn" type="button" title="更多设置" aria-label="更多设置" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>更多设置</button>
@@ -144,9 +145,25 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       <h3>标记地图</h3>
       <p>在地图上添加标记，记录计划信息。</p>
     </a>
+    <a class="tool" id="noteTool" href="/note/" hidden>
+      <span class="ic"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M16 4v4h4M8 12h8M8 16h6"/></svg></span>
+      <h3>笔记</h3>
+      <p>随手记录，可关联日历计划与地图标记。</p>
+    </a>
   </div>
 
   <div class="foot">如有问题联系作者 cn维恩</div>
+</div>
+
+<!-- App 更新 -->
+<div class="mask" id="updateMask" hidden>
+  <div class="modal">
+    <h2>应用更新</h2>
+    <p class="sub" id="updateInfo">正在检查新版本…</p>
+    <div class="msg" id="updateMsg"></div>
+    <button class="btn primary" id="updateDo" style="width:100%" hidden>下载并安装</button>
+    <div style="text-align:center;margin-top:10px"><button class="link" id="updateClose">关闭</button></div>
+  </div>
 </div>
 
 <!-- 登录/注册 -->
@@ -428,7 +445,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     const list=await Cal.listToolEnabled();
     tools=list;
     const box=$('adminRows'); box.innerHTML='';
-    [['calendar','画饼日历','已定/待定的计划日历'],['mua','标记地图','在地图上添加标记与计划信息']].forEach(function(t){
+    [['calendar','画饼日历','已定/待定的计划日历'],['mua','标记地图','在地图上添加标记与计划信息'],['note','笔记','随手记录，可关联计划与标记']].forEach(function(t){
       const on=!!(list[t[0]]&&list[t[0]].enabled_for_all);
       const row=document.createElement('div'); row.className='row';
       row.innerHTML='<div><div class="nm">'+t[1]+'</div><div class="ds">'+t[2]+'</div></div>'+
@@ -482,12 +499,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   let toolAccessRetried=false;
   async function applyToolAccess(){
     const adminView=!!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive());
-    const ids=['calendar','mua'];
-    const pubs=await Promise.all(ids.map(toolIsPublic));   // 并行问，别串行等两次网络
+    // 工具 → 卡片 id / 入口 href 的映射；新增工具在这里加一行即可
+    const MAP={calendar:{card:'calTool',href:'/calendar/'},mua:{card:'muaTool',href:'/mua/'},note:{card:'noteTool',href:'/note/'}};
+    const ids=Object.keys(MAP);
+    const pubs=await Promise.all(ids.map(toolIsPublic));   // 并行问，别串行等网络
     let shown=0, failed=false;
     for (let i=0;i<ids.length;i++){
       const id=ids[i];
-      const el=$(id==='mua'?'muaTool':'calTool');
+      const el=$(MAP[id].card);
       if(!el) continue;
       const isPublic=pubs[i];
       if(isPublic===null) failed=true;
@@ -500,7 +519,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
         el.removeAttribute('href');
         if(lock) lock.remove();
       }else{
-        el.href=id==='mua'?'/mua/':'/calendar/';
+        el.href=MAP[id].href;
         shown++;
         const adminOnly=adminView&&isPublic===false;
         if(adminOnly){
@@ -538,6 +557,50 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);
     }
   }catch(e){}
+
+  // ─── App 应用内自更新（仅 Capacitor 原生环境）───
+  // 插件 CosUpdate 已注册在原生层；这里用 Capacitor.nativePromise 直接调。
+  var inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  var updInfo = null;
+  function updText(m){ $('updateMsg').textContent=m||''; }
+  async function checkUpdate(silent){
+    if(!inApp || !window.Capacitor || !Capacitor.nativePromise) return;
+    if(!silent) $('updateInfo').textContent='正在检查新版本…';
+    try{
+      var r=await Capacitor.nativePromise('CosUpdate','check',{});
+      updInfo=r;
+      if(r.hasUpdate){
+        $('updateInfo').textContent='发现新版本 v'+(r.versionName||r.remote)+'，当前 v'+(r.current||'?')
+          +'。'+(r.notes?'\n'+r.notes:'');
+        $('updateDo').hidden=false;
+        if(!silent) $('updateMask').hidden=false;
+      }else{
+        $('updateInfo').textContent='已是最新版本（v'+(r.versionName||r.current)+'）。';
+        $('updateDo').hidden=true;
+        if(!silent) $('updateMask').hidden=false;
+      }
+    }catch(e){
+      updText('');
+      if(!silent){ $('updateInfo').textContent='检查失败，请稍后再试'; $('updateMask').hidden=false; }
+    }
+  }
+  $('updateBtn').onclick=function(){ $('updateMask').hidden=false; updText(''); checkUpdate(false); };
+  $('updateClose').onclick=function(){ $('updateMask').hidden=true; };
+  $('updateDo').onclick=async function(){
+    if(!updInfo||!updInfo.apkUrl){ updText('下载地址无效'); return; }
+    this.disabled=true; updText('正在下载新版本，请稍候…');
+    try{
+      var r=await Capacitor.nativePromise('CosUpdate','downloadAndInstall',{apkUrl:updInfo.apkUrl});
+      if(r&&r.needPermission) updText('请先允许「安装未知应用」，然后重新点更新');
+      else if(r&&r.installed===false) updText('已取消安装');
+      else updText('正在安装…');
+    }catch(e){ updText('更新失败：'+(e&&e.message||'')); }
+    finally{ this.disabled=false; }
+  };
+  if(inApp){
+    $('updateBtn').hidden=false;
+    setTimeout(function(){ checkUpdate(true); }, 2500);   // App 打开后台静默检查
+  }
 
   afterAuth();
   applyToolAccess();

@@ -1141,8 +1141,21 @@
   }
   // App 内系统返回键 / 边缘手势由原生 evaluateJavascript 调它（见 MainActivity）。
   global.__cosBack = function () { try { return handleBack(false); } catch (e) { return false; } };
-  // 告诉原生「本页脚本已就绪」：没这个标记时原生不调 __cosBack，避免网页还没加载完就误判
-  global.__cosReady = true;
+  // 告诉原生「本页可以撤加载层了」：没这个标记时原生不调 __cosBack，避免网页还没加载完就误判。
+  // 注意必须等首屏真正画出来再置位——原来脚本一执行就置 true，那时还没排版，
+  // 加载层提前淡出就会露出半成品网页（v1.15）。
+  (function markReadyWhenPainted() {
+    function mark() { global.__cosReady = true; }
+    function afterPaint() {
+      try {
+        requestAnimationFrame(function () { requestAnimationFrame(mark); });
+      } catch (e) { mark(); }
+    }
+    try {
+      if (document.readyState === 'complete') afterPaint();
+      else window.addEventListener('load', afterPaint);
+    } catch (e) { mark(); }
+  })();
   function swipeBackIsMobile() {
     try { if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) return false; } catch (e) { return false; }
     return screen.width < 700;

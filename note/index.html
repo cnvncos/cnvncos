@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>笔记 · cos小工具</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/note/manifest.json">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="笔记">
+<script src="/common.js"></script>
+<script src="/pwa.js" defer></script>
+<style>
+:root{
+  --bg:#fff0f5; --panel:#ffffff; --text:#4a2c3a; --sub:#7a5060; --line:#f0c4d4;
+  --brand:#e91e63; --brand2:#f06292; --brand-strong:#ad1457; --danger:#e11d48; --ok:#16a34a;
+  --input-bg:#ffffff; --chip:#fdf2f6;
+  --shadow:0 8px 30px rgba(233,30,99,.09);
+}
+html[data-theme="dark"]{
+  --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --sub:#94a3b8; --line:#475569;
+  --brand:#60a5fa; --brand2:#93c5fd; --brand-strong:#93c5fd; --danger:#fb7185; --ok:#4ade80;
+  --input-bg:#0f172a; --chip:#263449;
+  --shadow:0 8px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);transition:background .2s,color .2s;
+  -webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top,0px);
+}
+.wrap{max-width:1080px;margin:0 auto;padding:14px 16px 70px}
+.topbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px;color:var(--text)}
+.brand .logo{display:inline-flex;align-items:center;justify-content:center;background:var(--brand);color:#fff;border-radius:9px;padding:3px 9px;font-size:14px;letter-spacing:.5px}
+.topbar .spacer{flex:1}
+button,input,textarea{font-family:inherit}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;padding:7px 13px;cursor:pointer;font-size:13px;transition:.15s}
+.btn:hover{border-color:var(--brand2)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand-strong)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.link{background:none;border:none;color:var(--brand);cursor:pointer;padding:4px;font-size:13px}
+.msg{min-height:18px;font-size:12px;color:var(--sub);margin:6px 0}
+.layout{display:grid;grid-template-columns:280px 1fr;gap:14px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.listpane{max-height:230px}}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px}
+.listpane{overflow:auto}
+.listhead{display:flex;gap:6px;margin-bottom:8px}
+.listhead input{flex:1;min-width:0}
+input,textarea{background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;outline:none;width:100%}
+input:focus,textarea:focus{border-color:var(--brand2)}
+.note-item{padding:9px 10px;border-radius:9px;cursor:pointer;border:1px solid transparent;margin-bottom:4px}
+.note-item:hover{background:var(--chip)}
+.note-item.on{background:var(--chip);border-color:var(--brand2)}
+.note-item .nt{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-item .nm{font-size:11px;color:var(--sub);margin-top:3px;display:flex;gap:8px}
+.empty{color:var(--sub);font-size:13px;text-align:center;padding:18px 6px}
+.editpane{min-height:420px}
+.editpane .row{margin-bottom:10px}
+.editpane input.title{font-size:16px;font-weight:600}
+.editpane textarea{min-height:190px;resize:vertical;line-height:1.5}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;background:var(--chip);border:1px solid var(--line);border-radius:16px;padding:4px 9px;font-size:12px}
+.chip .x{cursor:pointer;color:var(--sub);font-weight:700}
+.chip .x:hover{color:var(--danger)}
+.media-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.media-cell{position:relative;width:92px;height:92px;border-radius:9px;overflow:hidden;border:1px solid var(--line);background:var(--chip)}
+.media-cell img,.media-cell video{width:100%;height:100%;object-fit:cover}
+.media-cell .del{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:12px;line-height:1}
+.media-cell .ph{display:flex;align-items:center;justify-content:center;height:100%;font-size:10px;color:var(--sub);text-align:center;padding:4px}
+.media-cell .badge{position:absolute;left:3px;bottom:3px;background:rgba(0,0,0,.6);color:#fff;font-size:9px;padding:1px 4px;border-radius:4px}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.usage{font-size:12px;color:var(--sub)}
+.save-dot{font-size:12px;color:var(--ok)}
+/* 遮罩/弹窗 */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;z-index:1200;padding:16px}
+.mask[hidden]{display:none!important}
+.modal{background:var(--panel);border-radius:14px;padding:18px;max-width:440px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal h2{margin:0 0 6px;font-size:18px}
+.modal .sub{color:var(--sub);font-size:12px;margin:0 0 12px}
+.modal .field{margin-bottom:10px}
+.modal .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
+.opt-row{display:flex;align-items:center;gap:9px;padding:9px 8px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;cursor:pointer}
+.opt-row:hover{background:var(--chip)}
+.opt-row .k{font-size:10px;color:var(--sub);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;border:1px solid var(--line);background:var(--panel);color:var(--sub);border-radius:8px;padding:7px;cursor:pointer;font-size:13px}
+.tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="logo">cos</span><span>笔记</span></div>
+    <span class="spacer"></span>
+    <button class="btn sm" id="accountBtn" type="button">☁ 账号</button>
+    <button class="btn sm" id="moreBtn" type="button" hidden>更多设置</button>
+  </div>
+
+  <div id="guestBar" class="msg" hidden>未登录时笔记只存在这台设备。登录后文字会同步到云端，换设备也不丢（图片视频仍只在本机）。</div>
+
+  <div class="layout">
+    <div class="pane listpane">
+      <div class="listhead">
+        <input id="search" type="search" placeholder="搜索标题或正文">
+        <button class="btn primary sm" id="newBtn" type="button" title="新建笔记">＋</button>
+      </div>
+      <div id="noteList"></div>
+      <div class="usage" id="usage" hidden>本地媒体占用：—</div>
+    </div>
+
+    <div class="pane editpane" id="editPane">
+      <div class="row"><input class="title" id="fTitle" placeholder="标题" maxlength="80"></div>
+      <div class="row"><textarea id="fBody" placeholder="写点什么…（纯文本，可换行）"></textarea></div>
+      <div class="row">
+        <div class="bar">
+          <button class="btn sm" id="addRefBtn" type="button">关联计划/标记</button>
+          <button class="btn sm" id="addMediaBtn" type="button">从相册选</button>
+          <button class="btn sm" id="captureImgBtn" type="button" hidden>拍照</button>
+          <button class="btn sm" id="captureVidBtn" type="button" hidden>录像</button>
+          <span class="save-dot" id="saveDot"></span>
+        </div>
+        <div class="chips" id="refChips"></div>
+        <div class="media-grid" id="mediaGrid"></div>
+      </div>
+      <div class="row bar">
+        <button class="btn danger sm" id="delBtn" type="button">删除这条笔记</button>
+      </div>
+      <div class="msg" id="msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 登录框（精简：登录即可；注册/找回引导去首页） -->
+<div class="mask" id="loginMask" hidden>
+  <div class="modal">
+    <h2>登录</h2>
+    <p class="sub">登录后笔记文字同步云端；未注册请先到首页注册</p>
+    <div class="field"><label>账号</label><input id="loginAcc" autocomplete="username"></div>
+    <div class="field"><label>密码</label><input id="loginPass" type="password" autocomplete="current-password"></div>
+    <div class="msg" id="loginMsg"></div>
+    <button class="btn primary" id="loginSubmit" style="width:100%">登录</button>
+    <div style="text-align:center;margin-top:10px"><button class="link" id="loginClose">取消</button></div>
+  </div>
+</div>
+
+<!-- 关联选择弹窗 -->
+<div class="mask" id="refMask" hidden>
+  <div class="modal">
+    <h2>关联计划 / 标记</h2>
+    <p class="sub">选一个挂到这条笔记；可挂多个。关联只存在笔记里，不改原对象。</p>
+    <div class="tabs" id="refTabs">
+      <button class="on" data-tab="calendar" type="button">日历计划</button>
+      <button data-tab="mua_entry" type="button">地图标记</button>
+      <button data-tab="mua_booking" type="button">地图计划</button>
+    </div>
+    <div id="refList"><div class="empty">加载中…</div></div>
+    <div style="text-align:center;margin-top:12px"><button class="link" id="refClose">关闭</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var LS_KEY = 'notes_v1';               // 本地整包缓存（断网可写）
+  var MEDIA_DIR = 'notes-media';
+  var notes = [];                        // [{id, title, body, refs, media, created, updated, _dirty}]
+  var curId = null;
+  var saveTimer = null;
+  var inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+  // CosMedia：本地媒体能力（仅 App）。原生插件 CosMedia 用 Capacitor.nativePromise 直接调，
+  // 不依赖任何打包进网页的插件 JS 包（本套壳加载远程网页）。网页端这些方法不会被调用。
+  function np(method, opts){ return window.Capacitor.nativePromise('CosMedia', method, opts||{}); }
+  window.CosMedia = {
+    pick: async function(){
+      var r = await np('pick', {kind:'any', multiple:true});
+      if(!r || r.cancelled) return [];
+      return r.items||[];
+    },
+    capture: async function(kind){
+      var r = await np('capture', {kind:kind||'image'});
+      if(!r || r.cancelled) return [];
+      return r.items||[];
+    },
+    getUrl: async function(id, kind){
+      // 找本地缓存的扩展名：从当前笔记的 media 里查
+      var ext='';
+      var n=curNote();
+      if(n && n.media) { var m=n.media.find(function(x){return x.id===id;}); if(m) ext=m.ext||''; }
+      var r = await np('getUrl', {id:id, ext:ext});
+      return window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(r.path) : r.path;
+    },
+    remove: function(id, kind){
+      var ext='';
+      var n=curNote();
+      if(n && n.media) { var m=n.media.find(function(x){return x.id===id;}); if(m) ext=m.ext||''; }
+      return np('remove', {id:id, ext:ext}).catch(function(){});
+    },
+    usage: function(){ return np('usage', {}); }
+  };
+
+  function logged(){ return !!(window.Cal && Cal.loggedIn()); }
+  function uid(){ return (window.Cal && Cal.getAcc() && Cal.getAcc().uid) || ''; }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function fmt(ts){ return window.Cal && Cal.fmtTime ? Cal.fmtTime(ts) : new Date(ts).toLocaleString('zh-CN'); }
+  function newId(){ try{ return crypto.randomUUID(); }catch(e){ return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); } }
+  function say(m){ $('msg').textContent = m||''; }
+
+  // —— 本地缓存 ——
+  function loadLocal(){
+    try{ var a=JSON.parse(localStorage.getItem(LS_KEY)||'[]'); notes=Array.isArray(a)?a:[]; }
+    catch(e){ notes=[]; }
+  }
+  function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(notes.map(function(n){
+    return {id:n.id,title:n.title,body:n.body,refs:n.refs||[],media:n.media||[],created:n.created,updated:n.updated};
+  }))); }catch(e){} }
+
+  // —— 云端 CRUD（Cal.api 带登录态；RLS 只认本人）——
+  async function pullCloud(){
+    if(!logged()) return;
+    var rows = await Cal.api('/rest/v1/notes?select=id,data,updated_at&order=updated_at.desc');
+    var cloud = (rows||[]).map(function(r){
+      var d = r.data||{};
+      return {id:r.id, title:d.title||'', body:d.body||'', refs:d.refs||[], media:d.media||[],
+              created:d.created||Date.now(), updated:d.updated||(r.updated_at?Date.parse(r.updated_at):Date.now()), _dirty:false};
+    });
+    // 合并：本地有未同步(_dirty)的保留其正文，其余以云端为准
+    var byId={}; cloud.forEach(function(n){ byId[n.id]=n; });
+    notes.forEach(function(n){ if(n._dirty && !byId[n.id]) byId[n.id]=n; });
+    notes = Object.keys(byId).map(function(k){ return byId[k]; });
+    notes.sort(function(a,b){ return (b.updated||0)-(a.updated||0); });
+    saveLocal(); renderList();
+  }
+  async function pushNote(n){
+    if(!logged()){ n._dirty=true; saveLocal(); return; }
+    var data = {title:n.title||'', body:n.body||'', refs:n.refs||[], media:n.media||[], created:n.created, updated:Date.now()};
+    var isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(n.id);
+    if(isUuid){
+      await Cal.api('/rest/v1/notes?id=eq.'+encodeURIComponent(n.id), {
+        method:'PATCH', body:{data:data, updated_at:new Date().toISOString()},
+        headers:{'Prefer':'return=minimal'}
+      });
+    }else{
+      var rows = await Cal.api('/rest/v1/notes', {
+        method:'POST', body:{user_id:uid(), data:data}, headers:{'Prefer':'return=representation'}
+      });
+      if(rows && rows[0]){ var old=n.id; n.id=rows[0].id; if(curId===old) curId=n.id; }
+    }
+    n.updated = data.updated; n._dirty=false; saveLocal();
+  }
+  function scheduleSave(){
+    var n=curNote(); if(!n) return;
+    $('saveDot').textContent='保存中…';
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(async function(){
+      n.title=$('fTitle').value; n.body=$('fBody').value; n.updated=Date.now();
+      saveLocal();
+      try{ await pushNote(n); $('saveDot').textContent='✓ 已保存'; }
+      catch(e){ n._dirty=true; saveLocal(); $('saveDot').textContent=''; say('云端同步失败，已存本机：'+(e&&e.message||'')); }
+      renderList();
+    }, 700);
+  }
+
+  function curNote(){ return notes.find(function(n){ return n.id===curId; })||null; }
+  function renderList(){
+    var q=($('search').value||'').trim().toLowerCase();
+    var arr=notes.filter(function(n){
+      if(!q) return true;
+      return (n.title||'').toLowerCase().indexOf(q)>=0 || (n.body||'').toLowerCase().indexOf(q)>=0;
+    });
+    var box=$('noteList');
+    if(!arr.length){ box.innerHTML='<div class="empty">'+(notes.length?'没有匹配的笔记':'还没有笔记，点右上角 ＋ 新建')+'</div>'; return; }
+    box.innerHTML=arr.map(function(n){
+      var meta=(n.media&&n.media.length?('📎'+n.media.length+' '):'')+fmt(n.updated)+(n._dirty?' ·未同步':'');
+      return '<div class="note-item'+(n.id===curId?' on':'')+'" data-id="'+esc(n.id)+'">'
+        +'<div class="nt">'+esc(n.title||'未命名')+'</div><div class="nm"><span>'+esc(meta)+'</span></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.note-item'),function(el){
+      el.onclick=function(){ openNote(el.getAttribute('data-id')); };
+    });
+  }
+  function openNote(id){
+    curId=id; var n=curNote();
+    $('fTitle').value=n?n.title:''; $('fBody').value=n?n.body:'';
+    renderRefs(); renderMedia(); renderList();
+  }
+  function newNote(preRef){
+    var n={id:newId(), title:'', body:'', refs:preRef?[preRef]:[], media:[], created:Date.now(), updated:Date.now(), _dirty:true};
+    notes.unshift(n); curId=n.id; saveLocal();
+    openNote(n.id); $('fTitle').focus();
+    pushNote(n).catch(function(e){ say('云端同步失败，已存本机'); });
+    return n;
+  }
+  function delNote(){
+    var n=curNote(); if(!n) return;
+    if(!confirm('确定删除这条笔记？图片视频会一并从本机删除。')) return;
+    // 删本地媒体文件
+    (n.media||[]).forEach(function(m){ window.CosMedia && CosMedia.remove && CosMedia.remove(m.id, m.kind); });
+    var idx=notes.findIndex(function(x){ return x.id===n.id; });
+    if(idx>=0) notes.splice(idx,1);
+    if(logged() && /^[0-9a-f]{8}-/i.test(n.id)){
+      Cal.api('/rest/v1/notes?id=eq.'+encodeURIComponent(n.id), {method:'DELETE'}).catch(function(){});
+    }
+    curId=notes.length?notes[0].id:null; saveLocal(); openNote(curId); say('已删除');
+  }
+
+  // —— 关联 ——
+  function refLabel(r){ return (r.type==='calendar'?'日历·':r.type==='mua_entry'?'标记·':'计划·')+(r.label||'已删除的对象'); }
+  function renderRefs(){
+    var n=curNote(); var box=$('refChips');
+    if(!n||!(n.refs||[]).length){ box.innerHTML=''; return; }
+    box.innerHTML=n.refs.map(function(r,i){
+      return '<span class="chip">'+esc(refLabel(r))+'<span class="x" data-i="'+i+'" title="移除关联">×</span></span>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.x'),function(x){
+      x.onclick=function(){
+        var n2=curNote(); if(!n2) return;
+        n2.refs.splice(+x.getAttribute('data-i'),1); n2.updated=Date.now();
+        renderRefs(); scheduleSave();
+      };
+    });
+  }
+  async function openRefPicker(){
+    $('refMask').hidden=false;
+    loadRefTab('calendar');
+  }
+  async function loadRefTab(tab){
+    var box=$('refList'); box.innerHTML='<div class="empty">加载中…</div>';
+    var items=[];
+    try{
+      if(tab==='calendar'){
+        var s={}; try{ s=JSON.parse(localStorage.getItem('plan_calendar_v13')||'{}'); }catch(e){}
+        (s.items||[]).forEach(function(it,i){ items.push({type:'calendar', id:it.rid||it.id||('idx'+i), label:(it.text||'计划').slice(0,30)}); });
+        Object.keys(s.moved||{}).forEach(function(dk){ (s.moved[dk]||[]).forEach(function(it){
+          items.push({type:'calendar', id:it.rid||it.id||(dk+'_'+Math.random().toString(36).slice(2,7)), label:(dk+' '+(it.text||'计划')).slice(0,30)});
+        }); });
+      }else if(tab==='mua_entry' && logged()){
+        var es=await Cal.api('/rest/v1/mua_entries?select=id,name&order=created_at.desc');
+        items=(es||[]).map(function(e){ return {type:'mua_entry', id:e.id, label:(e.name||'标记').slice(0,30)}; });
+      }else if(tab==='mua_booking' && logged()){
+        var bs=await Cal.api('/rest/v1/mua_bookings?select=id,place,role_name,meet_time&order=meet_time.desc');
+        items=(bs||[]).map(function(b){ return {type:'mua_booking', id:b.id, label:(String(b.meet_time||'').slice(0,16)+' '+(b.place||b.role_name||'计划')).slice(0,30)}; });
+      }else{
+        box.innerHTML='<div class="empty">请先登录以读取地图数据</div>'; return;
+      }
+    }catch(e){ box.innerHTML='<div class="empty">读取失败：'+esc(e&&e.message||'')+'</div>'; return; }
+    if(!items.length){ box.innerHTML='<div class="empty">还没有可关联的对象</div>'; return; }
+    box.innerHTML=items.map(function(it,i){
+      return '<div class="opt-row" data-i="'+i+'"><span class="k">'+esc(it.type)+'</span><span>'+esc(it.label)+'</span></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.opt-row'),function(el){
+      el.onclick=function(){
+        var it=items[+el.getAttribute('data-i')];
+        var n=curNote(); if(!n) return;
+        n.refs=n.refs||[];
+        n.refs.push({type:it.type, id:it.id, label:it.label});
+        n.updated=Date.now(); renderRefs(); scheduleSave(); $('refMask').hidden=true;
+      };
+    });
+  }
+
+  // —— 媒体（仅 App；网页端占位）——
+  async function renderMedia(){
+    var n=curNote(); var box=$('mediaGrid');
+    $('addMediaBtn').hidden=!inApp; $('captureImgBtn').hidden=!inApp; $('captureVidBtn').hidden=!inApp;
+    if(!n||!(n.media||[]).length){ box.innerHTML=''; return; }
+    // 异步取显示地址（App 内走原生 getUrl + convertFileSrc；网页端留空占位）
+    var urls=[];
+    if(inApp && window.CosMedia && CosMedia.getUrl){
+      urls=await Promise.all(n.media.map(function(m){ return CosMedia.getUrl(m.id,m.kind).catch(function(){return '';}); }));
+    }
+    box.innerHTML=n.media.map(function(m,i){
+      var url = urls[i]||'';
+      var inner;
+      if(url && m.kind==='image') inner='<img src="'+esc(url)+'" alt="'+esc(m.name||'')+'">';
+      else if(url && m.kind==='video') inner='<video src="'+esc(url)+'" controls playsinline></video>';
+      else inner='<div class="ph">'+(inApp?'文件在此设备':'📎 '+(m.kind==='video'?'视频':'图片')+'<br>请在 App 内查看')+'</div>';
+      return '<div class="media-cell">'+inner+'<span class="badge">'+(m.kind==='video'?'视频':'图片')+'</span>'
+        +'<button class="del" data-i="'+i+'" title="删除">×</button></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.del'),function(b){
+      b.onclick=function(){
+        var n2=curNote(); if(!n2) return;
+        var m=n2.media[+b.getAttribute('data-i')];
+        if(!confirm('删除这个'+(m.kind==='video'?'视频':'图片')+'？本机文件会一并删除。')) return;
+        window.CosMedia && CosMedia.remove && CosMedia.remove(m.id,m.kind);
+        n2.media.splice(+b.getAttribute('data-i'),1); n2.updated=Date.now();
+        renderMedia(); scheduleSave();
+      };
+    });
+  }
+  async function addMedia(){
+    if(!inApp || !window.CosMedia || !CosMedia.pick){ say('图片视频只能在 App 内添加'); return; }
+    try{
+      say('正在选择…');
+      var got=await CosMedia.pick();           // [{id,kind,name,size,ext}]
+      if(!got||!got.length){ say(''); return; }
+      var n=curNote(); if(!n){ say(''); return; }
+      n.media=n.media||[];
+      got.forEach(function(m){ n.media.push(m); });
+      n.updated=Date.now(); renderMedia(); scheduleSave(); refreshUsage(); say('已添加 '+got.length+' 个文件');
+    }catch(e){ say('添加失败：'+(e&&e.message||'')); }
+  }
+  async function capture(kind){
+    if(!inApp || !window.CosMedia || !CosMedia.capture){ say('拍照录像只能在 App 内使用'); return; }
+    try{
+      say('正在打开相机…');
+      var got=await CosMedia.capture(kind);
+      if(!got||!got.length){ say(''); return; }
+      var n=curNote(); if(!n){ say(''); return; }
+      n.media=n.media||[]; got.forEach(function(m){ n.media.push(m); });
+      n.updated=Date.now(); renderMedia(); scheduleSave(); refreshUsage(); say('已添加 '+got.length+' 个文件');
+    }catch(e){ say('拍摄失败：'+(e&&e.message||'')); }
+  }
+  async function refreshUsage(){
+    if(!inApp || !window.CosMedia || !CosMedia.usage){ return; }
+    try{
+      var b=await CosMedia.usage();
+      $('usage').hidden=false;
+      $('usage').textContent='本地媒体占用：'+fmtSize(b&&b.bytes||0)+'（'+ ((b&&b.count)||0) +' 个文件）';
+    }catch(e){}
+  }
+  function fmtSize(b){ b=Number(b)||0; if(b<1024) return b+' B'; if(b<1048576) return (b/1024).toFixed(1)+' KB'; if(b<1073741824) return (b/1048576).toFixed(1)+' MB'; return (b/1073741824).toFixed(2)+' GB'; }
+
+  // —— 登录 ——
+  function ensureLogin(){
+    if(logged()) return true;
+    $('loginMask').hidden=false; $('loginMsg').textContent=''; return false;
+  }
+  async function doLogin(){
+    var name=$('loginAcc').value.trim(), pass=$('loginPass').value;
+    if(!name||!pass){ $('loginMsg').textContent='请输入账号和密码'; return; }
+    $('loginSubmit').disabled=true; $('loginMsg').textContent='登录中…';
+    try{
+      await Cal.doLogin(name,pass);
+      $('loginMask').hidden=true; $('guestBar').hidden=true;
+      await pullCloud(); say('已登录，笔记将同步云端');
+    }catch(e){ $('loginMsg').textContent=Cal.friendly?Cal.friendly(e):(e&&e.message||'登录失败'); }
+    finally{ $('loginSubmit').disabled=false; }
+  }
+
+  // —— 反向入口：?ref=type:id&label=xxx ——
+  function handleRefParam(){
+    try{
+      var u=new URL(location.href);
+      var ref=u.searchParams.get('ref'), label=u.searchParams.get('label')||'';
+      if(!ref) return;
+      var parts=ref.split(':'); if(parts.length<2) return;
+      var r={type:parts[0], id:parts.slice(1).join(':'), label:label||'关联对象'};
+      newNote(r);
+      u.searchParams.delete('ref'); u.searchParams.delete('label');
+      history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);
+    }catch(e){}
+  }
+
+  // —— 事件绑定 ——
+  $('newBtn').onclick=function(){ newNote(); };
+  $('delBtn').onclick=delNote;
+  $('search').oninput=renderList;
+  $('fTitle').addEventListener('input',scheduleSave);
+  $('fBody').addEventListener('input',scheduleSave);
+  $('addRefBtn').onclick=function(){ if(ensureLogin()) openRefPicker(); };
+  $('addMediaBtn').onclick=addMedia;
+  $('captureImgBtn').onclick=function(){ capture('image'); };
+  $('captureVidBtn').onclick=function(){ capture('video'); };
+  $('accountBtn').onclick=function(){
+    if(logged() && Cal.openAccount) Cal.openAccount();
+    else $('loginMask').hidden=false;
+  };
+  $('loginSubmit').onclick=doLogin;
+  $('loginClose').onclick=function(){ $('loginMask').hidden=true; };
+  $('refClose').onclick=function(){ $('refMask').hidden=true; };
+  $('refTabs').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-tab]'); if(!b) return;
+    Array.prototype.forEach.call($('refTabs').querySelectorAll('button'),function(x){ x.classList.remove('on'); });
+    b.classList.add('on'); loadRefTab(b.getAttribute('data-tab'));
+  });
+
+  // —— 启动 ——
+  // 顺序很关键：先拉云端（它会重建 notes 列表），拉完后再决定新建/打开/处理反向入口，
+  // 否则「本地刚新建 + 云端拉取」并发会把新建的笔记覆盖掉（真实竞态，不是测试问题）。
+  loadLocal(); renderList();
+  function finishBoot(){
+    if(!notes.length) newNote();
+    else openNote(notes[0].id);
+    handleRefParam();     // ?ref= 反向入口在云端合并之后再建，避免被覆盖
+  }
+  if(logged()){
+    $('guestBar').hidden=true;
+    pullCloud().catch(function(e){ say('云端拉取失败，先用本机数据：'+(e&&e.message||'')); })
+      .then(finishBoot);
+  }else{
+    $('guestBar').hidden=false;
+    finishBoot();
+  }
+  refreshUsage();
+})();
+</script>
+</body>
+</html>

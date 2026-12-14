@@ -119,7 +119,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     <div class="brand"><span class="logo">cos</span><span>cos小工具</span></div>
     <div class="head-actions">
       <button class="btn ghost sm" id="themeBtn" title="切换明暗">🌙</button>
-      <button class="btn ghost sm" id="updateBtn" title="检查 App 更新" hidden>更新</button>
+      <button class="btn ghost sm" id="updateBtn" title="更新" hidden>更新</button>
       <span class="user-chip" id="userChip" hidden>你好，<b id="uname"></b></span>
       <button class="btn sm" id="pwaAddBtn" type="button" hidden title="把 cos小工具 加到手机主屏">📲 主屏</button>
       <button class="btn sm" id="moreBtn" type="button" title="更多设置" aria-label="更多设置" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>更多设置</button>
@@ -161,7 +161,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     <h2>应用更新</h2>
     <p class="sub" id="updateInfo">正在检查新版本…</p>
     <div class="msg" id="updateMsg"></div>
-    <button class="btn primary" id="updateDo" style="width:100%" hidden>下载并安装</button>
+    <button class="btn primary" id="updateDo" style="width:100%" hidden>去下载</button>
     <div style="text-align:center;margin-top:10px"><button class="link" id="updateClose">关闭</button></div>
   </div>
 </div>
@@ -558,11 +558,27 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     }
   }catch(e){}
 
-  // ─── App 应用内自更新（仅 Capacitor 原生环境）───
+  // ─── App 应用内自更新 / 网页端下载 App（2026-12-14 改）───
   // 插件 CosUpdate 已注册在原生层；这里用 Capacitor.nativePromise 直接调。
+  // v1.7 起「去下载」改为把 APK 直链交给系统浏览器，不再走应用内下载安装；
+  // 老包（≤v1.6）没有 openUrl 方法，调用会 reject，这里统一降级到 /apk/ 下载页。
   var inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  // iOS 装不了 APK，网页端不给下载入口（iPadOS 13+ 的 UA 会伪装成 Mac，需单独判断）
+  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var APK_PAGE = '/apk/';
   var updInfo = null;
   function updText(m){ $('updateMsg').textContent=m||''; }
+  // 打开下载：优先原生 openUrl（系统浏览器）；能力缺失或调用失败都退回 /apk/ 下载页
+  function openDownload(url){
+    function fallback(){ try{ location.href = APK_PAGE; }catch(e){} }
+    try{
+      if(!url || !window.Capacitor || typeof Capacitor.nativePromise !== 'function') return fallback();
+      Capacitor.nativePromise('CosUpdate','openUrl',{url:url}).then(function(r){
+        if(!r || !r.ok) fallback();
+      }).catch(fallback);
+    }catch(e){ fallback(); }
+  }
   async function checkUpdate(silent){
     if(!inApp || !window.Capacitor || !Capacitor.nativePromise) return;
     if(!silent) $('updateInfo').textContent='正在检查新版本…';
@@ -572,6 +588,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       if(r.hasUpdate){
         $('updateInfo').textContent='发现新版本 v'+(r.versionName||r.remote)+'，当前 v'+(r.current||'?')
           +'。'+(r.notes?'\n'+r.notes:'');
+        $('updateDo').textContent='去下载';
         $('updateDo').hidden=false;
         if(!silent) $('updateMask').hidden=false;
       }else{
@@ -580,26 +597,37 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
         if(!silent) $('updateMask').hidden=false;
       }
     }catch(e){
-      updText('');
-      if(!silent){ $('updateInfo').textContent='检查失败，请稍后再试'; $('updateMask').hidden=false; }
+      // 检查失败：拿不到版本信息，但留「直接下载」兜底，别让用户卡死在弹窗里
+      updInfo=null;
+      updText('检查更新失败，可点下面的按钮直接下载');
+      if(!silent){
+        $('updateInfo').textContent='暂时连不上更新服务器';
+        $('updateDo').textContent='直接下载';
+        $('updateDo').hidden=false;
+        $('updateMask').hidden=false;
+      }
     }
   }
-  $('updateBtn').onclick=function(){ $('updateMask').hidden=false; updText(''); checkUpdate(false); };
+  $('updateBtn').onclick=function(){
+    if(inApp){ $('updateMask').hidden=false; updText(''); checkUpdate(false); }
+    else{ location.href=APK_PAGE; }
+  };
   $('updateClose').onclick=function(){ $('updateMask').hidden=true; };
-  $('updateDo').onclick=async function(){
-    if(!updInfo||!updInfo.apkUrl){ updText('下载地址无效'); return; }
-    this.disabled=true; updText('正在下载新版本，请稍候…');
-    try{
-      var r=await Capacitor.nativePromise('CosUpdate','downloadAndInstall',{apkUrl:updInfo.apkUrl});
-      if(r&&r.needPermission) updText('请先允许「安装未知应用」，然后重新点更新');
-      else if(r&&r.installed===false) updText('已取消安装');
-      else updText('正在安装…');
-    }catch(e){ updText('更新失败：'+(e&&e.message||'')); }
-    finally{ this.disabled=false; }
+  $('updateDo').onclick=function(){
+    var url=(updInfo&&updInfo.apkUrl)||'';
+    updText(url?'正在打开浏览器下载…':'已打开下载页');
+    openDownload(url);
   };
   if(inApp){
+    $('updateBtn').textContent='更新';
+    $('updateBtn').title='检查 App 更新';
     $('updateBtn').hidden=false;
     setTimeout(function(){ checkUpdate(true); }, 2500);   // App 打开后台静默检查
+  }else if(!isIOS){
+    // 浏览器端：原来隐藏的「更新」位改成「下载 App」入口（iOS 隐藏，装不了 APK）
+    $('updateBtn').textContent='下载 App';
+    $('updateBtn').title='下载 cos小工具 安卓版';
+    $('updateBtn').hidden=false;
   }
 
   afterAuth();

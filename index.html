@@ -41,7 +41,7 @@ body{
 .wrap{max-width:960px;margin:0 auto;padding:0 16px 60px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 0 10px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;letter-spacing:.5px}
-.brand .logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-size:11px;font-weight:800;letter-spacing:.3px}
+.brand .logo{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-size:11px;font-weight:800;letter-spacing:.3px}
 .head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .btn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;padding:9px 14px;font-size:14px;cursor:pointer;transition:.15s;font-family:inherit}
 .btn:hover{border-color:var(--brand);color:var(--brand-strong)}
@@ -80,6 +80,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .modal{background:var(--panel);border-radius:16px;width:100%;max-width:420px;padding:24px;box-shadow:var(--shadow);max-height:92vh;overflow:auto}
 .modal h2{margin:0 0 4px;font-size:20px}
 .modal .sub{color:var(--sub);font-size:13px;margin:0 0 18px}
+.upd-notes{margin:-8px 0 16px;padding:12px 14px 12px 30px;background:var(--input-bg);border:1px solid var(--line);border-radius:10px;max-height:38vh;overflow:auto}
+.upd-notes li{font-size:13px;line-height:1.65;margin:7px 0;color:var(--text)}
+.upd-notes[hidden]{display:none}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:13px;color:var(--sub);margin-bottom:5px}
 .field input,.field select{width:100%;border:1px solid var(--line);background:var(--input-bg);color:var(--text);border-radius:9px;padding:10px 11px;font-size:14px;font-family:inherit}
@@ -166,12 +169,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   <div class="modal">
     <h2>应用更新</h2>
     <p class="sub" id="updateInfo">正在检查新版本…</p>
+    <ol class="upd-notes" id="updateNotes" hidden></ol>
     <div class="msg" id="updateMsg"></div>
     <div class="prog" id="updateProg" hidden>
       <div class="prog-bar"><i id="updateProgFill"></i></div>
       <div class="prog-txt" id="updateProgTxt"></div>
     </div>
-    <button class="btn primary" id="updateDo" style="width:100%" hidden>立即下载</button>
+    <button class="btn primary" id="updateNext" style="width:100%" hidden>继续更新</button>
+    <button class="btn primary" id="updateDo" style="width:100%;margin-top:8px" hidden>立即下载</button>
     <button class="btn" id="updateBrowser" style="width:100%;margin-top:8px" hidden>用浏览器下载</button>
     <div style="text-align:center;margin-top:10px"><button class="link" id="updateClose">关闭</button></div>
   </div>
@@ -590,6 +595,19 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   var updInfo = null, updPoll = null, updSettled = true;
 
   function updText(m){ $('updateMsg').textContent=m||''; }
+  // 更新日志逐条展示（2026-12-14）：notes 按换行拆条；兼容旧版用「；」分隔的写法
+  function renderNotes(s){
+    var box=$('updateNotes'); if(!box) return;
+    box.innerHTML='';
+    var lines=(s||'').split(/\r?\n|；/).map(function(x){return x.trim();}).filter(Boolean);
+    if(!lines.length){ box.hidden=true; return; }
+    lines.forEach(function(t){
+      var li=document.createElement('li');
+      li.textContent=t;
+      box.appendChild(li);
+    });
+    box.hidden=false;
+    }
   function fmtMB(b){ return b>0 ? (b/1048576).toFixed(1)+' MB' : ''; }
   function setProg(pct, txt){
     var box=$('updateProg'), fill=$('updateProgFill'), t=$('updateProgTxt');
@@ -695,16 +713,19 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       var r=await nativeCall('check',{},8000);
       updInfo=r;
       if(r.hasUpdate){
-        $('updateInfo').textContent='发现新版本 v'+(r.versionName||r.remote)+'，当前 v'+(r.current||'?')
-          +'。'+(r.notes?'\n'+r.notes:'');
-        $('updateDo').textContent='立即下载';
-        $('updateDo').disabled=false;
-        $('updateDo').hidden=false;
+        $('updateInfo').textContent='发现新版本 v'+(r.versionName||r.remote)+'，当前 v'+(r.current||'?')+'。请先阅读本次更新内容';
+        renderNotes(r.notes||'');
+        // 先只给「继续更新」，读完再点它才出现「立即下载」，避免误触
+        $('updateNext').hidden=false;
+        $('updateDo').hidden=true;
         $('updateBrowser').hidden=true;
         hideProg();
+        updText('');
         if(!silent) $('updateMask').hidden=false;
       }else{
         $('updateInfo').textContent='已是最新版本（v'+(r.versionName||r.current)+'）。';
+        $('updateNotes').hidden=true;
+        $('updateNext').hidden=true;
         $('updateDo').hidden=true;
         $('updateBrowser').hidden=true;
         hideProg();
@@ -716,6 +737,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       updText('检查更新失败，可点下面的按钮直接下载');
       if(!silent){
         $('updateInfo').textContent='暂时连不上更新服务器';
+        $('updateNotes').hidden=true;
+        $('updateNext').hidden=true;
         $('updateDo').textContent='直接下载';
         $('updateDo').disabled=false;
         $('updateDo').hidden=false;
@@ -733,6 +756,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     $('updateMask').hidden=true;
     $('updateDo').disabled=false;
     stopPoll();
+  };
+  $('updateNext').onclick=function(){
+    // 读完更新内容后手动确认，才进入下载步骤
+    $('updateNext').hidden=true;
+    $('updateDo').textContent='立即下载';
+    $('updateDo').hidden=false;
+    hideProg();
+    updText('');
   };
   $('updateDo').onclick=function(){
     if(updInfo&&updInfo.apkUrl) doDownload();

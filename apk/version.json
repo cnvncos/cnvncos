@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
-  "apkUrl": "https://cnvn.top/apk/cos-tools-v1.6.apk",
-  "size": 5401961,
-  "notes": "返回键 / 边缘滑动不再直接退出：先关弹窗、再回上一级；首页再按一次退出。笔记页左上角 cos 图标可点回首页"
+  "versionCode": 8,
+  "versionName": "1.7",
+  "apkUrl": "https://cnvn.top/apk/cos-tools-v1.7.apk",
+  "size": 5402168,
+  "notes": "App 内「更新」改为直接用系统浏览器下载安装包，不再在应用内下载；网页端顶栏新增「下载 App」入口（iOS 不显示）"
 }

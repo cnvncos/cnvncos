@@ -1175,17 +1175,25 @@
   // 告诉原生「本页可以撤加载层了」：没这个标记时原生不调 __cosBack，避免网页还没加载完就误判。
   // 注意必须等首屏真正画出来再置位——原来脚本一执行就置 true，那时还没排版，
   // 加载层提前淡出就会露出半成品网页（v1.15）。
-  (function markReadyWhenPainted() {
-    function mark() { global.__cosReady = true; }
-    function afterPaint() {
+  // 「首屏真正画完」由各页主动标记：渲染函数末尾调用 window.__cosMarkReady()。
+  // 只靠 window.load 不够——load 只代表资源加载完，此时页面的下拉、表格可能还是空的（v1.18 修）。
+  global.__cosMarkReady = function () { global.__cosReady = true; };
+  // 没主动标记的页面（如 apk 下载页）用兜底：DOM 静默 450ms 就认为画完，最多等 5 秒。
+  (function markReadyFallback() {
+    var done = false, quiet = null;
+    function fire() { if (done) return; done = true; global.__cosReady = true; }
+    function bump() { if (done) return; clearTimeout(quiet); quiet = setTimeout(fire, 450); }
+    function start() {
       try {
-        requestAnimationFrame(function () { requestAnimationFrame(mark); });
-      } catch (e) { mark(); }
+        new MutationObserver(bump).observe(document.body, { childList: true, subtree: true, characterData: true });
+      } catch (e) { /* 不支持 MutationObserver 就只靠定时兜底 */ }
+      bump();
+      setTimeout(fire, 5000);
     }
     try {
-      if (document.readyState === 'complete') afterPaint();
-      else window.addEventListener('load', afterPaint);
-    } catch (e) { mark(); }
+      if (document.readyState === 'complete') start();
+      else window.addEventListener('load', start);
+    } catch (e) { fire(); }
   })();
   function swipeBackIsMobile() {
     try { if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) return false; } catch (e) { return false; }

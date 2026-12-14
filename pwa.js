@@ -51,6 +51,7 @@
     var p = (location.pathname || '/').replace(/\/+$/, '') || '/';
     if (/^\/calendar(\/|$)/.test(p)) return { id: '/calendar/', name: 'cos日历', kind: 'cal' };
     if (/^\/mua(\/|$)/.test(p)) return { id: '/mua/', name: 'cos地图', kind: 'mua' };
+    if (/^\/note(\/|$)/.test(p)) return { id: '/note/', name: '笔记', kind: 'note' };
     return { id: '/', name: 'cos小工具', kind: 'home' };
   })();
 

@@ -1129,7 +1129,7 @@
     if (!home) {
       // 工具页的「上一级」就是工具集首页。不用 history.back()：back 会同步卸载当前页，
       // 且历史里可能是 about:blank 之类的空白项（旧内嵌 WebView / 测试环境常见）。
-      location.href = '/';
+      if (global.__cosNav) global.__cosNav('/'); else location.href = '/';
       return true;
     }
     if (fromGesture) return false;
@@ -1141,6 +1141,37 @@
   }
   // App 内系统返回键 / 边缘手势由原生 evaluateJavascript 调它（见 MainActivity）。
   global.__cosBack = function () { try { return handleBack(false); } catch (e) { return false; } };
+  // 站内跳转统一先让原生盖上加载层，避免跳转瞬间露出未完成的页面（v1.16）：
+  // WebView 导航时会先清空再渲染，网页自己盖的遮罩会跟着旧 DOM 一起消失，所以必须由原生盖。
+  global.__cosNav = function (url) {
+    var go = function () { location.href = url; };
+    try {
+      if (window.Capacitor && typeof Capacitor.nativePromise === 'function') {
+        var done = false;
+        var once = function () { if (done) return; done = true; go(); };
+        Capacitor.nativePromise('CosLoading', 'showOverlay', {}).then(once).catch(once);
+        setTimeout(once, 500);   // 原生没响应也照常跳，不能把用户卡住
+        return;
+      }
+    } catch (e) { /* 网页端直接跳 */ }
+    go();
+  };
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    if (a.target && a.target !== '_self') return;
+    if (a.hasAttribute('download')) return;
+    var href = a.getAttribute('href') || '';
+    if (!href || href.charAt(0) === '#' || /^javascript:/i.test(href)) return;
+    var abs;
+    try { abs = new URL(href, location.href); } catch (err) { return; }
+    if (abs.origin !== location.origin) return;                                        // 外链不拦
+    if (abs.pathname === location.pathname && abs.search === location.search) return;  // 同页只改 hash
+    e.preventDefault();
+    global.__cosNav(abs.href);
+  }, true);
+
   // 告诉原生「本页可以撤加载层了」：没这个标记时原生不调 __cosBack，避免网页还没加载完就误判。
   // 注意必须等首屏真正画出来再置位——原来脚本一执行就置 true，那时还没排版，
   // 加载层提前淡出就会露出半成品网页（v1.15）。

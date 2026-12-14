@@ -1,7 +1,7 @@
 {
-  "versionCode": 17,
-  "versionName": "1.16",
-  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.16.apk",
-  "size": 5527360,
-  "notes": "切换页面也走加载画面：首页、日历、地图之间跳转时先盖住，新页面完全画好才显示，不再看到未完成的页面\n日历活动标题在手机上也按格子宽度自动调字号，两列过窄会自动变一列，不再只显示一个字"
+  "versionCode": 18,
+  "versionName": "1.17",
+  "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.17.apk",
+  "size": 7615374,
+  "notes": "默认加载画面换成青雀立绘（星穹铁道角色），居中完整显示，系统启动图同步替换\n加载超过 15 秒时出现「点此重启 App」按钮，网络卡住不用再手动杀进程\n切页加载遮罩与日历字号自适应保持上一版效果"
 }

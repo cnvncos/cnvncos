@@ -39,8 +39,9 @@ body{margin:0;background:var(--page-bg);font-family:-apple-system,BlinkMacSystem
 /* 刘海/挖孔机在 App 里顶部留白用 safe-area；普通浏览器 env 为 0，无影响 */
 .wrap{width:1800px;max-width:calc(100% - 24px);margin:0 auto;padding:18px 20px 24px;background:var(--page-bg)}
 .header{padding:0 4px 12px;text-align:center}
-.backhome{display:inline-block;font-size:13px;color:#7a5060;text-decoration:none;margin-bottom:2px}
-.backhome:hover{text-decoration:underline;color:#4a2c3a}
+.homeLogo{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--brand),#f06292);text-decoration:none;-webkit-tap-highlight-color:transparent;margin-bottom:6px}
+.homeLogo .logo{color:#fff;font-size:11px;font-weight:800;letter-spacing:.3px}
+.homeLogo:hover{filter:brightness(1.08)}
 h1{font-size:36px;margin:0;letter-spacing:2px;color:#4a2c3a}
 .sub{font-size:16px;color:#7a5060;margin-top:4px}
 .contact{font-size:12px;color:#5b6675;margin-top:3px}
@@ -341,8 +342,7 @@ html.dark #undoFloatBtn,html.dark #redoFloatBtn{color:#86efac;border-color:#1665
 html.dark body{color:var(--text-main)}
 html.dark .wrap{background:transparent}
 html.dark h1{color:#f1f5f9}
-html.dark .backhome{color:#94a3b8}
-html.dark .backhome:hover{color:#f1f5f9}
+html.dark .homeLogo{background:linear-gradient(135deg,#60a5fa,#93c5fd)}
 html.dark .sub{color:#94a3b8}
 html.dark .contact{color:#a8b3c4}
 html.dark .card{background:var(--card-bg);border-color:#334155;box-shadow:none}
@@ -799,7 +799,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
 <div class="wrap">
   <div class="header">
     <div class="htext">
-      <a class="backhome" href="/" title="返回 cos 工具集首页">← 工具集</a>
+      <a class="homeLogo" href="/" title="返回 cos 小工具首页" aria-label="返回首页"><span class="logo">cos</span></a>
       <h1>画饼日历</h1>
       <div class="sub" id="subTitle">2026.12 — 2027.5</div>
       <div class="contact">如有问题联系作者 cn维恩</div>

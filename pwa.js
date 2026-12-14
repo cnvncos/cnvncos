@@ -328,7 +328,16 @@
       if (items.length) items.push({ sep: true });
       items.push({ id: '__pwa__', label: '加到主屏' });
     }
-    return items;
+    // 去掉重复分隔线和末尾多余的分隔线：某一项缺失时会连出两条，
+    // 菜单里就是一条空横线（2026-12-14 修）
+    var out = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.sep && (!out.length || out[out.length - 1].sep)) continue;
+      out.push(it);
+    }
+    if (out.length && out[out.length - 1].sep) out.pop();
+    return out;
   }
 
   function closeMenu() {

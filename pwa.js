@@ -302,7 +302,7 @@
     var items = [{ id: '__confirm__', label: SETTING_LABEL() }];
     items.push({ sep: true });
     // 加载画面：只给 App 内（存本机、与账号无关，网页端没有意义），v1.13
-    if (isInApp()) items.push({ id: '__loading__', label: '加载画面' });
+    if (isInApp()) items.push({ id: '__loading__', label: '自定义加载画面' });
     if (APP.kind === 'cal') {
       var mb = $('mobileBtn');
       if (mb) items.push({ id: 'mobileBtn', label: mb.textContent || '切换布局' });
@@ -422,7 +422,7 @@
       lpMask.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:18px';
       lpMask.innerHTML =
         '<div style="background:#fff;border-radius:16px;max-width:340px;width:100%;padding:18px 16px 14px;box-shadow:0 12px 40px rgba(0,0,0,.25)">' +
-          '<div style="font-weight:800;font-size:15px;color:#2b2b33;margin-bottom:6px">加载画面</div>' +
+          '<div style="font-weight:800;font-size:15px;color:#2b2b33;margin-bottom:6px">自定义加载画面</div>' +
           '<div style="font-size:12px;color:#8a8a96;line-height:1.65;margin-bottom:10px">启动 App 时显示的图片或视频。只保存在本机，不上传云端、与账号无关。</div>' +
           '<div id="lpState" style="font-size:12px;color:#5d5d6b;background:#f6f4f7;border-radius:10px;padding:9px 11px;margin-bottom:12px">当前：默认 cos 图标</div>' +
           '<button type="button" data-lp="img" style="width:100%;margin-bottom:8px;padding:10px;border:0;border-radius:10px;background:#f2eef4;color:#3b3b46;font-size:13px;font-weight:600">选择图片（不超过 50MB）</button>' +

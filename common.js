@@ -1178,21 +1178,17 @@
   // 「首屏真正画完」由各页主动标记：渲染函数末尾调用 window.__cosMarkReady()。
   // 只靠 window.load 不够——load 只代表资源加载完，此时页面的下拉、表格可能还是空的（v1.18 修）。
   global.__cosMarkReady = function () { global.__cosReady = true; };
-  // 没主动标记的页面（如 apk 下载页）用兜底：DOM 静默 450ms 就认为画完，最多等 3 秒。
-  // v1.19：改成 DOMContentLoaded 就开始计时（原来等 window.load，切页时图片/字体没下完就一直不启动，
-  // 加载遮罩会一直转）。最多等 3 秒，保证任何情况下遮罩都能撤。
+  // 没主动标记的页面用兜底。
+  // v1.21：去掉「DOM 静默 450ms 就撤」「DOMContentLoaded 后 3 秒硬撤」——日历页静默时往往只是
+  // 还在等云端数据，被判成「画完」就会过早露出半成品页面（用户 12-15 反馈「3 秒就进去了、没加载好」）。
+  // 现在只留三档长兜底：DOMContentLoaded 后 8 秒、window.load 后 4 秒、极端 12 秒。
   (function markReadyFallback() {
-    var done = false, quiet = null, started = false;
+    var done = false, started = false;
     function fire() { if (done) return; done = true; global.__cosReady = true; }
-    function bump() { if (done) return; clearTimeout(quiet); quiet = setTimeout(fire, 450); }
     function start() {
       if (started) return;
       started = true;
-      try {
-        new MutationObserver(bump).observe(document.body, { childList: true, subtree: true, characterData: true });
-      } catch (e) { /* 不支持 MutationObserver 就只靠定时兜底 */ }
-      bump();
-      setTimeout(fire, 3000);
+      setTimeout(fire, 8000);
     }
     try {
       if (document.readyState === 'loading') {
@@ -1200,8 +1196,8 @@
       } else {
         start();
       }
-      window.addEventListener('load', start, { once: true });   // 双保险
-      setTimeout(fire, 8000);                                    // 极端兜底：8 秒必撤
+      window.addEventListener('load', function () { setTimeout(fire, 4000); }, { once: true });
+      setTimeout(fire, 12000);
     } catch (e) { fire(); }
   })();
   function swipeBackIsMobile() {

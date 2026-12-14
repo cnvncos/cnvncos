@@ -2320,7 +2320,7 @@ $('entryDel').onclick=function(){ if(editing) delEntry(editing); };
 $('entryNoteBtn').onclick=function(){
   if(!editing||!editing.id) return;
   const label=(editing.name||'标记').slice(0,30);
-  location.href='/note/?ref='+encodeURIComponent('mua_entry:'+editing.id)+'&label='+encodeURIComponent(label);
+  (window.__cosNav||function(u){location.href=u})('/note/?ref='+encodeURIComponent('mua_entry:'+editing.id)+'&label='+encodeURIComponent(label));
 };
 
 // ---------- 计划信息 ----------
@@ -2418,7 +2418,7 @@ async function loadBookings(){
       const nb=d.querySelector('[data-note]');
       if(nb) nb.onclick=function(){
         const label=(String(b.meet_time||'').slice(0,16)+' '+(b.place||b.role_name||'计划')).slice(0,30);
-        location.href='/note/?ref='+encodeURIComponent('mua_booking:'+b.id)+'&label='+encodeURIComponent(label);
+        (window.__cosNav||function(u){location.href=u})('/note/?ref='+encodeURIComponent('mua_booking:'+b.id)+'&label='+encodeURIComponent(label));
       };
       const del=d.querySelector('[data-del]');
       if(del) del.onclick=async function(){

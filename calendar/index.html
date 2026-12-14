@@ -39,10 +39,11 @@ body{margin:0;background:var(--page-bg);font-family:-apple-system,BlinkMacSystem
 /* 刘海/挖孔机在 App 里顶部留白用 safe-area；普通浏览器 env 为 0，无影响 */
 .wrap{width:1800px;max-width:calc(100% - 24px);margin:0 auto;padding:18px 20px 24px;background:var(--page-bg)}
 .header{padding:0 4px 12px;text-align:center}
-.homeLogo{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--brand),#f06292);text-decoration:none;-webkit-tap-highlight-color:transparent;margin-bottom:6px}
+.htitle{display:flex;align-items:center;justify-content:center;gap:12px}
+.homeLogo{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:none;border-radius:9px;background:linear-gradient(135deg,var(--brand),#f06292);text-decoration:none;-webkit-tap-highlight-color:transparent}
 .homeLogo .logo{color:#fff;font-size:11px;font-weight:800;letter-spacing:.3px}
 .homeLogo:hover{filter:brightness(1.08)}
-h1{font-size:36px;margin:0;letter-spacing:2px;color:#4a2c3a}
+h1{font-size:30px;margin:0;letter-spacing:2px;color:#4a2c3a}
 .sub{font-size:16px;color:#7a5060;margin-top:4px}
 .contact{font-size:12px;color:#5b6675;margin-top:3px}
 .tip{font-size:13px;color:#6b7280;margin-top:8px;line-height:1.7;background:#fff;border:1px solid #dfe5ee;border-radius:8px;padding:8px 12px;text-align:left}
@@ -799,8 +800,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
 <div class="wrap">
   <div class="header">
     <div class="htext">
-      <a class="homeLogo" href="/" title="返回 cos 小工具首页" aria-label="返回首页"><span class="logo">cos</span></a>
-      <h1>画饼日历</h1>
+      <div class="htitle"><a class="homeLogo" href="/" title="返回 cos 小工具首页" aria-label="返回首页"><span class="logo">cos</span></a><h1>画饼日历</h1></div>
       <div class="sub" id="subTitle">2026.12 — 2027.5</div>
       <div class="contact">如有问题联系作者 cn维恩</div>
     </div>

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="笔记">
-<script src="/common.js?v=20261216"></script>
+<script src="/common.js?v=20261217"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
 :root{
@@ -191,6 +191,8 @@ input:focus,textarea:focus{border-color:var(--brand2)}
         +'<a href="/apk/" style="display:inline-block;background:#e91e63;color:#fff;text-decoration:none;padding:11px 22px;border-radius:10px;font-size:14px">下载 App</a>'
         +'<div style="margin-top:16px"><a href="/" style="color:#7a5060;font-size:13px">返回首页</a></div></div>';
     }catch(e){}
+    // 提示页已渲染完，通知原生可以撤加载层（v1.21）
+    try{ window.__cosMarkReady&&window.__cosMarkReady(); }catch(e){}
   }
 
   // CosMedia：本地媒体能力（仅 App）。原生插件 CosMedia 用 Capacitor.nativePromise 直接调，
@@ -560,6 +562,8 @@ input:focus,textarea:focus{border-color:var(--brand2)}
     finishBoot();
   }
   refreshUsage();
+  // 首屏列表已渲染，通知原生可以撤加载层（v1.21）
+  try{ window.__cosMarkReady&&window.__cosMarkReady(); }catch(e){}
 })();
 </script>
 </body>

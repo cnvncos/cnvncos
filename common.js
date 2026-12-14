@@ -1088,6 +1088,59 @@
   // 地图主区域 #map 内不触发（那里左右滑是平移地图）；首页本身不跳（已是最外层）。
   const swipeBackHandlers = [];
   function registerSwipeBack(fn) { if (typeof fn === 'function') swipeBackHandlers.push(fn); }
+
+  // 关掉最上层可关的东西：公共账号面板 → PWA 更多设置 → 各页注册的弹窗/抽屉。
+  // 返回 true 表示关掉了一层。
+  function closeTopLayer() {
+    const pm = document.getElementById('paMask');
+    if (pm && !pm.hidden) { pm.hidden = true; return true; }
+    const menu = document.querySelector('.pwa-more:not([hidden])');
+    if (menu) { menu.hidden = true; return true; }
+    for (let i = swipeBackHandlers.length - 1; i >= 0; i--) {
+      try { if (swipeBackHandlers[i]()) return true; } catch (err) { /* 单个回调失败不影响其他层 */ }
+    }
+    return false;
+  }
+
+  // 轻提示（首页「再按一次退出」用；内联样式，不依赖各页 CSS）
+  let backTipEl = null, backTipTimer = 0;
+  function showBackTip(text) {
+    if (!backTipEl) {
+      backTipEl = document.createElement('div');
+      backTipEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' +
+        'bottom:calc(env(safe-area-inset-bottom,0px) + 72px);background:rgba(0,0,0,.78);color:#fff;' +
+        'font-size:13px;padding:8px 16px;border-radius:999px;z-index:99999;pointer-events:none;' +
+        'transition:opacity .2s;opacity:0';
+      document.body.appendChild(backTipEl);
+    }
+    backTipEl.textContent = text;
+    backTipEl.style.opacity = '1';
+    clearTimeout(backTipTimer);
+    backTipTimer = setTimeout(function () { backTipEl.style.opacity = '0'; }, 1600);
+  }
+
+  // 统一的「返回」：关弹窗 → 回上一级页面 → 首页再按一次退出。
+  // 返回值 true = 已消费（原生不退出）；false = 已到首页没有可退的（原生退出 App）。
+  // fromGesture=true 表示来源是网页内左右滑：首页滑动不做任何事、也不弹退出提示。
+  let lastBackAt = 0;
+  function handleBack(fromGesture) {
+    if (closeTopLayer()) return true;
+    const home = location.pathname === '/' || location.pathname === '/index.html';
+    if (!home) {
+      // 工具页的「上一级」就是工具集首页。不用 history.back()：back 会同步卸载当前页，
+      // 且历史里可能是 about:blank 之类的空白项（旧内嵌 WebView / 测试环境常见）。
+      location.href = '/';
+      return true;
+    }
+    if (fromGesture) return false;
+    const now = Date.now();
+    if (now - lastBackAt < 2000) return false;   // 2 秒内第二次返回 → 交给原生退出
+    lastBackAt = now;
+    showBackTip('再按一次退出');
+    return true;
+  }
+  // App 内系统返回键 / 边缘手势由原生 evaluateJavascript 调它（见 MainActivity）。
+  global.__cosBack = function () { try { return handleBack(false); } catch (e) { return false; } };
   function swipeBackIsMobile() {
     try { if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) return false; } catch (e) { return false; }
     return screen.width < 700;
@@ -1114,18 +1167,7 @@
       if (!horiz || !e.changedTouches || !e.changedTouches.length) return;
       const dx = e.changedTouches[0].clientX - sx;
       if (Math.abs(dx) <= TH) return; // 左右都算
-      // 1) 公共账号面板（最上层）
-      const pm = document.getElementById('paMask');
-      if (pm && !pm.hidden) { pm.hidden = true; return; }
-      // 2) 公共 PWA「更多设置」菜单
-      const menu = document.querySelector('.pwa-more:not([hidden])');
-      if (menu) { menu.hidden = true; return; }
-      // 3) 各页回调，后注册的先问（页面内层弹窗优先）
-      for (let i = swipeBackHandlers.length - 1; i >= 0; i--) {
-        try { if (swipeBackHandlers[i]()) return; } catch (err) { /* 单个回调失败不影响其他层 */ }
-      }
-      // 4) 都没关掉：若当前页声明需要回工具集首页则跳转
-      if (global.Cal && global.Cal.swipeBackHome && location.pathname !== '/') location.href = '/';
+      handleBack(true);               // 与 App 内返回键共用同一套逐层返回
     }, { passive: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSwipeBack);
@@ -1157,6 +1199,6 @@
     isLocked: isLocked, lockNow: lockNow, unlockNow: unlockNow,
     openAccount: openAccount,
     getTheme: getTheme, setTheme: setTheme,
-    registerSwipeBack: registerSwipeBack, swipeBackHome: false
+    registerSwipeBack: registerSwipeBack, handleBack: handleBack, swipeBackHome: false
   };
 })(window);

@@ -326,6 +326,7 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
           <div class="histbar">
             <button class="btn histbtn" id="undoBtn" disabled title="撤回上一步操作">↩ 撤回</button>
             <button class="btn histbtn" id="redoBtn" disabled title="恢复刚撤回的操作">↪ 恢复</button>
+            <button class="btn histbtn" id="bkBtn" type="button" title="云端每日备份：查看最近 7 天并恢复">备份</button>
             <span class="grow"></span>
             <label class="mapchk" title="在地图上显示/隐藏标记名称"><input type="checkbox" id="nameChk" checked> 名称</label>
             <label class="mapchk" title="在地图上显示/隐藏标记（关闭后点、名字都不显示）"><input type="checkbox" id="markChk" checked> 标记</label>
@@ -496,6 +497,22 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
     <div class="mfoot">
       <button class="btn" id="noteCancel">取消</button>
       <button class="btn primary" id="noteSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 云端每日备份（2026-12-14 新增）-->
+<div class="mask" id="bkMask" hidden>
+  <div class="modal" style="max-width:460px">
+    <h3>云端备份</h3>
+    <p style="font-size:12px;color:var(--sub);margin:0 0 10px;line-height:1.7">
+      每天第一次打开地图时自动存一份快照，保留最近 7 天。恢复会用当天快照整份覆盖现在的标记、计划、星标与种类；恢复前会先把现状另存一份。
+    </p>
+    <div id="bkList"><div class="empty">加载中…</div></div>
+    <div class="msg" id="bkMsg"></div>
+    <div class="mfoot">
+      <button class="btn" id="bkBackupNow" type="button">立即备份</button>
+      <button class="btn primary" id="bkClose" type="button">关闭</button>
     </div>
   </div>
 </div>
@@ -1428,6 +1445,115 @@ async function api(action,x){
   throw new Error('未知操作');
 }
 function msg(id,t,ok){ const e=$(id); e.textContent=t||''; e.className='msg'+(ok?' ok':''); }
+
+// ---------- 云端每日备份（2026-12-14 新增）----------
+// 表结构见项目根「妆娘地图_备份表SQL.sql」：mua_backups 每人每天一份 JSON 快照，保留 7 天。
+// 和日历的 backups 表完全独立，互不影响。
+const BK_TABLE='mua_backups', BK_KEEP=7;
+function bkDay(d){
+  const t=d||new Date(), p=function(n){ return String(n).padStart(2,'0'); };
+  return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate());
+}
+async function bkSnapshot(){
+  const uid=myUid(); if(!uid) throw new Error('未登录');
+  const r=await Promise.all([
+    req('mua_entries?select=*&user_id=eq.'+enc(uid)),
+    req('mua_bookings?select=*&user_id=eq.'+enc(uid)),
+    req('mua_stars?select=entry_id&user_id=eq.'+enc(uid)),
+    req('mua_kinds?select=id,name,color,sort&user_id=eq.'+enc(uid))
+  ]);
+  return {v:1, at:new Date().toISOString(),
+    entries:r[0]||[], bookings:r[1]||[],
+    stars:(r[2]||[]).map(function(x){ return x.entry_id; }),
+    kinds:r[3]||[]};
+}
+async function bkSave(){
+  const uid=myUid(); if(!uid) return false;
+  await req(BK_TABLE+'?on_conflict=user_id,day',{ method:'POST',
+    prefer:'resolution=merge-duplicates,return=minimal',
+    body:{ user_id:uid, day:bkDay(), data:await bkSnapshot() } });
+  // 只留最近 7 天（含今天）
+  try{
+    await req(BK_TABLE+'?user_id=eq.'+enc(uid)+'&day=lt.'+enc(bkDay(new Date(Date.now()-(BK_KEEP-1)*86400000))),
+      { method:'DELETE' });
+  }catch(_){}
+  return true;
+}
+// 每天第一次进地图静默备一份；失败不打扰（多半是建表 SQL 还没执行）
+async function ensureMuaDailyBackup(){
+  try{
+    if(!Cal.loggedIn()||!myUid()) return;
+    const uid=myUid();
+    const has=await req(BK_TABLE+'?select=day&user_id=eq.'+enc(uid)+'&day=eq.'+enc(bkDay()));
+    if(has&&has.length) return;
+    await bkSave();
+  }catch(_){}
+}
+function bkErrText(e){
+  const m=String(e&&e.message||'');
+  if(/mua_backups|does not exist|relation|404/i.test(m)) return '备份表还没建好：请先在 Supabase 执行「妆娘地图_备份表SQL.sql」';
+  return '读取失败：'+(Cal.friendly?Cal.friendly(e):m);
+}
+async function openBackup(){
+  try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(_){}   // 全屏时弹窗会被盖住
+  $('bkMask').hidden=false;
+  const box=$('bkList'); box.innerHTML='<div class="empty">加载中…</div>';
+  $('bkMsg').textContent='';
+  try{
+    const rows=await req(BK_TABLE+'?select=day,created_at,data&user_id=eq.'+enc(myUid())+'&order=day.desc&limit=7');
+    if(!(rows||[]).length){
+      box.innerHTML='<div class="empty">还没有备份。点「立即备份」存一份现在的数据。</div>';
+      return;
+    }
+    box.innerHTML=rows.map(function(r){
+      const d=r.data||{};
+      const n=(d.entries||[]).length+' 个标记 · '+(d.bookings||[]).length+' 条计划 · '+(d.stars||[]).length+' 个星标';
+      return '<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px">'
+        +'<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">'+esc(r.day)+'</div>'
+        +'<div style="font-size:11px;color:var(--sub)">'+esc(n)+'</div></div>'
+        +'<button class="btn sm" type="button" data-restore="'+esc(r.day)+'">恢复</button></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-restore]'),function(b){
+      b.onclick=function(){
+        const day=b.getAttribute('data-restore');
+        restoreBackup(rows.find(function(x){ return x.day===day; }));
+      };
+    });
+  }catch(e){ box.innerHTML='<div class="empty">'+esc(bkErrText(e))+'</div>'; }
+}
+async function restoreBackup(row){
+  if(!row) return;
+  const d=row.data||{}, uid=myUid();
+  if(!confirm('用 '+row.day+' 的备份覆盖现在的全部数据？\n覆盖范围：标记、计划、星标、种类。\n恢复前会先把现在这份自动存为今天的备份。')) return;
+  $('bkMsg').textContent='正在恢复…';
+  try{
+    await bkSave();   // 先把现状存一份，点错还能回来
+    await req('mua_bookings?user_id=eq.'+enc(uid),{method:'DELETE'});
+    await req('mua_stars?user_id=eq.'+enc(uid),{method:'DELETE'});
+    await req('mua_kinds?user_id=eq.'+enc(uid),{method:'DELETE'});
+    await req('mua_entries?user_id=eq.'+enc(uid),{method:'DELETE'});
+    const put=async function(path,arr){ if(arr&&arr.length) await req(path,{method:'POST',prefer:'return=minimal',body:arr}); };
+    await put('mua_kinds',(d.kinds||[]).map(function(k){ return {id:k.id,user_id:uid,name:k.name,color:k.color,sort:k.sort}; }));
+    await put('mua_entries',(d.entries||[]).map(function(e){ return Object.assign({},e,{user_id:uid}); }));
+    await put('mua_bookings',(d.bookings||[]).map(function(b){ return Object.assign({},b,{user_id:uid}); }));
+    await put('mua_stars',(d.stars||[]).map(function(id){ return {user_id:uid,entry_id:id}; }));
+    planMap=null;
+    await refreshAll();
+    $('bkMsg').textContent='已恢复到 '+row.day;
+    openBackup();
+  }catch(e){
+    $('bkMsg').textContent='恢复失败：'+(Cal.friendly?Cal.friendly(e):(e&&e.message||''));
+  }
+}
+$('bkBtn').onclick=openBackup;
+$('bkClose').onclick=function(){ $('bkMask').hidden=true; };
+$('bkMask').addEventListener('click',function(e){ if(e.target===this) this.hidden=true; });
+$('bkBackupNow').onclick=async function(){
+  const b=this; b.disabled=true; $('bkMsg').textContent='正在备份…';
+  try{ await bkSave(); $('bkMsg').textContent='已备份今天的快照'; openBackup(); }
+  catch(e){ $('bkMsg').textContent='备份失败：'+(Cal.friendly?Cal.friendly(e):(e&&e.message||'')); }
+  finally{ b.disabled=false; }
+};
 // 通用超时包装：网差时不让辅助请求（管理员判定等）无限挂住整个 init
 function withTimeout(p,ms,fallback){
   return new Promise(function(res){
@@ -1471,6 +1597,7 @@ async function init(){
   new MutationObserver(applyMapTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   // 不再自动退出；隐私保护用账号面板里的「本机锁」
   if(window.CalSync) setTimeout(function(){ CalSync.ensureDailyBackup({}); }, 2500);
+  setTimeout(ensureMuaDailyBackup, 4000);   // 地图自己的每日快照（建表 SQL 见项目根 妆娘地图_备份表SQL.sql）
 }
 // —— 公共账号面板（与首页、日历同一套）——
 async function refreshAll(){
@@ -2535,6 +2662,7 @@ if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   if(shown('entryMask')) return closeMask('entryMask');
   if(shown('kindMgrMask')) return closeMask('kindMgrMask');
   if(shown('kindPickMask')) return closeMask('kindPickMask');
+  if(shown('bkMask')) return closeMask('bkMask');
   if(shown('placePanel')){ $('placePanel').hidden=true; $('placePanel').innerHTML=''; return true; }
   if(document.querySelector('#entryList .entrymenu:not([hidden])')){ closeMenus(); return true; }
   if(document.body.classList.contains('sideOpen')){ document.body.classList.remove('sideOpen'); return true; }

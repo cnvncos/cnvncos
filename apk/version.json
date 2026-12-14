@@ -1,7 +1,7 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7",
-  "apkUrl": "https://cnvn.top/apk/cos-tools-v1.7.apk",
-  "size": 5402168,
-  "notes": "App 内「更新」改为直接用系统浏览器下载安装包，不再在应用内下载；网页端顶栏新增「下载 App」入口（iOS 不显示）"
+  "versionCode": 9,
+  "versionName": "1.8",
+  "apkUrl": "https://cnvn.top/apk/cos-tools-v1.8.apk",
+  "size": 5402230,
+  "notes": "修复上一版「去下载」点了没反应：改回 App 内下载并显示进度条，下载完自动调起安装；新增「用浏览器下载」备用入口"
 }

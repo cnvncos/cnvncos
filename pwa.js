@@ -301,6 +301,8 @@
     // 全站设置项：三页都有（桌面也显示），顺序固定在最前
     var items = [{ id: '__confirm__', label: SETTING_LABEL() }];
     items.push({ sep: true });
+    // 加载画面：只给 App 内（存本机、与账号无关，网页端没有意义），v1.13
+    if (isInApp()) items.push({ id: '__loading__', label: '加载画面' });
     if (APP.kind === 'cal') {
       var mb = $('mobileBtn');
       if (mb) items.push({ id: 'mobileBtn', label: mb.textContent || '切换布局' });
@@ -340,6 +342,101 @@
     return out;
   }
 
+  /* ── 加载画面（v1.13，仅 App 内）：自定义启动图片/视频，只存 App 私有目录 ── */
+  var lpMask = null;
+  function closeLoadingPicker() { if (lpMask) lpMask.hidden = true; }
+  function refreshLoadingState() {
+    var el = document.getElementById('lpState');
+    if (!el) return;
+    el.textContent = '当前：读取中…';
+    try {
+      Capacitor.nativePromise('CosLoading', 'get', {}).then(function (r) {
+        var t = (r && r.type) || 'none';
+        el.textContent = '当前：' + (t === 'video' ? '自定义视频' : (t === 'image' ? '自定义图片' : '默认 cos 图标'));
+      }).catch(function () { el.textContent = '当前：默认 cos 图标'; });
+    } catch (e) { el.textContent = '当前：默认 cos 图标'; }
+  }
+  function pickLoadingMedia(isVideo) {
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = isVideo ? 'video/*' : 'image/*';
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      document.body.removeChild(inp);
+      if (!f) return;
+      var limit = isVideo ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+      if (f.size > limit) { toast(isVideo ? '视频不能超过 20MB' : '图片不能超过 5MB'); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var s = String(fr.result || '');
+        var i = s.indexOf(',');
+        var b64 = i >= 0 ? s.slice(i + 1) : s;
+        toast('正在保存…');
+        Capacitor.nativePromise('CosLoading', 'setMedia', {
+          data: b64,
+          mime: f.type || (isVideo ? 'video/mp4' : 'image/jpeg')
+        }).then(function () {
+          toast('已保存，下次打开 App 生效', 3000);
+          refreshLoadingState();
+        }).catch(function (e) {
+          toast((e && (e.message || e.error)) || '保存失败', 3000);
+        });
+      };
+      fr.onerror = function () { toast('读取文件失败'); };
+      fr.readAsDataURL(f);
+    };
+    inp.click();
+  }
+  function openLoadingPicker() {
+    if (!isInApp()) return;
+    if (!lpMask) {
+      lpMask = document.createElement('div');
+      lpMask.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:18px';
+      lpMask.innerHTML =
+        '<div style="background:#fff;border-radius:16px;max-width:340px;width:100%;padding:18px 16px 14px;box-shadow:0 12px 40px rgba(0,0,0,.25)">' +
+          '<div style="font-weight:800;font-size:15px;color:#2b2b33;margin-bottom:6px">加载画面</div>' +
+          '<div style="font-size:12px;color:#8a8a96;line-height:1.65;margin-bottom:10px">启动 App 时显示的图片或视频。只保存在本机，不上传云端、与账号无关。</div>' +
+          '<div id="lpState" style="font-size:12px;color:#5d5d6b;background:#f6f4f7;border-radius:10px;padding:9px 11px;margin-bottom:12px">当前：默认 cos 图标</div>' +
+          '<button type="button" data-lp="img" style="width:100%;margin-bottom:8px;padding:10px;border:0;border-radius:10px;background:#f2eef4;color:#3b3b46;font-size:13px;font-weight:600">选择图片（不超过 5MB）</button>' +
+          '<button type="button" data-lp="vid" style="width:100%;margin-bottom:8px;padding:10px;border:0;border-radius:10px;background:#f2eef4;color:#3b3b46;font-size:13px;font-weight:600">选择视频（不超过 20MB）</button>' +
+          '<button type="button" data-lp="reset" style="width:100%;margin-bottom:8px;padding:10px;border:0;border-radius:10px;background:#f2eef4;color:#3b3b46;font-size:13px;font-weight:600">恢复默认（cos 图标）</button>' +
+          '<button type="button" data-lp="close" style="width:100%;padding:10px;border:0;border-radius:10px;background:#e0356b;color:#fff;font-size:13px;font-weight:700">关闭</button>' +
+          '<div style="font-size:11px;color:#b0aeb8;margin-top:10px;text-align:center">选择后下次打开 App 生效</div>' +
+        '</div>';
+      document.body.appendChild(lpMask);
+      lpMask.addEventListener('click', function (e) {
+        if (e.target === lpMask) { closeLoadingPicker(); return; }
+        var b = e.target && e.target.getAttribute ? e.target.getAttribute('data-lp') : null;
+        if (!b) return;
+        if (b === 'close') { closeLoadingPicker(); return; }
+        if (b === 'img') { pickLoadingMedia(false); return; }
+        if (b === 'vid') { pickLoadingMedia(true); return; }
+        if (b === 'reset') {
+          Capacitor.nativePromise('CosLoading', 'clear', {}).then(function () {
+            toast('已恢复默认加载画面', 3000);
+            refreshLoadingState();
+          }).catch(function () { toast('操作失败', 3000); });
+        }
+      });
+    }
+    lpMask.hidden = false;
+    refreshLoadingState();
+  }
+
+  // 返回键 / 边缘滑动时先关加载画面弹窗（注册到公共层，后注册优先）
+  setTimeout(function () {
+    try {
+      if (window.Cal && typeof Cal.registerSwipeBack === 'function') {
+        Cal.registerSwipeBack(function () {
+          if (lpMask && !lpMask.hidden) { closeLoadingPicker(); return true; }
+          return false;
+        });
+      }
+    } catch (e) { /* 公共层没就绪就算了，点遮罩也能关 */ }
+  }, 0);
+
   function closeMenu() {
     if (menuEl) menuEl.hidden = true;
   }
@@ -377,6 +474,7 @@
           toast(confirmDeleteOn() ? '已开启二次确认（删除前先问一句）' : '已关闭二次确认（点一下直接删，可撤回）');
           return;
         }
+        if (target === '__loading__') { openLoadingPicker(); return; }
         var orig = $(target);
         if (orig) orig.click();
       });

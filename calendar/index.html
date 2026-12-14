@@ -1000,6 +1000,7 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
   </div>
   <div class="ep-err" id="deErr"></div>
   <div class="qa-actions">
+    <button class="tbtn" type="button" id="deNoteBtn" title="给这条计划写笔记，并自动关联">写笔记</button>
     <button class="tbtn qa-del" type="button" id="deDel" title="删除这条活动；删除后可用「撤回上一步」恢复">删除活动</button>
     <button class="tbtn" type="button" id="deCancel">取消</button>
     <button class="tbtn qa-ok" type="button" id="deOK">确定</button>
@@ -2335,6 +2336,12 @@ function normalize(s){
   }
   delete s.pending; delete s.deletedSpan;
   migrateMovedGid(s);
+  // 笔记关联锚点：给每条计划补一个永久 rid（老数据加载时一次性补齐，之后固定不变）。
+  // 不用 id 字段是因为部分待定项 id 为空；rid 独立，互不干扰现有数据。
+  (function ensureRids(){
+    if(Array.isArray(s.items)) s.items.forEach(function(it){ if(!it.rid) it.rid=newId(); });
+    Object.keys(s.moved||{}).forEach(function(dk){ (s.moved[dk]||[]).forEach(function(it){ if(!it.rid) it.rid=newId(); }); });
+  })();
   return s;
 }
 // 旧存档兼容：多天活动没有组标识，按「同文本 + 同颜色 + 同跨度 + 日期连续」补齐
@@ -4004,6 +4011,26 @@ document.getElementById("deDel").addEventListener("click",()=>{
   if(!askDelete("确定删除这个活动？删除后可用「撤回上一步」恢复。")) return;
   const c=deCtx;
   pushHistory(); evRemoveSource(c); save(); render(); closeDoneEdit();
+});
+// 给当前活动写笔记：拿永久 rid（没有就现场补并存档），跳笔记页自动关联。
+document.getElementById("deNoteBtn").addEventListener("click",()=>{
+  if(!deCtx) return;
+  const name=(document.getElementById("deName").value||"计划").trim();
+  let rid="";
+  if(deCtx.src==="pend"){
+    const it=state.items[deCtx.idx];
+    if(it){ if(!it.rid) it.rid=newId(); rid=it.rid; save(); }
+  }else{
+    const g=findDoneGroup(deCtx.key);
+    if(g&&g.ids&&g.ids.length){
+      Object.keys(state.moved).forEach(dk=>{
+        (state.moved[dk]||[]).forEach(it=>{ if(g.ids.indexOf(it.id)>=0&&!rid){ if(!it.rid) it.rid=newId(); rid=it.rid; } });
+      });
+      if(rid) save();
+    }
+  }
+  const u="/note/?ref="+encodeURIComponent("calendar:"+(rid||newId()))+"&label="+encodeURIComponent(name.slice(0,30));
+  location.href=u;
 });
 document.getElementById("doneEdit").addEventListener("click",e=>{
   const mb=e.target.closest("[data-ev-mode]");

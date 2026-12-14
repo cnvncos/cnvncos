@@ -3,5 +3,5 @@
   "versionName": "1.10",
   "apkUrl": "https://mlscnlvzzwqbrnulgchr.supabase.co/storage/v1/object/public/apk/cos-tools-v1.10.apk",
   "size": 5403065,
-  "notes": "修复 App 冷启动黑屏：启动图改走 AndroidX SplashScreen + 浅色正式主题，等待期间显示品牌启动图而非纯黑（等待时长仍取决于网络，根治需换 CDN 或内嵌网页）；四页左上角统一 cos logo，点 logo 回首页，去掉日历/地图的文字返回按钮"
+  "notes": "修复 App 冷启动黑屏：启动图改走 AndroidX SplashScreen + 浅色正式主题，等待期显示品牌启动图而非纯黑（等待时长仍取决于网络，根治需换 CDN 或内嵌网页）\n四页左上角统一 cos logo，点 logo 回首页，去掉日历/地图的文字返回按钮\n更新界面改为先逐条展示本次更新内容，读完再决定是否下载"
 }

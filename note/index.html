@@ -356,7 +356,7 @@ input:focus,textarea:focus{border-color:var(--brand2)}
     }catch(e){ box.innerHTML='<div class="empty">读取失败：'+esc(e&&e.message||'')+'</div>'; return; }
     if(!items.length){ box.innerHTML='<div class="empty">还没有可关联的对象</div>'; return; }
     box.innerHTML=items.map(function(it,i){
-      return '<div class="opt-row" data-i="'+i+'"><span class="k">'+esc(it.type)+'</span><span>'+esc(it.label)+'</span></div>';
+      return '<div class="opt-row" data-i="'+i+'"><span>'+esc(it.label)+'</span></div>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('.opt-row'),function(el){
       el.onclick=function(){

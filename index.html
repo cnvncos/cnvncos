@@ -651,7 +651,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   }
   // 交给系统浏览器（新包走原生 openUrl）；老包没有该方法时调用不会返回，超时后跳 /apk/
   function openDownload(url){
-    function toPage(){ try{ location.href=APK_PAGE; }catch(e){} }
+    function toPage(){ try{ (window.__cosNav||function(u){location.href=u})(APK_PAGE); }catch(e){} }
     if(!url || !window.Capacitor || typeof Capacitor.nativePromise !== 'function') return toPage();
     nativeCall('openUrl',{url:url},2500).then(function(r){
       if(!r || !r.ok) toPage();
@@ -766,7 +766,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   }
   $('updateBtn').onclick=function(){
     if(inApp){ $('updateMask').hidden=false; updText(''); checkUpdate(false); }
-    else{ location.href=APK_PAGE; }
+    else{ (window.__cosNav||function(u){location.href=u})(APK_PAGE); }
   };
   $('updateClose').onclick=function(){
     $('updateMask').hidden=true;

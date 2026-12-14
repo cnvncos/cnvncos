@@ -16,11 +16,13 @@
  *        （沿用原互斥）、导出/导入/清空(红)。
  *   手机端日历：省掉一列/二列、隐藏日历/清单（手机版固定单列 + 抽屉清单，
  *        那两组按钮本来就被 CSS 隐藏，放菜单里点了也没效果）。
- *   首页 / 地图：除全站开关外只有手机端「加到主屏」（桌面不给）。
+ *   首页 / 地图：除全站开关外只有手机端「加到主屏」（桌面与 App 内都不给）。
  *
  * ── 主屏入口显示条件 ──
  *   只在「手机设备 + 手机版布局」给入口：桌面浏览器打开（非触屏）不给，
  *   日历手动切到电脑布局也不给（用户 2026-12-05 拍板）。
+ *   App 内（Capacitor WebView，Capacitor.isNativePlatform()）一律不给
+ *   （用户 2026-12-14 拍板）：App 本身就是装好的，再加主屏没意义。
  *   设备判定沿用日历 detectDeviceClass 口径：触屏 + screen.width<700；
  *   非触屏一律电脑，窗口拉窄不误判。
  *
@@ -71,8 +73,15 @@
     var sw = (screen && screen.width) || window.innerWidth || 0;
     return sw < 700;
   }
-  /* 主屏入口只在手机设备给；日历还要求是手机版布局（手动切电脑版就收起） */
+  /* 是否运行在 cos小工具 App 内（Capacitor WebView 壳）：App 本身就是装好的，不需要「加到主屏」 */
+  function isInApp() {
+    try {
+      return !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
+    } catch (e) { return false; }
+  }
+  /* 主屏入口只在手机设备给；日历还要求是手机版布局（手动切电脑版就收起）；App 内一律不给 */
   function showHomeEntry() {
+    if (isInApp()) return false;
     if (!isPhoneDevice()) return false;
     if (APP.kind === 'cal' && !document.body.classList.contains('mobile')) return false;
     return true;

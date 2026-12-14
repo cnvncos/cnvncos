@@ -175,8 +175,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       <div class="prog-bar"><i id="updateProgFill"></i></div>
       <div class="prog-txt" id="updateProgTxt"></div>
     </div>
-    <button class="btn primary" id="updateNext" style="width:100%" hidden>继续更新</button>
-    <button class="btn primary" id="updateDo" style="width:100%;margin-top:8px" hidden>立即下载</button>
+    <button class="btn primary" id="updateDo" style="width:100%" hidden>立即更新</button>
     <button class="btn" id="updateBrowser" style="width:100%;margin-top:8px" hidden>用浏览器下载</button>
     <div style="text-align:center;margin-top:10px"><button class="link" id="updateClose">关闭</button></div>
   </div>
@@ -713,11 +712,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       var r=await nativeCall('check',{},8000);
       updInfo=r;
       if(r.hasUpdate){
-        $('updateInfo').textContent='发现新版本 v'+(r.versionName||r.remote)+'，当前 v'+(r.current||'?')+'。请先阅读本次更新内容';
+        $('updateInfo').textContent='发现新版本 v'+(r.versionName||r.remote)+'，当前 v'+(r.current||'?')+'。';
         renderNotes(r.notes||'');
-        // 先只给「继续更新」，读完再点它才出现「立即下载」，避免误触
-        $('updateNext').hidden=false;
-        $('updateDo').hidden=true;
+        // 一步到位：看完更新内容直接点「立即更新」开始下载（2026-12-14 按用户要求去掉「继续更新」中间步骤）
+        $('updateDo').textContent='立即更新';
+        $('updateDo').disabled=false;
+        $('updateDo').hidden=false;
         $('updateBrowser').hidden=true;
         hideProg();
         updText('');
@@ -725,7 +725,6 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       }else{
         $('updateInfo').textContent='已是最新版本（v'+(r.versionName||r.current)+'）。';
         $('updateNotes').hidden=true;
-        $('updateNext').hidden=true;
         $('updateDo').hidden=true;
         $('updateBrowser').hidden=true;
         hideProg();
@@ -738,7 +737,6 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       if(!silent){
         $('updateInfo').textContent='暂时连不上更新服务器';
         $('updateNotes').hidden=true;
-        $('updateNext').hidden=true;
         $('updateDo').textContent='直接下载';
         $('updateDo').disabled=false;
         $('updateDo').hidden=false;
@@ -756,14 +754,6 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     $('updateMask').hidden=true;
     $('updateDo').disabled=false;
     stopPoll();
-  };
-  $('updateNext').onclick=function(){
-    // 读完更新内容后手动确认，才进入下载步骤
-    $('updateNext').hidden=true;
-    $('updateDo').textContent='立即下载';
-    $('updateDo').hidden=false;
-    hideProg();
-    updText('');
   };
   $('updateDo').onclick=function(){
     if(updInfo&&updInfo.apkUrl) doDownload();

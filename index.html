@@ -666,7 +666,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     if(!window.Capacitor || typeof Capacitor.nativePromise !== 'function') return openDownload(url);
     var btn=$('updateDo');
     updBusy=true;
-    btn.disabled=true;
+    // 下载中按钮改成「取消更新」并保持可点（v1.14）：点了会停下载并删掉半截安装包
+    btn.textContent='取消更新';
+    btn.disabled=false;
     updText('');
     updSettled=false;
     setProg(-1,'正在连接…');
@@ -697,12 +699,28 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
         setProg(100,'下载完成，正在调起安装…');
       }
     }catch(e){
+      var msg=(e&&e.message)||'';
       hideProg();
-      updText('下载失败：'+((e&&e.message)||'未知错误'));
-      showPageBtn('打开下载页');
+      if(msg.indexOf('已取消')>=0) updText('已取消更新，安装包已删除');
+      else { updText('下载失败：'+(msg||'未知错误')); showPageBtn('打开下载页'); }
     }finally{
-      updSettled=true; stopPoll(); updBusy=false; btn.disabled=false;
+      updSettled=true; stopPoll(); updBusy=false;
+      btn.textContent='立即更新'; btn.disabled=false;
     }
+  }
+
+  // 取消下载：通知原生置取消标志（下载线程下一块就停并删半截包），界面立即复位
+  function cancelUpdate(){
+    var btn=$('updateDo');
+    updText('正在取消…');
+    btn.disabled=true;
+    try{ nativeCall('cancel',{},3000).catch(function(){}); }catch(e){}
+    setTimeout(function(){
+      updSettled=true; stopPoll(); updBusy=false;
+      hideProg();
+      updText('已取消更新，安装包已删除');
+      btn.textContent='立即更新'; btn.disabled=false;
+    },300);
   }
 
   async function checkUpdate(silent){
@@ -756,6 +774,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     stopPoll();
   };
   $('updateDo').onclick=function(){
+    if(updBusy){ cancelUpdate(); return; }   // 下载中：同一个按钮变成「取消更新」
     if(updInfo&&updInfo.apkUrl) doDownload();
     else openDownload('');
   };

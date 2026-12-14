@@ -508,11 +508,19 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     }catch(e){ return null; }
   }
   let toolAccessRetried=false;
+  // 是否跑在 App 套壳里（Capacitor 原生环境）。网页端与 App 端功能有差异，统一从这里判断。
+  function isApp(){ return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }
   async function applyToolAccess(){
     const adminView=!!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive());
     // 工具 → 卡片 id / 入口 href 的映射；新增工具在这里加一行即可
     const MAP={calendar:{card:'calTool',href:'/calendar/'},mua:{card:'muaTool',href:'/mua/'},note:{card:'noteTool',href:'/note/'}};
-    const ids=Object.keys(MAP);
+    // 笔记只在 App 内开放（2026-12-14）：网页端连卡片都不参与判定，并抹掉入口，
+    // 避免用户从别的路径点到 /note/ 看到空页
+    if(!isApp()){
+      const nt=$(MAP.note.card);
+      if(nt){ nt.hidden=true; nt.removeAttribute('href'); const lk=nt.querySelector('.lock'); if(lk) lk.remove(); }
+    }
+    const ids=Object.keys(MAP).filter(function(id){ return id!=='note' || isApp(); });
     const pubs=await Promise.all(ids.map(toolIsPublic));   // 并行问，别串行等网络
     let shown=0, failed=false;
     for (let i=0;i<ids.length;i++){
@@ -574,7 +582,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   // 调用不返回、降级分支等不到触发，界面会卡死在「正在打开浏览器下载…」。
   // v1.8 改回 App 内下载（老包自带的 downloadAndInstall）+ 进度条轮询，
   // 并对 openUrl 加超时兜底，任何情况下都能落到「打开下载页」。
-  var inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  var inApp = isApp();
   // iOS 装不了 APK，网页端不给下载入口（iPadOS 13+ 的 UA 会伪装成 Mac，需单独判断）
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -597,6 +605,26 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     if($('updateProgFill')) $('updateProgFill').style.width='0';
     if($('updateProgTxt')) $('updateProgTxt').textContent='';
   }
+  // 原生调用统一入口，统一带超时（2026-12-14）：
+  // 老版本 App 里没有对应原生方法时，nativePromise 可能既不 resolve 也不 reject，
+  // 界面就永久卡在「正在连接…」；这里超时后走 reject，由调用方降级。
+  // ms<=0 表示不设超时（下载本身耗时不可控）。
+  function nativeCall(method, params, ms){
+    return new Promise(function(resolve, reject){
+      var done=false, tid=0;
+      function fin(ok, v){
+        if(done) return; done=true;
+        if(tid) clearTimeout(tid);
+        if(ok) resolve(v); else reject(v);
+      }
+      if(ms>0) tid=setTimeout(function(){ fin(false, new Error('原生调用超时')); }, ms);
+      try{
+        var p=Capacitor.nativePromise('CosUpdate', method, params||{});
+        if(!p || typeof p.then!=='function'){ fin(false, new Error('当前版本不支持该操作')); return; }
+        p.then(function(r){ fin(true,r); }).catch(function(e){ fin(false,e); });
+      }catch(e){ fin(false,e); }
+    });
+  }
   function stopPoll(){ if(updPoll){ clearInterval(updPoll); updPoll=null; } }
   function showPageBtn(label){
     var b=$('updateBrowser');
@@ -604,25 +632,23 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     b.textContent=label||'打开下载页';
     b.hidden=false;
   }
-  // 交给系统浏览器（新包走原生 openUrl）；老包没有该方法时调用可能不返回，2.5 秒兜底跳 /apk/
+  // 交给系统浏览器（新包走原生 openUrl）；老包没有该方法时调用不会返回，超时后跳 /apk/
   function openDownload(url){
-    var settled=false, jumped=false;
-    function toPage(){ if(jumped) return; jumped=true; try{ location.href=APK_PAGE; }catch(e){} }
-    try{
-      if(!url || !window.Capacitor || typeof Capacitor.nativePromise !== 'function') return toPage();
-      Capacitor.nativePromise('CosUpdate','openUrl',{url:url}).then(function(r){
-        settled=true;
-        if(!r || !r.ok) toPage();
-      }).catch(function(){ settled=true; toPage(); });
-      setTimeout(function(){ if(!settled) toPage(); }, 2500);
-    }catch(e){ toPage(); }
+    function toPage(){ try{ location.href=APK_PAGE; }catch(e){} }
+    if(!url || !window.Capacitor || typeof Capacitor.nativePromise !== 'function') return toPage();
+    nativeCall('openUrl',{url:url},2500).then(function(r){
+      if(!r || !r.ok) toPage();
+    }).catch(toPage);
   }
 
+  var updBusy=false;   // 下载任务进行中：拦住连点「立即下载」，否则并发写同一个 APK 文件会写坏
   async function doDownload(){
+    if(updBusy) return;
     var url=(updInfo&&updInfo.apkUrl)||'';
     if(!url) return openDownload('');
     if(!window.Capacitor || typeof Capacitor.nativePromise !== 'function') return openDownload(url);
     var btn=$('updateDo');
+    updBusy=true;
     btn.disabled=true;
     updText('');
     updSettled=false;
@@ -631,7 +657,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
     // 轮询进度；老包没有 getProgress 时恒失败，保持不确定进度条并注明，不报错
     var fails=0;
     updPoll=setInterval(function(){
-      Capacitor.nativePromise('CosUpdate','getProgress',{}).then(function(p){
+      nativeCall('getProgress',{},1500).then(function(p){
         if(updSettled||!p||typeof p.percent!=='number') return;
         fails=0;
         if(p.percent<0) setProg(-1,'已下载 '+fmtMB(p.done));
@@ -642,8 +668,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       });
     },400);
     try{
-      var r=await Capacitor.nativePromise('CosUpdate','downloadAndInstall',{apkUrl:url});
-      updSettled=true; stopPoll();
+      var r=await nativeCall('downloadAndInstall',{apkUrl:url},0);   // 0=不超时，下载耗时不可控
       if(r&&r.needPermission){
         setProg(100,'已下载完成');
         updText('请在系统设置里允许「安装未知应用」，然后重新点「立即下载」');
@@ -655,17 +680,19 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
         setProg(100,'下载完成，正在调起安装…');
       }
     }catch(e){
-      updSettled=true; stopPoll(); hideProg();
+      hideProg();
       updText('下载失败：'+((e&&e.message)||'未知错误'));
       showPageBtn('打开下载页');
-    }finally{ btn.disabled=false; }
+    }finally{
+      updSettled=true; stopPoll(); updBusy=false; btn.disabled=false;
+    }
   }
 
   async function checkUpdate(silent){
     if(!inApp || !window.Capacitor || !Capacitor.nativePromise) return;
     if(!silent) $('updateInfo').textContent='正在检查新版本…';
     try{
-      var r=await Capacitor.nativePromise('CosUpdate','check',{});
+      var r=await nativeCall('check',{},8000);
       updInfo=r;
       if(r.hasUpdate){
         $('updateInfo').textContent='发现新版本 v'+(r.versionName||r.remote)+'，当前 v'+(r.current||'?')

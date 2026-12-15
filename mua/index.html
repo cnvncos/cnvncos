@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos地图">
-<script src="/common.js?v=20261219"></script>
+<script src="/common.js?v=20261220"></script>
 <script src="/sync.js"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
@@ -525,6 +525,8 @@ if($('themeBtn')) $('themeBtn').addEventListener('click',function(){
 let isAdmin=false, entries=[], selected=null, editing=null, picking=null, curUserFilter='', loadErr='';
 // 管理员模式：后端确认是管理员、且账号面板里开启了开关，才算管理员视角；默认关、刷新即失效。
 function adminViewOn(){ return !!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive()); }
+// 笔记是开发中功能（2026-12-15）：放行看后端 can_admin_mode（账号级），不看只在内存里的管理员模式开关
+function noteDevAllowed(){ return !!(window.Cal&&Cal.devAllowedCached&&Cal.devAllowedCached()); }
 function effAdmin(){ return isAdmin && adminViewOn(); }
 function myUid(){ const a=(window.Cal&&Cal.getAcc&&Cal.getAcc())||null; return a&&a.uid; }
 // 2026-12-03 网络提示：区分「加载中」与「失败」，数据未回来前不显示成空态（用户误以为数据丢失）
@@ -2240,7 +2242,7 @@ function openEntry(en){
   // 全屏态把弹窗挂进地图容器内，既不退出全屏又能看见弹窗（关闭时归位 body）
   attachModal('entryMask');
   $('entryTitle').textContent=en?'编辑标记':'新增标记';
-  $('entryNoteBtn').hidden=!en || !NOTE_IN_APP || !adminViewOn();   // 笔记是开发中功能：仅 App + 管理员可见（2026-12-15）
+  $('entryNoteBtn').hidden=!en || !NOTE_IN_APP || !noteDevAllowed();   // 笔记是开发中功能：仅 App + 管理员可见（2026-12-15）
   $('fName').value=en?en.name:'';
   $('fAddr').value=en?(en.addr||''):'';
   $('fArea').value=en?(en.area||''):'';
@@ -2319,7 +2321,7 @@ async function delEntry(en){
 $('entryDel').onclick=function(){ if(editing) delEntry(editing); };
 $('entryNoteBtn').onclick=function(){
   if(!editing||!editing.id) return;
-  if(!adminViewOn()){ if(typeof toast==='function') toast('开发中功能，暂不可用'); return; }
+  if(!noteDevAllowed()){ if(typeof toast==='function') toast('开发中功能，暂不可用'); return; }
   const label=(editing.name||'标记').slice(0,30);
   (window.__cosNav||function(u){location.href=u})('/note/?ref='+encodeURIComponent('mua_entry:'+editing.id)+'&label='+encodeURIComponent(label));
 };
@@ -2414,7 +2416,7 @@ async function loadBookings(){
       if(b.place) parts.push('<span><span class="k">地点：</span>'+esc(b.place)+'</span>');
       if(b.role_name) parts.push('<span><span class="k">角色：</span>'+esc(b.role_name)+'</span>');
       const canEdit=effAdmin()||b.user_id===(Cal.getAcc()&&Cal.getAcc().uid);
-      d.innerHTML='<div class="acts">'+((NOTE_IN_APP&&adminViewOn())?'<button class="btn sm" data-note="1" title="给这条计划写笔记并关联">笔记</button>':'')+(canEdit?'<button class="btn sm danger" data-del="1">删</button>':'')+'</div>'+
+      d.innerHTML='<div class="acts">'+((NOTE_IN_APP&&noteDevAllowed())?'<button class="btn sm" data-note="1" title="给这条计划写笔记并关联">笔记</button>':'')+(canEdit?'<button class="btn sm danger" data-del="1">删</button>':'')+'</div>'+
         '<div class="row">'+parts.join('')+'</div>'+(b.note?'<div><span class="k">备注：</span>'+esc(b.note)+'</div>':'');
       const nb=d.querySelector('[data-note]');
       if(nb) nb.onclick=function(){
@@ -2557,6 +2559,8 @@ if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
 if(window.Cal) Cal.swipeBackHome=true;
 
 init();
+// 预热「能否使用开发中功能」的账号级缓存（笔记入口要用），不阻塞渲染
+try{ if(window.Cal&&Cal.canAdminMode) Cal.canAdminMode(); }catch(e){}
 // 初始渲染（地图、列表）已完成，通知原生可以撤加载层了（v1.18）
 try{ window.__cosMarkReady&&window.__cosMarkReady(); }catch(e){}
 })();

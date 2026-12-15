@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="笔记">
-<script src="/common.js?v=20261218"></script>
+<script src="/common.js?v=20261219"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
 :root{
@@ -181,6 +181,21 @@ input:focus,textarea:focus{border-color:var(--brand2)}
   // 网页端不开放笔记（2026-12-14）：笔记依赖手机本地媒体目录与相机，浏览器里只能看到残缺功能，
   // 直接整页换成说明 + 下载入口，避免用户在网页里写出「换设备就丢」的数据。
   if(!inApp){ showAppOnly(); return; }
+  // 开发中功能（2026-12-15）：笔记仅管理员（且管理员模式开启）可用，其他人整页换成提示，
+  // 与首页入口、地图/日历里的「写笔记」入口保持一致，避免从别的路径绕进来。
+  if(!(window.Cal && Cal.adminModeActive && Cal.adminModeActive())){ showDevOnly(); return; }
+  function showDevOnly(){
+    try{
+      document.title='笔记 · 开发中';
+      document.body.innerHTML='<div style="max-width:520px;margin:14vh auto 0;padding:0 22px;text-align:center">'
+        +'<div style="font-size:14px;letter-spacing:1px;color:#7a5060">cos 小工具</div>'
+        +'<h1 style="font-size:21px;margin:10px 0 12px;color:#4a2c3a">开发中功能，暂不可用</h1>'
+        +'<p style="font-size:13px;line-height:1.8;color:#7a5060;margin:0 0 20px">笔记还在开发中，暂时只对管理员开放。想先记录的话可以用日历里的活动备注。</p>'
+        +'<a href="/" style="display:inline-block;background:#e91e63;color:#fff;text-decoration:none;padding:11px 22px;border-radius:10px;font-size:14px">返回首页</a>'
+        +'</div>';
+    }catch(e){}
+    try{ window.__cosMarkReady&&window.__cosMarkReady(); }catch(e){}
+  }
   function showAppOnly(){
     try{
       document.title='笔记 · 仅 App 支持';

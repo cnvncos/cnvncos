@@ -1264,6 +1264,32 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSwipeBack);
   else setTimeout(initSwipeBack, 0);
 
+  // 全站轻量飘字（2026-12-15）：底部居中，默认 1.6 秒淡出。
+  // 样式全部内联，不依赖各页面的 CSS，首页/日历/地图/笔记都能直接调 toast('...')。
+  function toast(msg, ms) {
+    try {
+      var t = document.getElementById('cosToast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'cosToast';
+        t.style.cssText = 'position:fixed;left:50%;bottom:12vh;transform:translate(-50%,8px);'
+          + 'background:rgba(58,38,48,.92);color:#fff;font-size:13px;line-height:1.4;padding:9px 16px;'
+          + 'border-radius:20px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;'
+          + 'z-index:99999;max-width:82vw;text-align:center;';
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.style.opacity = '1';
+      t.style.transform = 'translate(-50%,0)';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(function () {
+        t.style.opacity = '0';
+        t.style.transform = 'translate(-50%,8px)';
+      }, ms || 1600);
+    } catch (e) { }
+  }
+  global.toast = toast;
+
   global.Cal = {
     SUPABASE_URL: SUPABASE_URL, SUPABASE_KEY: SUPABASE_KEY, CLOUD_ON: CLOUD_ON,
     ACC_KEY: ACC_KEY, IDLE_TS_KEY: IDLE_TS_KEY, IDLE_LIMIT: IDLE_LIMIT,
@@ -1290,6 +1316,7 @@
     isLocked: isLocked, lockNow: lockNow, unlockNow: unlockNow,
     openAccount: openAccount,
     getTheme: getTheme, setTheme: setTheme,
-    registerSwipeBack: registerSwipeBack, handleBack: handleBack, swipeBackHome: false
+    registerSwipeBack: registerSwipeBack, handleBack: handleBack, swipeBackHome: false,
+    toast: toast
   };
 })(window);

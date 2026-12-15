@@ -364,6 +364,14 @@
     return canAdminModeCache;
   }
   function adminModeActive() { return loggedIn() && adminModeOn === true && canAdminModeCache !== false; }
+  // 开发中功能放行判定（2026-12-15）：用后端 can_admin_mode（账号级权限），不能只看 adminModeActive
+  // —— 管理员模式开关「只存内存」，整页导航（首页 → 笔记）时会丢失，超级管理员照样被拦。
+  async function devAllowed() {
+    if (!loggedIn()) return false;
+    if (adminModeOn === true) return true;
+    try { return await canAdminMode(); } catch (e) { return false; }
+  }
+  function devAllowedCached() { return loggedIn() && (adminModeOn === true || canAdminModeCache === true); }
   function setAdminMode(on) {
     const next = !!on && canAdminModeCache === true;
     if (adminModeOn === next) return;
@@ -1303,6 +1311,7 @@
     whoami: whoami, isAdmin: isAdmin, isOwner: isOwner,
     isToolAdmin: isToolAdmin, clearToolAdminCache: clearToolAdminCache,
     canAdminMode: canAdminMode, adminModeActive: adminModeActive, setAdminMode: setAdminMode,
+    devAllowed: devAllowed, devAllowedCached: devAllowedCached,
     ADMIN_MODE_EVENT: ADMIN_MODE_EVENT,
     getToolEnabled: getToolEnabled, listToolEnabled: listToolEnabled, toolOpen: toolOpen,
     touchIdle: touchIdle, idleExpired: idleExpired, onIdleLock: onIdleLock,

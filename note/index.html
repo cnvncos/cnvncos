@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="笔记">
-<script src="/common.js?v=20261219"></script>
+<script src="/common.js?v=20261220"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
 :root{
@@ -181,9 +181,9 @@ input:focus,textarea:focus{border-color:var(--brand2)}
   // 网页端不开放笔记（2026-12-14）：笔记依赖手机本地媒体目录与相机，浏览器里只能看到残缺功能，
   // 直接整页换成说明 + 下载入口，避免用户在网页里写出「换设备就丢」的数据。
   if(!inApp){ showAppOnly(); return; }
-  // 开发中功能（2026-12-15）：笔记仅管理员（且管理员模式开启）可用，其他人整页换成提示，
-  // 与首页入口、地图/日历里的「写笔记」入口保持一致，避免从别的路径绕进来。
-  if(!(window.Cal && Cal.adminModeActive && Cal.adminModeActive())){ showDevOnly(); return; }
+  // 开发中功能（2026-12-15）：笔记仅管理员可用。判定必须走 Cal.devAllowed()（后端 can_admin_mode），
+  // 不能用 adminModeActive —— 管理员模式开关只存内存，整页导航到本页时已经丢失，超级管理员也会被拦。
+  // 具体放行在页面末尾的启动段里做（需要异步等后端返回）。
   function showDevOnly(){
     try{
       document.title='笔记 · 开发中';
@@ -568,17 +568,25 @@ input:focus,textarea:focus{border-color:var(--brand2)}
     else openNote(notes[0].id);
     handleRefParam();     // ?ref= 反向入口在云端合并之后再建，避免被覆盖
   }
-  if(logged()){
-    $('guestBar').hidden=true;
-    pullCloud().catch(function(e){ say('云端拉取失败，先用本机数据：'+(e&&e.message||'')); })
-      .then(finishBoot);
-  }else{
-    $('guestBar').hidden=false;
-    finishBoot();
+  function bootNote(){
+    if(logged()){
+      $('guestBar').hidden=true;
+      pullCloud().catch(function(e){ say('云端拉取失败，先用本机数据：'+(e&&e.message||'')); })
+        .then(finishBoot);
+    }else{
+      $('guestBar').hidden=false;
+      finishBoot();
+    }
+    refreshUsage();
+    // 首屏列表已渲染，通知原生可以撤加载层（v1.21）
+    try{ window.__cosMarkReady&&window.__cosMarkReady(); }catch(e){}
   }
-  refreshUsage();
-  // 首屏列表已渲染，通知原生可以撤加载层（v1.21）
-  try{ window.__cosMarkReady&&window.__cosMarkReady(); }catch(e){}
+  // 开发中功能放行判定：超级管理员/管理员（后端 can_admin_mode 为真）或已开管理员模式都能进
+  if(window.Cal && Cal.devAllowed){
+    Cal.devAllowed().then(function(ok){ if(ok) bootNote(); else showDevOnly(); });
+  }else{
+    showDevOnly();
+  }
 })();
 </script>
 </body>

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos地图">
-<script src="/common.js?v=20261218"></script>
+<script src="/common.js?v=20261219"></script>
 <script src="/sync.js"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
@@ -2240,7 +2240,7 @@ function openEntry(en){
   // 全屏态把弹窗挂进地图容器内，既不退出全屏又能看见弹窗（关闭时归位 body）
   attachModal('entryMask');
   $('entryTitle').textContent=en?'编辑标记':'新增标记';
-  $('entryNoteBtn').hidden=!en || !NOTE_IN_APP;   // 只有已存在的标记、且 App 内才能挂笔记
+  $('entryNoteBtn').hidden=!en || !NOTE_IN_APP || !adminViewOn();   // 笔记是开发中功能：仅 App + 管理员可见（2026-12-15）
   $('fName').value=en?en.name:'';
   $('fAddr').value=en?(en.addr||''):'';
   $('fArea').value=en?(en.area||''):'';
@@ -2319,6 +2319,7 @@ async function delEntry(en){
 $('entryDel').onclick=function(){ if(editing) delEntry(editing); };
 $('entryNoteBtn').onclick=function(){
   if(!editing||!editing.id) return;
+  if(!adminViewOn()){ if(typeof toast==='function') toast('开发中功能，暂不可用'); return; }
   const label=(editing.name||'标记').slice(0,30);
   (window.__cosNav||function(u){location.href=u})('/note/?ref='+encodeURIComponent('mua_entry:'+editing.id)+'&label='+encodeURIComponent(label));
 };
@@ -2413,7 +2414,7 @@ async function loadBookings(){
       if(b.place) parts.push('<span><span class="k">地点：</span>'+esc(b.place)+'</span>');
       if(b.role_name) parts.push('<span><span class="k">角色：</span>'+esc(b.role_name)+'</span>');
       const canEdit=effAdmin()||b.user_id===(Cal.getAcc()&&Cal.getAcc().uid);
-      d.innerHTML='<div class="acts">'+(NOTE_IN_APP?'<button class="btn sm" data-note="1" title="给这条计划写笔记并关联">笔记</button>':'')+(canEdit?'<button class="btn sm danger" data-del="1">删</button>':'')+'</div>'+
+      d.innerHTML='<div class="acts">'+((NOTE_IN_APP&&adminViewOn())?'<button class="btn sm" data-note="1" title="给这条计划写笔记并关联">笔记</button>':'')+(canEdit?'<button class="btn sm danger" data-del="1">删</button>':'')+'</div>'+
         '<div class="row">'+parts.join('')+'</div>'+(b.note?'<div><span class="k">备注：</span>'+esc(b.note)+'</div>':'');
       const nb=d.querySelector('[data-note]');
       if(nb) nb.onclick=function(){

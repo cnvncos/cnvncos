@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos日历">
-<script src="/common.js?v=20261219"></script>
+<script src="/common.js?v=20261220"></script>
 <script src="/sync.js"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
@@ -4050,8 +4050,9 @@ document.getElementById("deDel").addEventListener("click",()=>{
   pushHistory(); evRemoveSource(c); save(); render(); closeDoneEdit();
 });
 // 给当前活动写笔记：拿永久 rid（没有就现场补并存档），跳笔记页自动关联。
-// 笔记是开发中功能（2026-12-15）：仅 App 内 + 管理员模式开启时可见
-function noteDevAllowed(){ return !!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive()); }
+// 笔记是开发中功能（2026-12-15）：放行看后端 can_admin_mode（账号级），
+// 不看只在内存里的管理员模式开关（整页导航后就丢了，超级管理员会被误拦）
+function noteDevAllowed(){ return !!(window.Cal&&Cal.devAllowedCached&&Cal.devAllowedCached()); }
 if(!NOTE_IN_APP || !noteDevAllowed()) document.getElementById("deNoteBtn").hidden=true;
 document.getElementById("deNoteBtn").addEventListener("click",()=>{
   if(!deCtx) return;
@@ -7412,6 +7413,8 @@ updateAccBtn();
 if(loggedIn()) resetSyncIfAccountChanged(acc.uid); // 本机上次登录的可能是另一个账号
 updateSyncWarn();
 fillLastAccount();
+// 预热「能否使用开发中功能」的账号级缓存（笔记入口要用），不阻塞渲染
+try{ if(window.Cal&&Cal.canAdminMode) Cal.canAdminMode(); }catch(e){}
 // 首屏（下拉、月份表格）已同步渲染完，通知原生可以撤加载层了（v1.18）
 try{ window.__cosMarkReady&&window.__cosMarkReady(); }catch(e){}
 // 已登录时打开页面静默对齐一次（换设备可直接拉到云端数据）

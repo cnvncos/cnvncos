@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos日历">
-<script src="/common.js?v=20261218"></script>
+<script src="/common.js?v=20261219"></script>
 <script src="/sync.js"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
@@ -4050,9 +4050,12 @@ document.getElementById("deDel").addEventListener("click",()=>{
   pushHistory(); evRemoveSource(c); save(); render(); closeDoneEdit();
 });
 // 给当前活动写笔记：拿永久 rid（没有就现场补并存档），跳笔记页自动关联。
-if(!NOTE_IN_APP) document.getElementById("deNoteBtn").hidden=true;   // 网页端不开放笔记
+// 笔记是开发中功能（2026-12-15）：仅 App 内 + 管理员模式开启时可见
+function noteDevAllowed(){ return !!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive()); }
+if(!NOTE_IN_APP || !noteDevAllowed()) document.getElementById("deNoteBtn").hidden=true;
 document.getElementById("deNoteBtn").addEventListener("click",()=>{
   if(!deCtx) return;
+  if(!noteDevAllowed()){ if(typeof toast==='function') toast('开发中功能，暂不可用'); return; }
   const name=(document.getElementById("deName").value||"计划").trim();
   let rid="";
   if(deCtx.src==="pend"){

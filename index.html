@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos小工具">
-<script src="/common.js?v=20261217"></script>
+<script src="/common.js?v=20261218"></script>
 <script src="/sync.js"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
@@ -147,17 +147,17 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 
   <div class="section-title" id="toolTitle">工具</div>
   <div class="grid" id="toolGrid">
-    <a class="tool" id="calTool" href="/calendar/" hidden>
+    <a class="tool" id="calTool" href="/calendar/index.html" hidden>
       <span class="ic"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
       <h3>画饼日历</h3>
       <p>把想法排进日子，已定与待定一目了然。</p>
     </a>
-    <a class="tool" id="muaTool" href="/mua/" hidden>
+    <a class="tool" id="muaTool" href="/mua/index.html" hidden>
       <span class="ic"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2z"/></svg></span>
       <h3>标记地图</h3>
       <p>在地图上添加标记，记录计划信息。</p>
     </a>
-    <a class="tool" id="noteTool" href="/note/" hidden>
+    <a class="tool" id="noteTool" href="/note/index.html" hidden>
       <span class="ic"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M16 4v4h4M8 12h8M8 16h6"/></svg></span>
       <h3>笔记</h3>
       <p>随手记录，可关联日历计划与地图标记。</p>
@@ -521,7 +521,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   async function applyToolAccess(){
     const adminView=!!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive());
     // 工具 → 卡片 id / 入口 href 的映射；新增工具在这里加一行即可
-    const MAP={calendar:{card:'calTool',href:'/calendar/'},mua:{card:'muaTool',href:'/mua/'},note:{card:'noteTool',href:'/note/'}};
+    const MAP={calendar:{card:'calTool',href:'/calendar/index.html'},mua:{card:'muaTool',href:'/mua/index.html'},note:{card:'noteTool',href:'/note/index.html'}};
     // 笔记只在 App 内开放（2026-12-14）：网页端连卡片都不参与判定，并抹掉入口，
     // 避免用户从别的路径点到 /note/ 看到空页
     if(!isApp()){

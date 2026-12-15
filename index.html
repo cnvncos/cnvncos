@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos小工具">
-<script src="/common.js?v=20261218"></script>
+<script src="/common.js?v=20261219"></script>
 <script src="/sync.js"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
@@ -72,6 +72,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .tool p{margin:0;color:var(--sub);font-size:13px;line-height:1.5}
 .tool .lock{position:absolute;top:14px;right:14px;font-size:12px;color:var(--sub);background:var(--bg);border-radius:20px;padding:3px 9px}
 .tool .lock[hidden]{display:none!important}
+/* 开发中功能小字（2026-12-15）：跟在标题后面，窄屏自动换到下一行 */
+.devtag{display:inline-block;margin-left:7px;font-size:11px;font-weight:400;color:#b07a8a;background:#f7ecf1;border-radius:8px;padding:1px 6px;vertical-align:2px;white-space:nowrap}
+@media (max-width:520px){ .devtag{display:block;margin:4px 0 0;width:max-content} }
 /* 工具卡默认隐藏，判定通过才显示；.tool 自带 display:block，需显式压掉 */
 .tool[hidden],.grid[hidden],.section-title[hidden]{display:none!important}
 .tool.disabled{opacity:.55;cursor:not-allowed}
@@ -518,6 +521,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   let toolAccessRetried=false;
   // 是否跑在 App 套壳里（Capacitor 原生环境）。网页端与 App 端功能有差异，统一从这里判断。
   function isApp(){ return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }
+  // 开发中功能清单（2026-12-15）：卡片始终显示并标注「开发中功能，暂不可用」，
+  // 非管理员点不进去（只弹飘字），管理员可正常进入。新增开发中功能在这里加一项即可。
+  const DEV_TOOLS={note:true};
   async function applyToolAccess(){
     const adminView=!!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive());
     // 工具 → 卡片 id / 入口 href 的映射；新增工具在这里加一行即可
@@ -537,6 +543,29 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       if(!el) continue;
       const isPublic=pubs[i];
       if(isPublic===null) failed=true;
+      // 开发中功能：卡片始终可见，所有人（含管理员）都看到小字；非管理员只弹飘字不跳转
+      if(DEV_TOOLS[id]){
+        el.hidden=false;
+        el.classList.remove('disabled');
+        let tag=el.querySelector('.devtag');
+        if(!tag){
+          tag=document.createElement('span');
+          tag.className='devtag';
+          tag.textContent='开发中功能，暂不可用';
+          const h3=el.querySelector('h3');
+          if(h3) h3.appendChild(tag); else el.appendChild(tag);
+        }
+        const dlk=el.querySelector('.lock'); if(dlk) dlk.remove();
+        if(adminView){
+          el.href=MAP[id].href;
+          el.onclick=null;
+        }else{
+          el.removeAttribute('href');
+          el.onclick=function(e){ e.preventDefault(); if(typeof toast==='function') toast('开发中功能，暂不可用'); };
+        }
+        shown++;
+        continue;
+      }
       // 管理员模式开启时管理员本来就能用全部工具；开关的公共性只决定要不要挂「仅管理员」角标
       const visible=adminView ? true : isPublic===true;
       el.hidden=!visible;

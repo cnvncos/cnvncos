@@ -1200,6 +1200,34 @@
       setTimeout(fire, 12000);
     } catch (e) { fire(); }
   })();
+
+  // 站内页面预热（v1.21）：任意页加载完 1.2 秒后，把其余三页拉进 HTTP 缓存。
+  // 目的是切页时命中缓存、不必再走一次国内到 GitHub Pages 的建连（实测建连 ~21s）。
+  // 省流量模式下跳过；WebView 也可能因低内存/省电自行跳过，所以加载遮罩与按钮保底逻辑仍然保留。
+  (function prefetchSiblings() {
+    var pages = ['/', '/calendar/index.html', '/mua/index.html', '/note/index.html'];
+    function run() {
+      try {
+        var c = navigator.connection || navigator.mozConnection || {};
+        if (c.saveData) return;
+      } catch (e) { }
+      var here = location.pathname.replace(/index\.html$/, '');
+      if (here.slice(-1) !== '/') here += '/';
+      for (var i = 0; i < pages.length; i++) {
+        var u = pages[i];
+        if (u === here) continue;
+        // 用 fetch 而不是 <link rel=prefetch>：两者都会写进 HTTP 缓存并被后续导航复用，
+        // 但 fetch 的失败可以静默吃掉，不会在控制台留下 "Failed to load resource"（离线/本地服务器无目录索引时很吵）。
+        try {
+          fetch(u, { credentials: 'same-origin', priority: 'low' }).catch(function () { });
+        } catch (e) { }
+      }
+    }
+    try {
+      if (document.readyState === 'complete') setTimeout(run, 1200);
+      else window.addEventListener('load', function () { setTimeout(run, 1200); }, { once: true });
+    } catch (e) { }
+  })();
   function swipeBackIsMobile() {
     try { if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) return false; } catch (e) { return false; }
     return screen.width < 700;

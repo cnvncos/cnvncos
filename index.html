@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos小工具">
-<script src="/common.js?v=20261219"></script>
+<script src="/common.js?v=20261220"></script>
 <script src="/sync.js"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
@@ -526,6 +526,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   const DEV_TOOLS={note:true};
   async function applyToolAccess(){
     const adminView=!!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive());
+    // 开发中功能是否放行：走后端 can_admin_mode（账号级），不依赖只在内存里的管理员模式开关
+    const devOpen=(window.Cal&&Cal.devAllowed)?await Cal.devAllowed():false;
     // 工具 → 卡片 id / 入口 href 的映射；新增工具在这里加一行即可
     const MAP={calendar:{card:'calTool',href:'/calendar/index.html'},mua:{card:'muaTool',href:'/mua/index.html'},note:{card:'noteTool',href:'/note/index.html'}};
     // 笔记只在 App 内开放（2026-12-14）：网页端连卡片都不参与判定，并抹掉入口，
@@ -556,7 +558,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
           if(h3) h3.appendChild(tag); else el.appendChild(tag);
         }
         const dlk=el.querySelector('.lock'); if(dlk) dlk.remove();
-        if(adminView){
+        if(devOpen){
           el.href=MAP[id].href;
           el.onclick=null;
         }else{

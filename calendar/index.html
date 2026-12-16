@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos日历">
 <script src="/common.js?v=20261220"></script>
-<script src="/sync.js"></script>
+<script src="/sync.js?v=20261221"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
 *{box-sizing:border-box}
@@ -2732,6 +2732,7 @@ function computeColors(){
 
 function placeMove(dk, text, color, days, orig, fixedColor, gid, types){
   // 多天活动共用一个组标识，拖动时才能整组迁移
+  const ids=[];
   const G = gid || (days>1 ? newId() : null);
   const tps=tidyTypes(types||[]);
   for(let i=0;i<days;i++){
@@ -2742,7 +2743,9 @@ function placeMove(dk, text, color, days, orig, fixedColor, gid, types){
     const o={text:text, color:color, id:newId(), span:days, orig:orig, fixedColor:fixedColor||null, gid:G};
     if(tps.length) o.types=tps.slice();
     state.moved[ndk].push(o);
+    ids.push(o.id);
   }
+  return ids;
 }
 function removeMoveById(id){
   Object.keys(state.moved).forEach(dk=>{
@@ -3945,7 +3948,7 @@ function defaultAddDate(){
 function syncQaDate(){
   const y=document.getElementById("qaY").value, m=document.getElementById("qaM").value, d=document.getElementById("qaD").value;
   if(!y||!m||!d) return;
-  qaDate=`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+  qaDate=dkey(+y,+m,+d);
   const title=document.getElementById("qaTitle");
   title.textContent=title.dataset.mode==="free"
     ? `添加确定计划 · ${y}年${m}月${d}日`
@@ -4021,13 +4024,10 @@ function confirmQuickAdd(){
   pushHistory();
   const fixed=(qaColor==="auto")?null:qaColor;
   const dk=qaDate;
-  placeMove(dk, name, fixed||"moved", days, null, fixed, null, getTypeSel("qa"));
-  // 快速添加的备注与星标：按「同名+起始日」定位刚建的组，复用编辑面板同一套按组写入逻辑（多天活动每天都有）
-  const qg=collectDoneGroups().find(x=>x.text===name&&x.dks.indexOf(dk)>=0);
-  if(qg){
-    setGroupNote(qg, document.getElementById("qaNote").value);
-    setGroupStar(qg, qaStarOn());
-  }
+  // 仅写入本次新增的各天记录，避免同名活动互相覆盖。
+  const ids=placeMove(dk, name, fixed||"moved", days, null, fixed, null, getTypeSel("qa"));
+  setGroupNote({ids}, document.getElementById("qaNote").value);
+  setGroupStar({ids}, qaStarOn());
   closeQuickAdd();
   selDate=dk; // 高亮跟随本次添加的日期
   save(); render();
@@ -6169,6 +6169,9 @@ const CLOUD_ON=!!SUPABASE_URL&&!!SUPABASE_KEY;
 const ACC_KEY="plan_calendar_account_v1";
 const SYNC_KEY="plan_calendar_sync_v1";
 const LOCAL_AT_KEY="plan_calendar_local_at_v1";
+const PENDING_KEY="plan_calendar_pending_v1";
+function readPendingEdit(){ try{ return localStorage.getItem(PENDING_KEY)||""; }catch(e){ return ""; } }
+let pendingEdit=readPendingEdit();
 const HINT_KEY="plan_calendar_hint_v1";
 const FORCE_PUSH_KEY="plan_calendar_force_push_v1"; // 导入备份后置位：刷新时直接上传本地，避免被旧云端覆盖
 function forcePushPending(){ try{ return localStorage.getItem(FORCE_PUSH_KEY)==="1"; }catch(e){ return false; } }
@@ -6393,7 +6396,8 @@ function clearLocalData(){
   logIsAdmin=false; logIsOwner=false; logAdminUid=""; logAdminPromise=null; // 退出清空：管理员态回退，下次登录重新问后端
   applyingCloud=false; syncPaused=false; conflictRow=null; conflictInfo=null;
   pushing=false; pushPending=false; pushFailCount=0;
-  [KEY,SEED_KEY,UI_KEY,SAVE_KEY,AUTO_KEY,AUTO_INT_KEY,AUTO_LAST_KEY,SYNC_KEY,LOCAL_AT_KEY,FORCE_PUSH_KEY,RATE_KEY,ACC_KEY,HINT_KEY].forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
+  pendingEdit="";
+  [KEY,SEED_KEY,UI_KEY,SAVE_KEY,AUTO_KEY,AUTO_INT_KEY,AUTO_LAST_KEY,SYNC_KEY,LOCAL_AT_KEY,PENDING_KEY,FORCE_PUSH_KEY,RATE_KEY,ACC_KEY,HINT_KEY].forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
   try{ Object.keys(localStorage).forEach(k=>{ if(k.indexOf(BACKUP_LAST_PREFIX)===0) localStorage.removeItem(k); }); }catch(e){}
   // 内存态回到初始空白
   state=initState();
@@ -6492,28 +6496,10 @@ async function openBackupModal(){
     listEl.innerHTML='<div class="slot-empty">云端备份未启用：请先在 Supabase 执行建表 SQL</div>';
   }
 }
-async function restoreBackup(id,btn){
-  if(restorePendingId!==id){
-    restorePendingId=id;
-    if(btn) btn.textContent="再点一次确认";
-    if(restorePendingTimer) clearTimeout(restorePendingTimer);
-    restorePendingTimer=setTimeout(function(){ restorePendingId=null; if(!document.getElementById("backupMask").hidden) openBackupModal(); },4000);
-    return;
-  }
-  restorePendingId=null;
-  if(restorePendingTimer){ clearTimeout(restorePendingTimer); restorePendingTimer=null; }
-  const msg=document.getElementById("backupMsg");
-  msg.className="acc-msg"; msg.textContent="正在恢复…";
-  try{
-    const rows=await api("/rest/v1/backups?select=data,created_at&id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(acc.uid));
-    const row=rows&&rows[0];
-    if(!row||!row.data) throw new Error("这份备份不存在或已被清理");
-    applyCloudData(row.data);
-    await pushCloud();
-    msg.className="acc-msg ok"; msg.textContent="已恢复到 "+row.created_at+" 的备份";
-    try{ localStorage.removeItem(backupLastKey()); }catch(e){}
-    loadBackupInfo();
-  }catch(e){ msg.className="acc-msg err"; msg.textContent=friendly(e); }
+// 旧账号弹窗也转交统一恢复面板，避免跳过差异确认和恢复前备份。
+function restoreBackup(){
+  document.getElementById("backupMask").hidden=true;
+  CalSync.openBackups();
 }
 
 // —— 用户名唯一性（2026-12-01 权限收紧：profiles 表不再允许读他人行，查重改走后端函数，只返回布尔） ——
@@ -6750,7 +6736,8 @@ async function toggleQaPanel(){
 async function pullCloud(){
   await ensureToken();
   const rows=await api("/rest/v1/calendars?select=data,hint,updated_at&user_id=eq."+encodeURIComponent(acc.uid));
-  return Array.isArray(rows)&&rows[0]?rows[0]:null;
+  if(!Array.isArray(rows)) throw new Error("日历读取失败，请重试");
+  return rows[0]||null;
 }
 function cloudPayload(){ return {state:snapshot(),ui:uiSnapshot(),saves:loadSaves(),at:Date.now()}; }
 // —— 上传限流：每个账号每分钟最多 10 次，超限排队自动补传 ——
@@ -6791,38 +6778,83 @@ function scheduleRateRetry(wait){
   if(rateRetryTimer) return;
   rateRetryTimer=setTimeout(()=>{
     rateRetryTimer=null;
-    if(!syncPaused) pushCloud().then(()=>setSyncInfo()).catch(()=>{});
+    if(!syncPaused && localDirtySincePush()) pushWithRetry();
   },Math.max(1200,wait));
 }
 let pushing=false, pushPending=false;
-async function pushCloud(){
-  if(privacyLocked()) return; // 本机已清空：绝不能把空数据推上云端覆盖计划
-  if(pushing){ pushPending=true; return; } // 已有请求在途：只记标记，等它结束后合并成一次
+function localDirtySincePush(){
+  return !!pendingEdit || !!readPendingEdit() || forcePushPending() ||
+    (localModifiedAt||0)>(syncMeta.lastPushAt||0);
+}
+function baseMatches(row){
+  if(syncMeta.version) return CalSync.sameVersion(syncMeta.version,row);
+  // 首次升级时只有毫秒时间戳。遇到已升级的云端版本不能推定双方相同。
+  return !!(row && !row.data._rev && syncMeta.lastPushAt && Date.parse(row.updated_at)===syncMeta.lastPushAt);
+}
+function confirmCalendarVersion(version, edit){
+  if(pendingEdit!==readPendingEdit()) return; // 其他标签页已经接管了本机副本
+  syncMeta.version=version;
+  syncMeta.lastPushAt=Date.parse(version.stamp);
+  syncMeta.uid=acc.uid;
+  saveSync();
+  if(edit!==pendingEdit) return; // 请求期间又有输入
+  pendingEdit="";
+  localModifiedAt=0;
+  try{ localStorage.removeItem(PENDING_KEY); localStorage.removeItem(LOCAL_AT_KEY); }catch(e){}
+  clearForcePush();
+  clearTimeout(dirtyTimer); dirtyTimer=null;
+  clearTimeout(rateRetryTimer); rateRetryTimer=null;
+  clearTimeout(dirtyRetryTimer); dirtyRetryTimer=null; pushFailCount=0;
+}
+async function pushCloud(confirmedRow){
+  if(privacyLocked() || syncPaused || !loggedIn()) return false;
+  if(pushing){ pushPending=true; return false; }
   if(acc&&acc.uid){
     const hist=ratePrune();
     if(hist.length>=PUSH_LIMIT){ // 超过每分钟次数：不发请求，排队等窗口腾出位置后补传
       scheduleRateRetry(hist[0]+PUSH_WINDOW-Date.now()+300);
       showRateTip("为保护数据安全，1分钟内最多上传"+PUSH_LIMIT+"次服务器数据，请稍后再操作（本次会在稍后自动补传）");
-      return;
+      return false;
     }
   }
   pushing=true;
+  const user=acc.uid;
   try{
     await ensureToken();
+    let base=confirmedRow!==undefined ? CalSync.calendarVersion(confirmedRow) : syncMeta.version;
+    if(base===undefined){
+      const row=await pullCloud();
+      if(row && !baseMatches(row) && !sameContent(cloudPayload(),row.data)){
+        openConflict(Date.parse(row.updated_at),localModifiedAt,row);
+        return false;
+      }
+      base=CalSync.calendarVersion(row);
+    }
+    if(!loggedIn() || acc.uid!==user || privacyLocked() || syncPaused) return false;
+    const edit=pendingEdit;
+    if(edit!==readPendingEdit()) throw new Error("其他页面修改了日历，请刷新后同步");
     const p=cloudPayload();
-    await api("/rest/v1/calendars?on_conflict=user_id",{
-      method:"POST",
-      headers:{Prefer:"resolution=merge-duplicates,return=minimal"},
-      body:[{user_id:acc.uid,data:p,updated_at:new Date().toISOString()}]
-    });
-    syncMeta.lastPushAt=p.at; syncMeta.uid=acc.uid; saveSync();
+    const version=await CalSync.commitCalendar(api,user,p,base);
+    if(!loggedIn() || acc.uid!==user || privacyLocked()) return false;
+    if(!version){
+      const row=await pullCloud();
+      if(!row) throw new Error("云端日历已变化，请刷新后同步");
+      if(!sameContent(cloudPayload(),row.data)){
+        openConflict(Date.parse(row.updated_at),localModifiedAt,row);
+        return false;
+      }
+      confirmCalendarVersion(CalSync.calendarVersion(row),edit);
+      return !localDirtySincePush();
+    }
+    confirmCalendarVersion(version,edit);
     rateRecord();
     ensureDailyBackup(p).catch(function(){});
+    return !localDirtySincePush();
   }finally{
     pushing=false;
     if(pushPending){
       pushPending=false;
-      setTimeout(()=>{ pushCloud().then(()=>setSyncInfo()).catch(()=>{}); },1200);
+      setTimeout(()=>{ if(localDirtySincePush()&&!syncPaused) pushWithRetry(); },1200);
     }
   }
 }
@@ -6854,28 +6886,38 @@ function applyCloudData(d){
 }
 // 登录后对齐数据：内容一致直接通过；只有一个方向有新改动时自动处理，两边不同才弹窗
 async function afterLogin(){
-  if(!loggedIn()) return;
+  if(!loggedIn() || pushing || syncPaused) return false;
+  const user=acc.uid;
+  const baseline=syncMeta.version;
   const row=await pullCloud();
-  clearPrivacyLock(); // 已成功读到云端：接下来按下面的对账逻辑处理，不再拦截上行
-  syncMeta.lastPullAt=Date.now(); syncMeta.uid=acc.uid; saveSync();
-  if(row&&row.data) ensureDailyBackup(row.data).catch(function(){}); // 用云端那份做当天备份，避免新设备把空数据写进去
-  if(forcePushPending()){ clearForcePush(); await pushCloud(); return; } // 导入过备份：以本地为准，云端旧数据已先备份
-  if(!row){ await pushCloud(); return; }
-  const cloudAt=new Date(row.updated_at).getTime()||0;
-  const localAt=localModifiedAt||0;
-  const lastPush=syncMeta.lastPushAt||0;
-  // 「本地空」必须连已定计划一起看：只看 items 会把「已把待定全定下日期」的用户判成空，
-  // 直接套用云端数据，本地已定的计划就被抹掉了（2026-12-14 补）
-  const hasMoved=Object.keys(state.moved||{}).some(function(k){ return (state.moved[k]||[]).length>0; });
-  const localEmpty=(state.items||[]).length===0&&!hasMoved&&loadSaves().length===0;
-  if(localEmpty&&!lastPush){ applyCloudData(row.data); syncMeta.lastPushAt=cloudAt; syncMeta.uid=acc.uid; saveSync(); return; }
-  if(sameContent(cloudPayload(),row.data)){ syncMeta.lastPushAt=Math.max(lastPush,cloudAt); saveSync(); return; }
-  if(!lastPush){ openConflict(cloudAt,localAt,row); return; }
-  const cloudNewer=cloudAt>lastPush+5000, localNewer=localAt>lastPush+5000;
-  if(cloudNewer&&!localNewer){ applyCloudData(row.data); syncMeta.lastPushAt=cloudAt; syncMeta.uid=acc.uid; saveSync(); return; }
-  if(localNewer&&!cloudNewer){ await pushCloud(); return; }
-  if(cloudNewer&&localNewer){ openConflict(cloudAt,localAt,row); return; }
-  syncMeta.lastPushAt=Math.max(lastPush,cloudAt); saveSync();
+  if(!loggedIn() || acc.uid!==user || pushing || syncPaused || baseline!==syncMeta.version) return false;
+  if(pendingEdit!==readPendingEdit()) throw new Error("其他页面修改了日历，请刷新后同步");
+  clearPrivacyLock();
+  syncMeta.lastPullAt=Date.now(); syncMeta.uid=user; saveSync();
+  if(row && row.data) ensureDailyBackup(row.data).catch(function(){});
+  if(forcePushPending()) return pushCloud(row);
+  if(!row){
+    if(syncMeta.version) throw new Error("云端日历已变化，请刷新后同步");
+    return pushCloud(null);
+  }
+  const version=CalSync.calendarVersion(row);
+  if(localDirtySincePush() && baseMatches(row)) return pushCloud(row);
+  if(sameContent(cloudPayload(),row.data)){
+    confirmCalendarVersion(version,pendingEdit);
+    return true;
+  }
+  const hasMoved=Object.values(state.moved||{}).some(items=>items.length);
+  const localEmpty=!(state.items||[]).length && !hasMoved && !loadSaves().length;
+  if(!localDirtySincePush() && (localEmpty || syncMeta.lastPushAt)){
+    // 同一版本内容不同也不能丢弃本机副本（旧版未标记的修改）。
+    if(!baseMatches(row)){
+      applyCloudData(row.data);
+      confirmCalendarVersion(version,pendingEdit);
+      return true;
+    }
+  }
+  openConflict(Date.parse(row.updated_at),localModifiedAt,row);
+  return false;
 }
 // 只比较活动与存档，忽略各设备不同的界面布局和浏览位置
 // 比较前统一补齐默认字段并排序，避免旧数据缺字段、数组顺序不同造成“看起来一样却报不同”
@@ -6988,6 +7030,9 @@ function dataSummary(d){
 let conflictInfo=null;
 function updateSyncWarn(){ const el=document.getElementById("syncWarn"); if(el) el.hidden=!syncPaused; }
 function openConflict(cloudAt,localAt,row){
+  clearTimeout(dirtyTimer); dirtyTimer=null;
+  clearTimeout(dirtyRetryTimer); dirtyRetryTimer=null;
+  clearTimeout(rateRetryTimer); rateRetryTimer=null;
   conflictRow=row; conflictInfo={cloudAt:cloudAt,localAt:localAt,row:row}; syncPaused=true; updateSyncWarn();
   const diffs=diffData(cloudPayload(),row.data);
   const shown=diffs.slice(0,6).map(function(t,i){ return (i+1)+". "+esc(t); }).join("<br>");
@@ -7007,12 +7052,16 @@ function closeConflict(){
   syncPaused=false; updateSyncWarn();
 }
 
-// —— 本地改动 → 1.5 秒防抖上传 ——
+// —— 先持久化本次修改标记，再等 5 秒合并上传 ——
 function cloudMarkDirty(){
   if(privacyLocked()) return;
   if(applyingCloud) return;
   localModifiedAt=Date.now();
-  try{ localStorage.setItem(LOCAL_AT_KEY,String(localModifiedAt)); }catch(e){}
+  pendingEdit=newId();
+  try{
+    localStorage.setItem(PENDING_KEY,pendingEdit);
+    localStorage.setItem(LOCAL_AT_KEY,String(localModifiedAt));
+  }catch(e){ warnStorage(); }
   if(!CLOUD_ON||!loggedIn()||syncPaused) return;
   if(dirtyTimer) clearTimeout(dirtyTimer);
   dirtyTimer=setTimeout(()=>{ dirtyTimer=null; pushWithRetry(); },5000);
@@ -7022,7 +7071,7 @@ let dirtyRetryTimer=null, pushFailCount=0;
 async function pushWithRetry(){
   if(!loggedIn()||syncPaused) return;
   try{
-    await pushCloud();
+    if(!await pushCloud()) return;
     pushFailCount=0;
     if(dirtyRetryTimer){ clearTimeout(dirtyRetryTimer); dirtyRetryTimer=null; }
     setSyncInfo();
@@ -7059,32 +7108,16 @@ function dataCoreSig(){
 
 // —— 切回页面时检查云端是否有更新（不做定时轮询）——
 let focusChecking=false;
-function localDirtySincePush(){ return (localModifiedAt||0)>(syncMeta.lastPushAt||0)+2000; }
 async function checkCloudOnReturn(){
-  if(!CLOUD_ON||!loggedIn()||syncPaused||applyingCloud||focusChecking) return;
-  if(dirtyTimer) return; // 本地还有待上传的改动，等它传完
-  if(dirtyRetryTimer||pushFailCount>0){ pushWithRetry(); return; } // 上次上传失败：先补传，不弹冲突
-  if(Date.now()-(syncMeta.lastPullAt||0)<4000) return;
-  if(document.querySelector(".modal-mask:not([hidden])")) return; // 有弹窗开着，不打断
+  if(!CLOUD_ON||!loggedIn()||syncPaused||applyingCloud||focusChecking||pushing||dirtyTimer) return;
+  if(Date.now()-(syncMeta.lastPullAt||0)<4000 && !localDirtySincePush()) return;
+  if(document.querySelector(".modal-mask:not([hidden])")) return;
   focusChecking=true;
   try{
-    const row=await pullCloud();
-    syncMeta.lastPullAt=Date.now(); syncMeta.uid=acc.uid; saveSync();
-    if(!row) return;
-    if(sameContent(cloudPayload(),row.data)){ setSyncInfo(); return; }
-    const cloudAt=new Date(row.updated_at).getTime()||0;
-    if(!localDirtySincePush()&&cloudAt>(syncMeta.lastPushAt||0)+5000){
-      applyCloudData(row.data);
-      syncMeta.lastPushAt=cloudAt; saveSync();
-      setSyncInfo("已同步云端最新数据");
-    }else{
-      openConflict(cloudAt,localModifiedAt||0,row);
-    }
+    if(await afterLogin()) setSyncInfo();
   }catch(e){
-    // 网络失败时静默忽略，不打扰
-  }finally{
-    focusChecking=false;
-  }
+    setSyncInfo("同步未完成："+friendly(e));
+  }finally{ focusChecking=false; }
 }
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkCloudOnReturn(); });
 window.addEventListener("focus",()=>{ checkCloudOnReturn(); });
@@ -7129,9 +7162,10 @@ function openAccountModal(){
     Cal.openAccount({
       page:'calendar',
       calendarSync:async function(){
-        await afterLogin();
+        const synced=await afterLogin();
         setSyncInfo();
         if(syncPaused) throw new Error('发现数据差异，请先选择保留哪一份');
+        if(!synced) throw new Error('日历尚未同步完成，请稍后重试');
       },
       onClearLocal:function(){ try{ clearLocalData(); }catch(e){} },
       onLogout:function(){ location.reload(); }
@@ -7192,7 +7226,7 @@ async function accSubmit(){
       const qaOk=await setSecurityQA(qaQ,qaA);
       updateAccView(); // 账号已创建，先把界面切到已登录，避免后续上传失败被误认为注册失败
       try{
-        await pushCloud(); // 首次注册：把本机数据作为初始版本上传
+        if(!await pushCloud()) throw new Error("尚未收到上传确认");
         setAccMsg2(qaOk?"注册成功，本机数据已上传到云端":"注册成功，但密保没能保存，请登录后在「密保问题」里补设",!qaOk,true);
       }catch(pe){
         setAccMsg2("注册成功，但首次上传失败："+friendly(pe)+"，稍后会自动重试",true);
@@ -7224,11 +7258,12 @@ async function manualSync(){
   manualRunning=true;
   b.disabled=true; b.textContent="同步中…"; setAccMsg2("同步中…");
   try{
-    await afterLogin();
+    const synced=await afterLogin();
     setSyncInfo();
     lastManualSyncAt=Date.now();
     if(syncPaused) setAccMsg2("发现数据差异，请先选择保留哪一份",false,true);
-    else setAccMsg2("同步成功",false,true);
+    else if(synced) setAccMsg2("同步成功",false,true);
+    else setAccMsg2("同步尚未完成，请稍后重试",true);
   }catch(e){ setAccMsg2(friendly(e),true); }
   finally{
     manualRunning=false;
@@ -7331,7 +7366,7 @@ document.getElementById("accPwdBtn").addEventListener("click",()=>{
   setAccMsg2("");
 });
 document.getElementById("accPwdSave").addEventListener("click",changePassword);
-document.getElementById("accBackupBtn").addEventListener("click",openBackupModal);
+document.getElementById("accBackupBtn").addEventListener("click",()=>CalSync.openBackups());
 document.getElementById("backupCloseBtn").addEventListener("click",()=>{ document.getElementById("backupMask").hidden=true; });
 document.getElementById("backupMask").addEventListener("click",e=>{ if(e.target.id==="backupMask") document.getElementById("backupMask").hidden=true; });
 document.getElementById("backupList").addEventListener("click",e=>{
@@ -7390,14 +7425,16 @@ document.getElementById("logoutExportSkipBtn").addEventListener("click",async()=
 });
 document.getElementById("cfUseCloud").addEventListener("click",()=>{
   const row=conflictRow;
+  if(!row || pendingEdit!==readPendingEdit()) return setSyncInfo("其他页面已有改动，请刷新后同步");
   closeConflict(); syncPaused=false; updateSyncWarn();
   if(row&&row.data) applyCloudData(row.data);
-  if(row){ syncMeta.lastPushAt=new Date(row.updated_at).getTime()||Date.now(); saveSync(); }
+  confirmCalendarVersion(CalSync.calendarVersion(row),pendingEdit);
   setSyncInfo("已用云端数据覆盖本地");
 });
 document.getElementById("cfUseLocal").addEventListener("click",async()=>{
+  const row=conflictRow;
   closeConflict(); syncPaused=false; updateSyncWarn();
-  try{ await pushCloud(); setSyncInfo("已用本地数据覆盖云端"); }
+  try{ if(await pushCloud(row)) setSyncInfo("已用本地数据覆盖云端"); }
   catch(e){ setSyncInfo("上传失败："+friendly(e)); }
 });
 document.getElementById("cfCancel").addEventListener("click",()=>{ closeConflict(); setSyncInfo(); updateSyncWarn(); });
@@ -7420,12 +7457,7 @@ try{ window.__cosMarkReady&&window.__cosMarkReady(); }catch(e){}
 // 已登录时打开页面静默对齐一次（换设备可直接拉到云端数据）
 // 刚导入过备份时改为直接上传本地，避免被云端旧数据覆盖
 if(CLOUD_ON&&loggedIn()) setTimeout(()=>{
-  if(forcePushPending()){
-    clearForcePush();
-    pushWithRetry().then(()=>setSyncInfo("导入的数据已上传到云端")).catch(()=>{});
-  }else{
-    afterLogin().catch(()=>{});
-  }
+  afterLogin().catch(e=>setSyncInfo("同步未完成："+friendly(e)));
 },1500);
 // 统一云端备份（日历 + 地图）与跨页数据变更刷新
 if(window.CalSync){

@@ -252,7 +252,7 @@ input:focus,textarea:focus{border-color:var(--brand2)}
   function uid(){ return (window.Cal && Cal.getAcc() && Cal.getAcc().uid) || ''; }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function fmt(ts){ return window.Cal && Cal.fmtTime ? Cal.fmtTime(ts) : new Date(ts).toLocaleString('zh-CN'); }
-  function newId(){ try{ return crypto.randomUUID(); }catch(e){ return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); } }
+  function newId(){ try{ return crypto.randomUUID(); }catch(e){ return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var v=Math.random()*16|0;return (c==='x'?v:v&3|8).toString(16);}); } }
   function say(m){ $('msg').textContent = m||''; }
 
   // —— 本地缓存 ——
@@ -260,77 +260,117 @@ input:focus,textarea:focus{border-color:var(--brand2)}
     try{ var a=JSON.parse(localStorage.getItem(LS_KEY)||'[]'); notes=Array.isArray(a)?a:[]; }
     catch(e){ notes=[]; }
   }
-  function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(notes.map(function(n){
-    // _dirty 必须一起落盘：否则刷新后「没同步到云端」的笔记被当成已同步，
-    // 下次 pullCloud 直接用云端旧数据覆盖，本机新写的内容就没了。
-    return {id:n.id,title:n.title,body:n.body,refs:n.refs||[],media:n.media||[],created:n.created,updated:n.updated,_dirty:!!n._dirty};
-  }))); }catch(e){} }
 
-  // —— 云端 CRUD（Cal.api 带登录态；RLS 只认本人）——
-  async function pullCloud(){
-    if(!logged()) return;
-    var rows = await Cal.api('/rest/v1/notes?select=id,data,updated_at&order=updated_at.desc');
-    var cloud = (rows||[]).map(function(r){
-      var d = r.data||{};
-      return {id:r.id, title:d.title||'', body:d.body||'', refs:d.refs||[], media:d.media||[],
-              created:d.created||Date.now(), updated:d.updated||(r.updated_at?Date.parse(r.updated_at):Date.now()), _dirty:false};
-    });
-    // 合并规则（2026-12-14 修正）：云端为准，但「本地未同步且不比云端旧」的必须留下并补传。
-    // 老逻辑只看「云端有没有这一条」，本地改过、云端也有旧版本时，本地改动会被静默丢弃。
-    var byId={}; cloud.forEach(function(n){ byId[n.id]=n; });
-    var resend=[];
-    notes.forEach(function(n){
-      if(!n._dirty) return;                              // 已同步：直接用云端副本
-      var c=byId[n.id];
-      if(!c || (n.updated||0)>(c.updated||0)){ byId[n.id]=n; resend.push(n); }
-    });
-    notes = Object.keys(byId).map(function(k){ return byId[k]; });
-    notes.sort(function(a,b){ return (b.updated||0)-(a.updated||0); });
-    saveLocal(); renderList();
-    // 补传：静默进行，失败就继续保留 _dirty，下次进来再试
-    resend.forEach(function(n){ pushNote(n).catch(function(){}); });
+  var queue=Promise.resolve(), deleted=[], owner='';
+  function serial(fn){
+    var job=queue.then(fn);
+    queue=job.catch(function(){ say('云端操作未完成，联网后重试'); });
+    return job;
   }
-  async function pushNote(n){
-    if(!logged()){ n._dirty=true; saveLocal(); return; }
-    var data = {title:n.title||'', body:n.body||'', refs:n.refs||[], media:n.media||[], created:n.created, updated:Date.now()};
-    // 用 UPSERT 一次请求完成「有则改、无则插」。
-    // 老写法是「先 PATCH 再靠返回行数猜」，云端行被删或从未插入时 PATCH 命中 0 行却不报错，
-    // 笔记就静默丢了。id 为 uuid 时直接带上 id 走 on_conflict=id。
-    var isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n.id);
-    if(isUuid){
-      await Cal.api('/rest/v1/notes?on_conflict=id', {
-        method:'POST',
-        body:{id:n.id, user_id:uid(), data:data, updated_at:new Date().toISOString()},
-        headers:{'Prefer':'resolution=merge-duplicates,return=minimal'}
-      });
-    }else{
-      var rows = await Cal.api('/rest/v1/notes', {
-        method:'POST', body:{user_id:uid(), data:data}, headers:{'Prefer':'return=representation'}
-      });
-      if(rows && rows[0]){ var old=n.id; n.id=rows[0].id; if(curId===old) curId=n.id; }
-    }
-    n.updated = data.updated; n._dirty=false; saveLocal();
+  function saveLocal(){
+    try{
+      localStorage.setItem(LS_KEY,JSON.stringify(notes.concat(deleted)));
+      return true;
+    }catch(e){ say('本机存储失败，请勿关闭页面，请先复制内容'); return false; }
   }
-  // 把输入框当前内容立刻落库（切换笔记 / 页面隐藏时调用），避免 700ms 防抖窗口内丢字
+  function dataOf(n){
+    return {title:n.title||'',body:n.body||'',refs:n.refs||[],media:n.media||[],created:n.created,updated:n.updated};
+  }
+  function same(a,b){ return JSON.stringify(dataOf(a))===JSON.stringify(dataOf(b)); }
+  function fromRow(r){
+    return Object.assign(dataOf(r.data||{}),{id:r.id,_base:r.updated_at,_dirty:false});
+  }
+  function fork(n,remote){
+    var old=n.id;
+    n.id=newId(); n._base=null;
+    n.title='【本地冲突副本】'+n.title;
+    if(curId===old){ curId=n.id; $('fTitle').value=n.title; }
+    if(remote) notes.push(remote);
+    saveLocal(); renderList(); say('云端已变化，本地修改已另存为副本');
+  }
+  function ready(){ return logged() && uid()===owner; }
+  function pullCloud(){
+    return serial(async function(){
+      if(!ready()) return;
+      var rows=await Cal.api('/rest/v1/notes?select=id,data,updated_at&order=updated_at.desc');
+      if(!ready()||!Array.isArray(rows)) return;
+      var cloud=new Map(rows.map(function(r){ return [r.id,fromRow(r)]; }));
+      deleted.forEach(function(d){ cloud.delete(d.id); });
+      var local=notes; notes=[];
+      local.forEach(function(n){
+        if(!n._dirty) return;
+        notes.push(n);
+        var c=cloud.get(n.id);
+        if(c && same(n,c)){ n._dirty=false; n._base=c._base; cloud.delete(n.id); }
+        else if(c && c._base!==n._base) fork(n);
+        else { cloud.delete(n.id); if(!c) n._base=null; }
+      });
+      notes=notes.concat(Array.from(cloud.values())).sort(function(a,b){return b.updated-a.updated;});
+      saveLocal(); renderList();
+      if(curId) openNote(curNote()?curId:(notes[0]||{}).id);
+      retryPending();
+    });
+  }
+  function pushNote(n){
+    return serial(async function(){
+      if(!ready()||!n._dirty||!notes.includes(n)) return;
+      if(!/^[0-9a-f-]{36}$/i.test(n.id)){
+        if(curId===n.id) curId=n.id=newId(); else n.id=newId();
+        saveLocal();
+      }
+      var data=JSON.parse(JSON.stringify(dataOf(n))), base=n._base;
+      var path='/rest/v1/notes?id=eq.'+encodeURIComponent(n.id);
+      var body={data:data,updated_at:new Date(Math.max(Date.now(),(Date.parse(base)||0)+1)).toISOString()};
+      if(!base){ body.id=n.id; body.user_id=owner; }
+      var rows=await Cal.api(base?path+'&updated_at=eq.'+encodeURIComponent(base):'/rest/v1/notes?on_conflict=id',{
+        method:base?'PATCH':'POST',body:body,
+        headers:{Prefer:(base?'':'resolution=ignore-duplicates,')+'return=representation'}
+      });
+      if(!ready()||!notes.includes(n)) return;
+      if(!Array.isArray(rows)) throw Error('未收到写入结果');
+      if(!rows.length){
+        var current=await Cal.api(path+'&select=id,data,updated_at');
+        if(!ready()||!notes.includes(n)||!Array.isArray(current)) return;
+        if(!current.length || !same(data,current[0].data)){
+          fork(n,current.length?fromRow(current[0]):null);
+          pushNote(n); return;
+        }
+        rows=current;
+      }
+      n._base=rows[0].updated_at;
+      n._dirty=!same(n,data);
+      saveLocal(); renderList();
+      if(curNote()===n && !n._dirty) $('saveDot').textContent='✓ 已同步';
+    });
+  }
+  function retryDelete(d){
+    return serial(async function(){
+      if(!ready()||!deleted.includes(d)) return;
+      await Cal.api('/rest/v1/notes?id=eq.'+encodeURIComponent(d.id),{method:'DELETE'});
+      deleted=deleted.filter(function(x){return x!==d;}); saveLocal();
+      if(!deleted.length) say('云端删除已同步');
+    });
+  }
+  function retryPending(){
+    deleted.forEach(retryDelete);
+    notes.filter(function(n){return n._dirty;}).forEach(pushNote);
+  }
+  window.addEventListener('online',retryPending);
   function flushSave(){
-    var n=curNote(); if(!n) return;
     clearTimeout(saveTimer); saveTimer=null;
-    var t=$('fTitle').value, b=$('fBody').value;
-    if(t===(n.title||'') && b===(n.body||'')) return;   // 没改就不产生一次云端写入
-    n.title=t; n.body=b; n.updated=Date.now(); saveLocal(); renderList();
-    $('saveDot').textContent='保存中…';
-    pushNote(n).then(function(){
-      if(curId===n.id) $('saveDot').textContent='✓ 已保存';
-    }).catch(function(e){
-      n._dirty=true; saveLocal();                        // 本机已存，标记未同步，下次进来会补传
-      if(curId===n.id){ $('saveDot').textContent=''; say('云端同步失败，已存本机：'+(e&&e.message||'')); }
-    });
+    var n=curNote(); if(!n) return;
+    if(n.title!==$('fTitle').value||n.body!==$('fBody').value) stage(n);
+    if(n._dirty) pushNote(n);
+  }
+  function stage(n){
+    n.title=$('fTitle').value; n.body=$('fBody').value;
+    n.updated=Math.max(Date.now(),(n.updated||0)+1); n._dirty=true;
+    $('saveDot').textContent=saveLocal()?'本机已存 · 待同步':'本机保存失败';
   }
   function scheduleSave(){
     var n=curNote(); if(!n) return;
-    $('saveDot').textContent='保存中…';
-    clearTimeout(saveTimer);
-    saveTimer=setTimeout(flushSave, 700);   // 回调里重新取 curNote，不再捕获点击时的笔记
+    stage(n); clearTimeout(saveTimer);
+    saveTimer=setTimeout(function(){renderList();flushSave();},700);
   }
 
   function curNote(){ return notes.find(function(n){ return n.id===curId; })||null; }
@@ -353,7 +393,7 @@ input:focus,textarea:focus{border-color:var(--brand2)}
   }
   function openNote(id){
     if(curId && curId!==id) flushSave();   // 切走前先把上一条的输入落库
-    curId=id; var n=curNote();
+    curId=id; var n=curNote(); $('saveDot').textContent=n&&n._dirty?'待同步':'';
     $('fTitle').value=n?n.title:''; $('fBody').value=n?n.body:'';
     renderRefs(); renderMedia(); renderList();
   }
@@ -368,15 +408,22 @@ input:focus,textarea:focus{border-color:var(--brand2)}
   function delNote(){
     var n=curNote(); if(!n) return;
     if(!confirm('确定删除这条笔记？图片视频会一并从本机删除。')) return;
-    // 删本地媒体文件（失败也继续删笔记，不能因为一个文件删不掉就卡住）
-    (n.media||[]).forEach(function(m){ try{ CosMedia.remove(m.id, m.kind); }catch(e){} });
-    var idx=notes.findIndex(function(x){ return x.id===n.id; });
-    if(idx>=0) notes.splice(idx,1);
-    if(logged() && /^[0-9a-f]{8}-/i.test(n.id)){
-      Cal.api('/rest/v1/notes?id=eq.'+encodeURIComponent(n.id), {method:'DELETE'}).catch(function(){});
-    }
-    curId=notes.length?notes[0].id:null; saveLocal(); openNote(curId); say('已删除');
+    var idx=notes.indexOf(n);
+    notes.splice(idx,1);
+    var d={id:n.id,_deleted:true};
+    if(/^[0-9a-f-]{36}$/i.test(n.id)) deleted.push(d);
+    if(!saveLocal()){ notes.splice(idx,0,n); deleted=deleted.filter(function(x){return x!==d;}); return; }
+    (n.media||[]).forEach(function(m){
+      if(!notes.some(function(x){return (x.media||[]).some(function(y){return y.id===m.id;});})){
+        try{ CosMedia.remove(m.id,m.kind); }catch(e){}
+      }
+    });
+    curId=null; openNote((notes[0]||{}).id);
+    say(deleted.includes(d)?'本机已删除，待同步':'已删除');
+    retryDelete(d);
   }
+
+
 
   // —— 关联 ——
   function refLabel(r){ return (r.type==='calendar'?'日历·':r.type==='mua_entry'?'标记·':'计划·')+(r.label||'已删除的对象'); }
@@ -457,7 +504,9 @@ input:focus,textarea:focus{border-color:var(--brand2)}
         var n2=curNote(); if(!n2) return;
         var m=n2.media[+b.getAttribute('data-i')];
         if(!confirm('删除这个'+(m.kind==='video'?'视频':'图片')+'？本机文件会一并删除。')) return;
-        try{ CosMedia.remove(m.id,m.kind); }catch(e){}
+        if(!notes.some(function(x){return x!==n2 && (x.media||[]).some(function(y){return y.id===m.id;});})){
+          try{ CosMedia.remove(m.id,m.kind); }catch(e){}
+        }
         n2.media.splice(+b.getAttribute('data-i'),1); n2.updated=Date.now();
         renderMedia(); scheduleSave();
       };
@@ -508,7 +557,7 @@ input:focus,textarea:focus{border-color:var(--brand2)}
     try{
       await Cal.doLogin(name,pass);
       $('loginMask').hidden=true; $('guestBar').hidden=true;
-      await pullCloud(); say('已登录，笔记将同步云端');
+      if(owner!==uid()){ location.reload(); return; } await pullCloud(); say('已登录，笔记将同步云端');
     }catch(e){ $('loginMsg').textContent=Cal.friendly?Cal.friendly(e):(e&&e.message||'登录失败'); }
     finally{ $('loginSubmit').disabled=false; }
   }
@@ -562,7 +611,17 @@ input:focus,textarea:focus{border-color:var(--brand2)}
   // —— 启动 ——
   // 顺序很关键：先拉云端（它会重建 notes 列表），拉完后再决定新建/打开/处理反向入口，
   // 否则「本地刚新建 + 云端拉取」并发会把新建的笔记覆盖掉（真实竞态，不是测试问题）。
-  loadLocal(); renderList();
+  owner=uid();
+  // 旧版缓存仅由首次升级的管理员接管。其他账号独立存放。
+  if(owner){
+    var firstOwner=localStorage.getItem('notes_v1_owner');
+    if(!firstOwner) localStorage.setItem('notes_v1_owner',owner);
+    else if(firstOwner!==owner) LS_KEY+=':'+owner;
+  }
+  loadLocal();
+  deleted=notes.filter(function(n){return n._deleted;});
+  notes=notes.filter(function(n){return !n._deleted;});
+  renderList();
   function finishBoot(){
     if(!notes.length) newNote();
     else openNote(notes[0].id);

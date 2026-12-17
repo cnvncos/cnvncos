@@ -817,7 +817,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   }
   $('updateBtn').onclick=function(){
     if(inApp){
-      $('updateMask').hidden=false; updText('');
+      $('updateMask').hidden=false; if(updBusy) return; updText('');
       clearUpdateDot();   // 用户已经看到弹窗，红点熄灭
       // 后台已经查到新版本就用缓存结果，不再重连服务器（网络差时重查反而容易失败）
       if(updInfo && updInfo.hasUpdate) renderUpdateFound(updInfo);
@@ -828,6 +828,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   $('updateRetry').onclick=function(){ checkUpdate(false); };
   $('updateClose').onclick=function(){
     $('updateMask').hidden=true;
+    if(updBusy) return;
     $('updateDo').disabled=false;
     stopPoll();
   };

@@ -467,8 +467,8 @@ body.cal1 .layout{justify-content:center}
 .weekrow{display:grid;grid-template-columns:repeat(7,1fr);background:#fce4ec;border-radius:5px;margin-bottom:2px;margin-top:6px}
 .weekrow div{text-align:center;font-size:15px;padding:4px 0;color:#6d4c5a;font-weight:600}
 .weekrow .we{color:#dc2626}
-.grid{display:grid;grid-template-columns:repeat(7,1fr);border-top:1.5px solid #f0c4d4;border-left:1.5px solid #f0c4d4}
-.cell{min-height:48px;border-right:1.5px solid #f0c4d4;border-bottom:1.5px solid #f0c4d4;padding:3px 3px;transition:background .12s}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1.5px solid #f0c4d4;border-left:1.5px solid #f0c4d4}
+.cell{min-width:0;min-height:48px;border-right:1.5px solid #f0c4d4;border-bottom:1.5px solid #f0c4d4;padding:3px 3px;transition:background .12s}
 .cell.out{background:#fdf3f7}
 .cell.drop-target{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:-2px}
 .cell.sel-date{outline:2px solid var(--accent);outline-offset:-2px}
@@ -709,6 +709,13 @@ body.mobile .handle{display:none!important}
 body.mobile .wrap{padding:12px 10px 28px}
 body.mobile .header{padding:0 2px 6px}
 body.mobile h1{font-size:28px;letter-spacing:1px}
+@media(max-width:440px){
+  body.mobile .htitle{justify-content:flex-start;gap:7px}
+  body.mobile .sidefloat #undoFloatBtn{min-width:72px;padding:0 8px}
+}
+@media(max-height:460px){
+  body.mobile .sidebar .sideops{position:static}
+}
 body.mobile .sub{font-size:13px;margin-top:2px}
 /* 显示范围两行：同一套网格列，起始/结束严格上下对齐 */
 body.mobile .rangectl{display:grid;grid-template-columns:26px 74px 14px 56px 14px 64px;gap:8px 4px;justify-content:center;align-items:center;font-size:12px}
@@ -2422,8 +2429,9 @@ function initState(){
   });
   return normalize(s);
 }
+let loadedCalendarRaw=null;
 function load(){
-  try{ const s=localStorage.getItem(KEY); if(s) return normalize(JSON.parse(s)); }catch(e){}
+  try{ const s=loadedCalendarRaw=localStorage.getItem(KEY); if(s) return normalize(JSON.parse(s)); }catch(e){}
   return null;
 }
 // 一次性迁移：清空旧版本注入的示例数据与本机活动，从零开始（只执行一次）
@@ -2449,16 +2457,27 @@ function warnStorage(){
 }
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){ warnStorage(); } }
 let state = load() || initState();
-save();
+// 初次载入只在初始化或迁移时写入，避免无条件重写其他页的数据。
+try{
+  const stored=localStorage.getItem(KEY);
+  if(stored===loadedCalendarRaw&&(!stored||JSON.stringify(state)!==stored)) save();
+}catch(e){warnStorage();}
 let dragData = null;
 let undoStack = [];
 let redoStack = [];
 // 撤回栈持久化（2026-12-01）：刷新后仍可撤回。步数从 100 降到 30 —— 每步是整份数据快照，
 // localStorage 一般只有 5MB，100 步会把正常存档也挤爆。写满时丢最旧一半再写。
 const UKEY = "plan_calendar_undo_v1";
+// 游客撤销记录只归本标签页，按原始存储快照校验，避免撤销其他页的修改。
+function guestHistory(){
+  const account=localStorage.getItem("plan_calendar_account_v1");
+  return !account||account==="null";
+}
 function loadHist(){
   try{
-    const o = JSON.parse(localStorage.getItem(UKEY) || "null");
+    const guest=guestHistory();
+    const o=JSON.parse((guest?sessionStorage:localStorage).getItem(UKEY)||"null");
+    if(guest&&o&&(o.base!==loadedCalendarRaw||performance.getEntriesByType("navigation")[0]?.type!=="reload")) return {u:[],r:[],changed:false};
     if(o && Array.isArray(o.u)){
       const u=o.u.slice(-30), r=Array.isArray(o.r)?o.r.slice(-30):[];
       return {u:u,r:r,changed:u.length!==o.u.length||r.length!==(o.r||[]).length};
@@ -2467,14 +2486,20 @@ function loadHist(){
   return {u:[],r:[],changed:false};
 }
 function saveHist(){
-  const dump = () => JSON.stringify({u:undoStack.slice(-30), r:redoStack.slice(-30)});
-  try{ localStorage.setItem(UKEY, dump()); }
+  try{ if(typeof guestBase==="string"&&!loggedIn()&&localStorage.getItem(KEY)!==guestBase) return; }catch(e){}
+  const writeHistory=()=>{
+    const guest=guestHistory();
+    const data={u:undoStack.slice(-30),r:redoStack.slice(-30)};
+    if(guest) data.base=localStorage.getItem(KEY);
+    (guest?sessionStorage:localStorage).setItem(UKEY,JSON.stringify(data));
+  };
+  try{ writeHistory(); }
   catch(e){
     // 写满：丢掉最旧的一半再试；仍失败就放弃持久化（不影响本次会话的内存撤回）
     try{
       undoStack.splice(0,Math.ceil(undoStack.length/2));
       redoStack.splice(0,Math.ceil(redoStack.length/2));
-      localStorage.setItem(UKEY, dump());
+      writeHistory();
       updateUndoBtn();
     }catch(e2){ try{ warnStorage(); }catch(e3){} }
   }
@@ -5839,6 +5864,7 @@ function showImportConfirm(r){
     let saveCount="未知";
     try{ const arr=JSON.parse(saves); if(Array.isArray(arr)) saveCount=arr.length+" 条"; }catch(e){}
     document.getElementById("importWarn").textContent=
+      obj.conflictOnly?"冲突副本仅替换游客日历计划，保留存档和设置。请先备份当前计划。":
       "备份时间："+(obj.time||"未知")+"　存档："+saveCount+
       "。恢复后会用备份里的内容覆盖当前所有活动、待定、存档和设置，且此操作无法撤回。确定继续吗？";
   }
@@ -5872,6 +5898,31 @@ function closeImportModal(){ document.getElementById("importMask").hidden=true; 
 function confirmImport(){
   if(!pendingBackup) return;
   const d=pendingBackup.obj.data;
+  if(pendingBackup.obj.conflictOnly){
+    // 只恢复日历计划，禁止清除存档设置或强推到云端。
+    if(loggedIn()||calendarAccountOnDisk()||guestPending||document.getElementById("guestConflict")){
+      alert("请先处理未保存内容，在游客模式下单独恢复冲突副本。");return;
+    }
+    const raw=d[KEY];
+    let restored;
+    try{
+      restored=JSON.parse(raw);
+      if(!Array.isArray(restored.items)||!restored.moved||typeof restored.moved!=="object") throw Error();
+      restored=normalize(restored);
+    }catch(e){alert("冲突副本格式错误");return;}
+    if(!confirm("仅替换当前游客日历计划，保留存档和设置。请确认已备份现有计划。")) return;
+    withCalendarLock(()=>{
+      if(forcePushPending()){
+        alert("已有完整备份待同步，已暂停恢复冲突副本。请先处理原备份的同步，再重试。");return;
+      }
+      if(calendarAccountOnDisk()||loggedIn()||guestPending||localStorage.getItem(KEY)!==guestBase){
+        alert("数据已变化，未恢复。请刷新后重试。");return;
+      }
+      pushHistory();state=restored;guestPending=JSON.stringify(state);commitGuest();
+      if(!document.getElementById("guestConflict")){pendingBackup=null;closeImportModal();syncRangeSelects();render();}
+    }).catch(()=>warnStorage());
+    return;
+  }
   // 先清掉可选键，避免备份里没有的旧界面设置、旧存档残留在本机
   [UI_KEY,SAVE_KEY,AUTO_KEY,AUTO_INT_KEY,AUTO_LAST_KEY].forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
   BACKUP_KEYS.forEach(k=>{ if(k in d){ try{ localStorage.setItem(k,d[k]); }catch(e){} } });
@@ -5984,6 +6035,7 @@ function openImportConfirm2(){
   }else{
     const t=pendingBackup.obj.time||"未知";
     document.getElementById("impWarn2").textContent=
+      pendingBackup.obj.conflictOnly?"仅替换游客日历计划，保留存档和设置。确认继续吗？":
       "备份时间："+t+"。导入会用备份内容覆盖当前全部活动、待定、存档和设置，且无法撤回。确定继续吗？";
     report.innerHTML=""; report.hidden=true;
     go.textContent="确认导入";
@@ -6310,7 +6362,12 @@ function resetSyncIfAccountChanged(uid){
   try{ localStorage.removeItem(LOCAL_AT_KEY); }catch(e){}
   saveSync();
 }
+async function ensureGuestSettled(){
+  if(guestPending) await withCalendarLock(()=>{});
+  if(document.getElementById("guestConflict")) throw new Error("请先处理本页冲突副本，再登录");
+ }
 async function doLogin(name,pass){
+  await ensureGuestSettled();
   const j=await tokenLogin(name,pass);
   const meta=(j.user&&j.user.user_metadata)||{};
   const uname=meta.username||meta.display_name||"";
@@ -6326,6 +6383,7 @@ async function doLogin(name,pass){
   }
 }
 async function doRegister(name,pass,hint,username){
+  await ensureGuestSettled();
   const email=accountEmail(name);
   const meta={account:name,username:username||name,display_name:username||name,hint:hint||""};
   const j=await api("/auth/v1/signup",{method:"POST",auth:false,body:{email,password:pass,data:meta}});
@@ -6385,6 +6443,8 @@ async function ensureToken(){
 // 清的是「数据 + 登录态」，只保留账号名、上次导出时间、闲置计时、一次性迁移标记。
 // 关键：先上锁禁止上行，再清内存与本地存储，避免空数据被同步覆盖云端。
 function clearLocalData(){
+  guestEpoch++;guestPending=null;try{sessionStorage.removeItem(UKEY);localStorage.removeItem(UKEY);sessionStorage.removeItem(guestDraftKey);}catch(e){}
+  document.getElementById("guestConflict")?.remove();
   setPrivacyLock();
   if(dirtyTimer){ clearTimeout(dirtyTimer); dirtyTimer=null; }
   if(dirtyRetryTimer){ clearTimeout(dirtyRetryTimer); dirtyRetryTimer=null; }
@@ -6401,6 +6461,7 @@ function clearLocalData(){
   try{ Object.keys(localStorage).forEach(k=>{ if(k.indexOf(BACKUP_LAST_PREFIX)===0) localStorage.removeItem(k); }); }catch(e){}
   // 内存态回到初始空白
   state=initState();
+  guestBase=null;
   ui=loadUi();
   fMonths=new Set(); fTypes=new Set();
   undoStack.length=0; redoStack.length=0; saveHist();
@@ -7097,11 +7158,146 @@ function dataCoreSig(){
     types:state.types||[], baseTypes:state.baseTypes||{}, baseAlarm:state.baseAlarm||{}
   });
 }
+// 游客各标签页共享同一个存储键。仅合并能证明是独立新增的内容；
+// 遇到编辑、删除、恢复与其他页写入交错时保留双方版本。
+let guestBase=JSON.stringify(state), guestPending=null, guestEpoch=0;
+loadedCalendarRaw=null;
+const guestDraftKey=KEY+"_conflict";
+function calendarAccountOnDisk(){
+  const account=localStorage.getItem(ACC_KEY);
+  return account&&account!=="null";
+}
+function guestMerge(base,local,remote){
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const rest=({items,moved,...fields})=>fields;
+  if(!same(rest(local),rest(base))) return null;
+  const result=JSON.parse(JSON.stringify(remote));
+  let added=0;
+  function append(before,after,target){
+    if(!Array.isArray(after)||!Array.isArray(target)||!same(before,after.slice(0,before.length))) return false;
+    for(const row of after.slice(before.length)){
+      if(row.id&&target.some(x=>x.id===row.id)) return false;
+      target.push(row); added++;
+    }
+    return true;
+  }
+  if(!append(base.items,local.items,result.items)) return null;
+  for(const date of new Set([...Object.keys(base.moved),...Object.keys(local.moved)])){
+    if(!/^\d{4}-\d{1,2}-\d{1,2}$/.test(date)) return null;
+    const rows=result.moved[date]||[];
+    if(!append(base.moved[date]||[],local.moved[date]||[],rows)) return null;
+    if(rows.length) result.moved[date]=rows;
+  }
+  return added?result:null;
+}
+function guestConflict(raw){
+  if(document.getElementById("guestConflict")) return;
+  let kept=false;
+  try{sessionStorage.setItem(guestDraftKey,raw);kept=true;}catch(e){warnStorage();}
+  let bar=document.getElementById("guestConflict");
+  if(!bar){
+    bar=document.createElement("dialog"); bar.id="guestConflict";bar.oncancel=e=>e.preventDefault();
+    bar.style.cssText="position:fixed;top:0;left:0;right:0;z-index:2000;padding:12px;background:#fff4de;color:#702e00";
+    bar.innerHTML='<span></span> <button type="button">导出本页副本</button> <button type="button" class="dismiss">已处理</button>';
+    document.body.appendChild(bar);
+    if(bar.showModal) bar.showModal(); else bar.setAttribute("open","");
+  }
+  bar.querySelector(".dismiss").onclick=()=>{
+    if(!confirm("已核对或导出副本？继续将清除本页冲突副本并重新加载已保存的计划。")) return;
+    sessionStorage.removeItem(guestDraftKey);bar.remove();location.reload();
+  };
+  bar.querySelector("span").textContent=kept?"保存冲突，副本仅在此标签页保留。请在关闭前导出，再核对计划。":"保存失败，请勿关页，立即导出副本。";
+  bar.querySelector("button").onclick=()=>{
+    const url=URL.createObjectURL(new Blob([JSON.stringify({magic:BACKUP_MAGIC,conflictOnly:true,time:timeStamp(),data:{[KEY]:raw}})],{type:"application/json"}));
+    const a=document.createElement("a");a.href=url;a.download="画饼日历冲突副本.json";a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+}
+function invalidateGuestUndo(){
+  undoStack.length=0;redoStack.length=0;updateUndoBtn();
+}
+function commitGuest(){
+  const raw=guestPending;
+  if(!raw) return;
+  guestPending=null;
+  try{
+    if(loggedIn()||calendarAccountOnDisk()){
+      guestConflict(raw);return;
+    }
+    const disk=localStorage.getItem(KEY);
+    let next=raw;
+    if(disk!==guestBase&&disk!==raw){
+      const combined=disk&&guestMerge(JSON.parse(guestBase),JSON.parse(raw),JSON.parse(disk));
+      if(!combined){guestConflict(raw);return;}
+      next=JSON.stringify(combined);
+    }
+    localStorage.setItem(KEY,next);
+    guestBase=next;
+    if(next===raw) saveHist();
+    if(next!==raw){
+      state=JSON.parse(next);invalidateGuestUndo();saveHist();syncRangeSelects();render();
+      showExportToast("已合并其他标签页的计划");
+    }
+    const sig=dataCoreSig();
+    if(sig!==lastDataSig){lastDataSig=sig;cloudMarkDirty();}
+  }catch(e){warnStorage();guestConflict(raw);}
+}
+// 无 Web Locks 的浏览器使用同源、同对象仓库的读写事务排队。
+// 锁库不保存计划。事务活跃时同步完成读、合并和写，不能跨 await。
+function withCalendarLock(fn){
+  if(navigator.locks) return navigator.locks.request(KEY,fn);
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open(KEY+"_mutex",1);
+    open.onupgradeneeded=()=>open.result.createObjectStore("queue");
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const db=open.result;
+      try{
+        const tx=db.transaction("queue","readwrite");
+        tx.oncomplete=()=>resolve();
+        tx.onabort=()=>reject(tx.error);
+        tx.objectStore("queue").get(0).onsuccess=()=>fn();
+      }catch(e){reject(e);}
+      finally{db.close();}
+    };
+  });
+}
+function saveGuest(){
+  const raw=JSON.stringify(state);
+  if(document.getElementById("guestConflict")) return;
+  if(!guestPending&&raw===guestBase) return;
+  const queued=guestPending!==null;
+  guestPending=raw;
+  if(queued) return;
+  const epoch=guestEpoch;
+  withCalendarLock(()=>{if(epoch===guestEpoch) commitGuest();}).catch(()=>{
+    if(epoch===guestEpoch&&guestPending){guestConflict(guestPending);guestPending=null;}
+  });
+}
+// 页面退出时不能绕过锁强写。刷新保留草稿，关页前提示尚有未落盘内容。
+window.addEventListener("beforeunload",e=>{
+  if(!guestPending&&!document.getElementById("guestConflict")) return;
+  e.preventDefault();e.returnValue="";
+});
+window.addEventListener("pagehide",()=>{
+  if(!guestPending) return;
+  guestConflict(guestPending);guestPending=null;guestEpoch++;
+});
+window.addEventListener("storage",e=>{
+  if(e.key!==KEY||loggedIn()||calendarAccountOnDisk()||localStorage.getItem(KEY)===guestBase) return;
+  invalidateGuestUndo();
+  if(!guestPending) showExportToast("其他标签页已更新，刷新查看最新计划");
+});
+try{
+  const draft=sessionStorage.getItem(guestDraftKey);
+  if(draft&&!calendarAccountOnDisk()) guestConflict(draft);
+}catch(e){}
+
 (function wrapWriters(){
   const oSave=save, oSaveUi=saveUi, oPersist=persistSaves;
   lastDataSig=dataCoreSig();
   // 只有活动数据真的变了才触发上传；界面设置（主题、布局、月份范围、滚动）只存本机，但下次上传时会一起带上
-  save=function(){ const r=oSave.apply(this,arguments); const sig=dataCoreSig(); if(sig!==lastDataSig){ lastDataSig=sig; cloudMarkDirty(); } return r; };
+  save=function(){ if(!loggedIn()&&!applyingCloud) return saveGuest(); const r=oSave.apply(this,arguments); guestBase=JSON.stringify(state); const sig=dataCoreSig(); if(sig!==lastDataSig){ lastDataSig=sig; cloudMarkDirty(); } return r; };
   saveUi=function(){ return oSaveUi.apply(this,arguments); };
   persistSaves=function(){ const r=oPersist.apply(this,arguments); cloudMarkDirty(); return r; };
 })();

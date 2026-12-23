@@ -3733,7 +3733,9 @@ function render(){
   const nUntimed=filtered.filter(o=>!o.it.period).length;
   const nTimed=filtered.length-nUntimed;
   const nDone=shownDone.length;
-  const head=(shownN===totalAll?totalAll:shownN+" / "+totalAll)+" 项";
+  // 只要任一筛选条件生效，就同时显示筛选后 N 与总数 M；不用「结果数≠总数」判断，避免恰好全匹配时退回总数
+  const hasFilter=!!(fYears.size||fMonths.size||fTypes.size||fActTypes.size||searchQ);
+  const head=(hasFilter?shownN+" / "+totalAll:totalAll)+" 项";
   document.getElementById("sideCount").textContent=head+" · 待定 "+nUntimed+" · 时段 "+nTimed+" · 已定 "+nDone;
   const starClearBtn=document.getElementById("starClearBtn");
   if(starClearBtn) starClearBtn.disabled=!(state.items.some(it=>it.star)||doneGroups.some(g=>g.star));

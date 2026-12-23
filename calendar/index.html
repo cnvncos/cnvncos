@@ -272,6 +272,14 @@ html.dark .import-hint code{background:#334155}
 .mspanel label{display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;padding:4px 6px;border-radius:5px;cursor:pointer;white-space:nowrap}
 .mspanel label:hover{background:#f1f5f9}
 .mspanel label input{width:13px;height:13px;margin:0;accent-color:var(--accent);cursor:pointer}
+.msyears{display:flex;flex-wrap:wrap;gap:2px 6px;padding:2px 2px 4px;border-bottom:1px solid #eef2f7;margin-bottom:4px}
+.msyears label{display:inline-flex}
+.msall-months{margin-top:4px}
+.msy-group{margin:2px 0 4px}
+.msy-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#94a3b8;padding:2px 6px}
+.msy-head button{font-size:11px;border:none;background:none;color:var(--accent-deep);cursor:pointer;padding:2px 4px}
+.msy-head button:hover{text-decoration:underline}
+.msy-group label{padding-left:14px}
 .autojumprow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 2px 8px;flex-wrap:wrap}
 .readbtn{background:var(--accent-deep);border:1px solid var(--accent-deep);color:#fff;font-size:13px;font-weight:600;padding:6px 11px;border-radius:6px}
 .readbtn:hover{filter:brightness(1.08)}
@@ -900,7 +908,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
       <div class="sortrow"><div class="sortpick"><button class="sortbtn" id="sortBtn" type="button" title="选择排序方式">⇅ 排序：时间</button><div class="sortpanel" id="sortPanel" hidden></div></div><span class="sidecount" id="sideCount">0 项</span></div>
       <div class="filterbar">
         <div class="msfilter">
-          <button class="msbtn" id="fMonthBtn" type="button" title="按时间筛选，可多选；不选=全部">按时间筛选</button>
+          <button class="msbtn" id="fMonthBtn" type="button" title="只选年份=该年全部月份；再勾月份=只筛该年该月；不选=全部">按时间筛选</button>
           <div class="mspanel" id="fMonthPanel" hidden></div>
         </div>
         <div class="msfilter">
@@ -1575,11 +1583,12 @@ function loadUi(){
   try{
     const s=JSON.parse(localStorage.getItem(UI_KEY));
     if(s&&typeof s.w==="number"&&s.w>=240&&s.w<=2400)
-      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], fActTypes:Array.isArray(s.fActTypes)?s.fActTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null, undoRx:(typeof s.undoRx==="number"&&s.undoRx>=0&&s.undoRx<=1)?s.undoRx:null, undoRy:(typeof s.undoRy==="number"&&s.undoRy>=0&&s.undoRy<=1)?s.undoRy:null};
+      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fYears:Array.isArray(s.fYears)?s.fYears.filter(x=>typeof x==="string").slice(0,20):[], fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], fActTypes:Array.isArray(s.fActTypes)?s.fActTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null, undoRx:(typeof s.undoRx==="number"&&s.undoRx>=0&&s.undoRx<=1)?s.undoRx:null, undoRy:(typeof s.undoRy==="number"&&s.undoRy>=0&&s.undoRy<=1)?s.undoRy:null};
   }catch(e){}
-  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fMonths:[],fTypes:[],fActTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null,undoRx:null,undoRy:null};
+  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fYears:[],fMonths:[],fTypes:[],fActTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null,undoRx:null,undoRy:null};
 }
 let ui=loadUi();
+let _effMonths=null; // 有效月份集合缓存，render 与筛选集合变动时失效
 // 日间配色统一为樱花粉：本机保存过的旧浅色主题一律迁移（夜间深色主题不受影响）
 try{
   if(!localStorage.getItem("plan_calendar_theme_migrated_v1")){
@@ -2473,7 +2482,7 @@ function warnStorage(){
   clearTimeout(el._storageTimer);
   el._storageTimer=setTimeout(()=>{ el.classList.remove("show"); },6000);
 }
-function save(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){ warnStorage(); } }
+function save(){ _effMonths=null; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){ warnStorage(); } }
 let state = load() || initState();
 // 初次载入只在初始化或迁移时写入，避免无条件重写其他页的数据。
 try{
@@ -2540,8 +2549,10 @@ function applyHistUi(h){
   if(!h||!h.ui) return;
   Object.assign(ui,JSON.parse(JSON.stringify(h.ui)));
   fMonths=new Set(Array.isArray(ui.fMonths)?ui.fMonths:[]);
+  fYears=new Set(Array.isArray(ui.fYears)?ui.fYears:[]);
   fTypes=new Set(Array.isArray(ui.fTypes)?ui.fTypes:[]);
   fActTypes=new Set(Array.isArray(ui.fActTypes)?ui.fActTypes:[]);
+  syncYearsFromMonths();
   // 布局也要跟着撤回：列数 / 隐藏日历清单 / 手机电脑布局 / 排序 / 主题 / 悬浮按钮位置
   try{
     if(window.Cal&&typeof Cal.setTheme==="function"){
@@ -3565,18 +3576,39 @@ function getMonths(){
   }
   return res;
 }
-// ===== 筛选：月份/类型均支持多选，空集合 = 全部 =====
+// ===== 筛选：年份/月份两级联动 + 类型多选，空集合 = 全部 =====
 const FILTER_TYPES={pending:"待定",done:"已定",star:"标星",ongoing:"未结束",ended:"已结束"};
-let fMonths=new Set(ui.fMonths||[]), fTypes=new Set(ui.fTypes||[]), fActTypes=new Set(ui.fActTypes||[]);
+let fYears=new Set(ui.fYears||[]), fMonths=new Set(ui.fMonths||[]), fTypes=new Set(ui.fTypes||[]), fActTypes=new Set(ui.fActTypes||[]);
+// 旧存档只有 fMonths 没有 fYears：把对应年份补进 fYears，使「只筛这些月」的旧语义保持不变
+function syncYearsFromMonths(){ fMonths.forEach(k=>fYears.add(String(k.split("-")[0]))); _effMonths=null; }
+syncYearsFromMonths();
+// 只勾年份 -> 该年全部有活动的月份；勾了该年月份 -> 只取该年已勾月份；空集合 -> 全部
+function effectiveMonths(){
+  if(_effMonths) return _effMonths;
+  const out=new Set();
+  if(!fYears.size&&!fMonths.size) return _effMonths=out;
+  const byYear={};
+  allActiveMonths().forEach(([y,m])=>{ const s=String(y); (byYear[s]=byYear[s]||[]).push(s+"-"+m); });
+  fYears.forEach(y=>{
+    const s=String(y);
+    const picked=[...fMonths].filter(k=>String(k.split("-")[0])===s);
+    if(picked.length) picked.forEach(k=>out.add(k));
+    else (byYear[s]||[]).forEach(k=>out.add(k));
+  });
+  fMonths.forEach(k=>{ if(!fYears.has(String(k.split("-")[0]))) out.add(k); });
+  return _effMonths=out;
+}
 // 筛选条件跟着界面设定一起保存（刷新与载入存档都还原）
-function saveFilters(){ ui.fMonths=[...fMonths]; ui.fTypes=[...fTypes]; ui.fActTypes=[...fActTypes]; saveUi(); }
+function saveFilters(){ ui.fYears=[...fYears]; ui.fMonths=[...fMonths]; ui.fTypes=[...fTypes]; ui.fActTypes=[...fActTypes]; _effMonths=null; saveUi(); }
 function filterMonthMatchPeriod(it){
-  if(!fMonths.size) return true;
-  return !!(it.period&&Array.isArray(it.period.months)&&it.period.months.some(k=>fMonths.has(k)));
+  if(!fYears.size&&!fMonths.size) return true;
+  const eff=effectiveMonths();
+  return !!(it.period&&Array.isArray(it.period.months)&&it.period.months.some(k=>eff.has(k)));
 }
 function filterMonthMatchDays(dks){
-  if(!fMonths.size) return true;
-  return (dks||[]).some(dk=>fMonths.has(_dkMonth(dk)));
+  if(!fYears.size&&!fMonths.size) return true;
+  const eff=effectiveMonths();
+  return (dks||[]).some(dk=>eff.has(_dkMonth(dk)));
 }
 // 类型筛选多选取并集：勾了「标星」时，标星活动无论未定/已定都会显示
 // 状态维度：「未结束」= 待定 + 所有未到期的已定（含内置节日）；「已结束」= 过期的已定
@@ -3610,17 +3642,34 @@ function buildTypeFilter(doneGroups){
 }
 function buildFilterUI(months){
   const ks=months.map(([y,m])=>y+"-"+m);
+  const years=[...new Set(months.map(([y])=>String(y)))];
   [...fMonths].forEach(k=>{ if(ks.indexOf(k)<0) fMonths.delete(k); });
-  document.getElementById("fMonthPanel").innerHTML='<div class="msall"><span>按月份</span><span><button type="button" data-msall="month">全选</button><button type="button" data-msnone="month">清空</button></span></div>'
-    +months.map(([y,m])=>{const k=y+"-"+m;return '<label><input type="checkbox" data-msm="'+k+'" '+(fMonths.has(k)?"checked":"")+'>'+y+'年'+m+'月</label>';}).join("");
+  [...fYears].forEach(y=>{ if(years.indexOf(String(y))<0) fYears.delete(String(y)); });
+  syncYearsFromMonths();
+  const yearHtml='<div class="msall"><span>按年份（只选=整年）</span><span><button type="button" data-msall="year">全选</button><button type="button" data-msnone="year">清空</button></span></div>'
+    +'<div class="msyears">'+years.map(y=>'<label><input type="checkbox" data-msy="'+y+'" '+(fYears.has(y)?"checked":"")+'>'+y+'年</label>').join("")+'</div>';
+  const monthHtml=fYears.size
+    ? '<div class="msall msall-months"><span>按月份（勾选=该年该月）</span></div>'
+      +[...fYears].sort().map(y=>{
+        const ym=months.filter(([yy])=>String(yy)===y);
+        return '<div class="msy-group"><div class="msy-head"><span>'+y+'年</span><span><button type="button" data-msall="month" data-msyall="'+y+'">全选</button><button type="button" data-msnone="month" data-msynone="'+y+'">清空</button></span></div>'
+          +ym.map(([yy,m])=>{const k=yy+"-"+m;return '<label><input type="checkbox" data-msm="'+k+'" '+(fMonths.has(k)?"checked":"")+'>'+m+'月</label>';}).join("")+'</div>';
+      }).join("")
+    : '';
+  document.getElementById("fMonthPanel").innerHTML=yearHtml+monthHtml;
   document.getElementById("fTypePanel").innerHTML='<div class="msall"><span>按类型</span><span><button type="button" data-msall="type">全选</button><button type="button" data-msnone="type">清空</button></span></div>'
     +Object.keys(FILTER_TYPES).map(k=>'<label><input type="checkbox" data-mst="'+k+'" '+(fTypes.has(k)?"checked":"")+'>'+FILTER_TYPES[k]+'</label>').join("");
   const mBtn=document.getElementById("fMonthBtn"), tBtn=document.getElementById("fTypeBtn");
-  if(fMonths.size===0) mBtn.textContent="按时间筛选";
-  else if(fMonths.size===1){ const p=[...fMonths][0].split("-"); mBtn.textContent=(+p[0])+"年"+(+p[1])+"月"; }
-  else mBtn.textContent="已选 "+fMonths.size+" 个月";
+  if(!fYears.size&&!fMonths.size) mBtn.textContent="按时间筛选";
+  else if(fYears.size===1){
+    const y=[...fYears][0];
+    const yms=[...fMonths].filter(k=>String(k.split("-")[0])===y);
+    if(!yms.length) mBtn.textContent=y+"年";
+    else if(yms.length===1) mBtn.textContent=y+"年"+(+yms[0].split("-")[1])+"月";
+    else mBtn.textContent=y+"年 已选 "+yms.length+" 个月";
+  } else mBtn.textContent="已选 "+fYears.size+" 年"+(fMonths.size?" / "+fMonths.size+" 个月":"");
   tBtn.textContent=fTypes.size===0?"按类型筛选":(fTypes.size===1?FILTER_TYPES[[...fTypes][0]]:"已选 "+fTypes.size+" 项");
-  mBtn.classList.toggle("on",fMonths.size>0);
+  mBtn.classList.toggle("on",fYears.size>0||fMonths.size>0);
   tBtn.classList.toggle("on",fTypes.size>0);
 }
 function closeFilterPanels(){
@@ -3639,6 +3688,7 @@ function toggleFilterPanel(which){
 }
 let pendSearch=""; // 清单搜索词，只影响显示，不写存储
 function render(){
+  _effMonths=null; // 活动可能变动，重算有效月份
   nhHide(); // 重绘前收起悬停卡片，避免旧节点残留
   computeColors();
   const months=getMonths();
@@ -4621,17 +4671,44 @@ document.addEventListener("click",e=>{
   closeSideMenu();
 });
 document.getElementById("fMonthPanel").addEventListener("click",e=>{
-  if(e.target.closest("[data-msall]")){ allActiveMonths().forEach(([y,m])=>fMonths.add(y+"-"+m)); saveFilters(); render(); return; }
-  if(e.target.closest("[data-msnone]")){ fMonths.clear(); saveFilters(); render(); }
+  const all=e.target.closest("[data-msall]"), none=e.target.closest("[data-msnone]");
+  if(!all&&!none) return;
+  const kind=(all||none).dataset.msall||(all||none).dataset.msnone;
+  if(kind==="year"){
+    if(all){ allActiveMonths().forEach(([y])=>fYears.add(String(y))); fMonths.clear(); }
+    else { fYears.clear(); fMonths.clear(); }
+  }else if(kind==="month"){
+    const y=(all||none).dataset.msyall||(all||none).dataset.msynone;
+    if(y){
+      fYears.add(y);
+      const ym=allActiveMonths().filter(([yy])=>String(yy)===y).map(([yy,m])=>yy+"-"+m);
+      ym.forEach(k=>all?fMonths.add(k):fMonths.delete(k));
+    }else{
+      if(all){ syncYearsFromMonths(); allActiveMonths().forEach(([y,m])=>fMonths.add(y+"-"+m)); }
+      else fMonths.clear();
+    }
+  }
+  saveFilters(); render();
 });
 document.getElementById("fTypePanel").addEventListener("click",e=>{
   if(e.target.closest("[data-msall]")){ Object.keys(FILTER_TYPES).forEach(k=>fTypes.add(k)); saveFilters(); render(); return; }
   if(e.target.closest("[data-msnone]")){ fTypes.clear(); saveFilters(); render(); }
 });
 document.getElementById("fMonthPanel").addEventListener("change",e=>{
-  const cb=e.target.closest("[data-msm]"); if(!cb) return;
-  cb.checked?fMonths.add(cb.dataset.msm):fMonths.delete(cb.dataset.msm);
-  saveFilters(); render();
+  const yc=e.target.closest("[data-msy]");
+  if(yc){
+    const y=yc.dataset.msy;
+    if(yc.checked) fYears.add(y);
+    else { fYears.delete(y); [...fMonths].forEach(k=>{ if(String(k.split("-")[0])===y) fMonths.delete(k); }); }
+    saveFilters(); render(); return;
+  }
+  const mc=e.target.closest("[data-msm]");
+  if(mc){
+    const k=mc.dataset.msm, y=String(k.split("-")[0]);
+    if(mc.checked){ fYears.add(y); fMonths.add(k); }
+    else fMonths.delete(k);
+    saveFilters(); render();
+  }
 });
 document.getElementById("fTypePanel").addEventListener("change",e=>{
   const cb=e.target.closest("[data-mst]"); if(!cb) return;
@@ -4680,8 +4757,8 @@ function jumpToDate(dk){
 function flashSideEntry(key){
   let el=document.querySelector('#sideList [data-donekey="'+CSS.escape(key)+'"]');
   // 目标被筛选隐藏时自动清除筛选，保证定位始终生效
-  if(!el&&(fMonths.size||fTypes.size)){
-    fMonths.clear(); fTypes.clear(); saveFilters();
+  if(!el&&(fYears.size||fMonths.size||fTypes.size)){
+    fYears.clear(); fMonths.clear(); fTypes.clear(); saveFilters();
     render();
     el=document.querySelector('#sideList [data-donekey="'+CSS.escape(key)+'"]');
   }
@@ -5046,8 +5123,10 @@ function loadSlot(id){
     saveUi();
     // 筛选条件同步回内存集合并重绘清单
     fMonths=new Set(Array.isArray(ui.fMonths)?ui.fMonths:[]);
+    fYears=new Set(Array.isArray(ui.fYears)?ui.fYears:[]);
     fTypes=new Set(Array.isArray(ui.fTypes)?ui.fTypes:[]);
     fActTypes=new Set(Array.isArray(ui.fActTypes)?ui.fActTypes:[]);
+    syncYearsFromMonths();
     applyTheme(); syncThemeUI();
     applyUi(); applyCalCols(); syncViewToggles(); applySortBtn();
     const aj=document.getElementById("autoJumpChk"); if(aj) aj.checked=ui.autoJump!==false;
@@ -6496,7 +6575,7 @@ function clearLocalData(){
   state=initState();
   guestBase=null;
   ui=loadUi();
-  fMonths=new Set(); fTypes=new Set();
+  fYears=new Set(); fMonths=new Set(); fTypes=new Set(); fActTypes=new Set(); _effMonths=null;
   undoStack.length=0; redoStack.length=0; saveHist();
   selDate=null; pendSearch=""; sideSearchEl.value=""; sideSearchClear.hidden=true;
   batchMode=false; batchSel.clear(); saveBatch=false; saveSel.clear(); pendingSaveDel=null;
@@ -6965,13 +7044,16 @@ function applyCloudData(d){
       Object.assign(ui,_du);
       saveUi();
       fMonths=new Set(Array.isArray(ui.fMonths)?ui.fMonths:[]);
+      fYears=new Set(Array.isArray(ui.fYears)?ui.fYears:[]);
       fTypes=new Set(Array.isArray(ui.fTypes)?ui.fTypes:[]);
       fActTypes=new Set(Array.isArray(ui.fActTypes)?ui.fActTypes:[]);
+      syncYearsFromMonths();
       applyTheme(); syncThemeUI(); applyUi(); applyCalCols(); syncViewToggles(); applySortBtn();
       const aj=document.getElementById("autoJumpChk"); if(aj) aj.checked=ui.autoJump!==false;
     }
     if(Array.isArray(d.saves)) persistSaves(d.saves);
     if(Array.isArray(ui.fMonths)) ui.fMonths=Array.from(fMonths);
+    ui.fYears=Array.from(fYears);
     if(Array.isArray(ui.fTypes)) ui.fTypes=Array.from(fTypes);
     ui.fActTypes=Array.from(fActTypes);
     syncRangeSelects(); save(); render(); restoreScrollPos();

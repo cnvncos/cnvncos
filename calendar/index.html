@@ -777,6 +777,9 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
 .doneadd:active{background:#166534}
 /* 快速添加弹窗内的日期选择 */
 .qa-date-row select{font-size:13px;padding:2px 3px}
+
+html body .months .cell .chip.ended{background:#e2e8f0!important;color:#475569!important;border-color:#94a3b8}
+html.dark body .months .cell .chip.ended{background:#334155!important;color:#e2e8f0!important;border-color:#64748b}
 </style>
 </head>
 <body>
@@ -3469,7 +3472,7 @@ function delDoneGroup(key){
   g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; if(state.baseAlarm) delete state.baseAlarm[k]; });
   save(); render();
 }
-function monthCard(y,m){
+function monthCard(y,m,endedIds){
   const mk=mkey(y,m);
   const first=new Date(y,m-1,1).getDay();
   const firstMon=(first+6)%7;
@@ -3510,7 +3513,7 @@ function monthCard(y,m){
       const mtip=esc(it.text)+(it.note?"\n备注："+esc(it.note):"");
       const mmarks=typeMarksHtml(it.types);
       const malarm=normalizeAlarm(it.alarm)?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
-      labels+=`<span class="chip ${col} moved${it.star?" starred":""}${selCls}${mmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${mmarks}${malarm}${esc(it.text)}</span>`;
+      labels+=`<span class="chip ${col} moved${endedIds.has(it.id)?" ended":""}${it.star?" starred":""}${selCls}${mmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${mmarks}${malarm}${esc(it.text)}</span>`;
     });
     const we=(new Date(y,m-1,d).getDay()===0||new Date(y,m-1,d).getDay()===6);
     const ftxt=festMap[d]?`<span class="fest">${esc(festMap[d])}</span>`:"";
@@ -3624,12 +3627,14 @@ function render(){
   const months=getMonths();
   const cols=ui.calCols===2?2:1;
   const groups=Array.from({length:cols},()=>[]);
-  months.forEach(([y,m],i)=>groups[i%cols].push(monthCard(y,m)));
+  const doneGroups=collectDoneGroups();
+  const endedIds=new Set();
+  doneGroups.forEach(g=>{if(g.ended) g.ids.forEach(id=>endedIds.add(id));});
+  months.forEach(([y,m],i)=>groups[i%cols].push(monthCard(y,m,endedIds)));
   document.getElementById("months").innerHTML=groups.map(g=>`<div class="col">${g.join("")}</div>`).join("");
   document.getElementById("subTitle").textContent=`${state.range.from[0]}.${state.range.from[1]} — ${state.range.to[0]}.${state.range.to[1]}`;
   // 同步多选筛选（月份选项列出所有有活动的月份，不受当前显示范围限制）
   buildFilterUI(allActiveMonths());
-  const doneGroups=collectDoneGroups();
   buildTypeFilter(doneGroups);
   const searchQ=pendSearch.trim().toLowerCase();
   const matchSearch=(t,note)=>!searchQ||String(t||"").toLowerCase().indexOf(searchQ)>=0||String(note||"").toLowerCase().indexOf(searchQ)>=0;
@@ -6191,6 +6196,17 @@ document.getElementById("rangeBtn").addEventListener("click",applyRange);
 initRangeOptions();
 applyUi();
 render();
+let displayedDay=bjSerialNow();
+function refreshCalendarDay(){
+  const today=bjSerialNow();
+  if(today===displayedDay||document.hidden) return;
+  displayedDay=today;
+  render();
+}
+setInterval(refreshCalendarDay,15000);
+document.addEventListener("visibilitychange",refreshCalendarDay);
+window.addEventListener("pageshow",refreshCalendarDay);
+window.addEventListener("focus",refreshCalendarDay);
 setTimeout(checkAlarms,600); // 打开日历时检查一次提醒（数据渲染完成后）
 // 旧数据首次升级：按名称自动归类的提示（只提示一次）
 if(autoTagCount){

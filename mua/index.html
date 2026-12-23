@@ -278,6 +278,11 @@ body.mobile #map{height:calc(100vh - 300px);min-height:300px}
 @media(max-width:560px){
   .mapwrap:fullscreen .histbar{left:14px;top:58px;max-width:calc(100vw - 28px)}
 }
+.plan-state{font-size:12px;font-weight:600;margin-right:5px}
+body .plan-ended{background:#e2e8f0!important;border-color:#94a3b8!important}
+body .plan-ended,body .plan-ended :is(.row,.k,.t,.s,.pname,.plan-state){color:#475569!important}
+html.dark body .plan-ended{background:#334155!important}
+html.dark body .plan-ended,html.dark body .plan-ended :is(.row,.k,.t,.s,.pname,.plan-state){color:#e2e8f0!important}
 </style>
 </head>
 <body>
@@ -1719,20 +1724,10 @@ function ensurePlanMap(){
 function orderedEntries(list){
   if(entrySort==='name') return list.slice().sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||''),'zh-CN'); });
   if(entrySort==='plan'){
-    const now=new Date(), p2=function(n){ return String(n).padStart(2,'0'); };
-    const nk=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
-    const fut=[], past=[], none=[];
-    list.forEach(function(en){
-      const ks=((planMap&&planMap[en.id])||[]).map(planSortValue).filter(Boolean);
-      const f=ks.filter(function(k){ return k>=nk; }).sort()[0];
-      if(f){ fut.push([f,en]); return; }
-      const p=ks.filter(function(k){ return k<nk; }).sort().pop();
-      if(p){ past.push([p,en]); return; }
-      none.push(en);
-    });
-    fut.sort(function(a,b){ return a[0].localeCompare(b[0]); });
-    past.sort(function(a,b){ return b[0].localeCompare(a[0]); });
-    return fut.map(function(x){ return x[1]; }).concat(past.map(function(x){ return x[1]; }), none);
+    const now=Date.now();
+    const best=list.map(en=>({en,b:pickRecentPlans(planMap&&planMap[en.id],now)[0]}));
+    best.sort((x,y)=>x.b&&y.b?comparePlans(x.b,y.b,now):x.b?-1:y.b?1:0);
+    return best.map(x=>x.en);
   }
   return list.slice().sort(function(a,b){ return String(b.created_at||'').localeCompare(String(a.created_at||'')); }); // 创建时间倒序（与接口 order 一致，显式排一次更稳）
 }
@@ -1762,22 +1757,13 @@ function renderList(){
       (planMap[eid]||[]).forEach(function(b){ flat.push({b:b,en:ids[eid]}); });
     });
     if(!flat.length){ box.innerHTML='<div class="empty">'+(entries.length?'当前筛选下没有计划记录':'还没有标记记录')+'</div>'; return; }
-    // 排序口径与「最近计划」一致：未来最近在前 → 过去由近及远 → 没时间的最后
-    const now=new Date(), p2=function(n){ return String(n).padStart(2,'0'); };
-    const nk=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
-    flat.sort(function(x,y){
-      const kx=planSortValue(x.b), ky=planSortValue(y.b);
-      if(!kx&&!ky) return String(y.b.created_at||'').localeCompare(String(x.b.created_at||''));
-      if(!kx) return 1; if(!ky) return -1;
-      const xf=kx>=nk, yf=ky>=nk;
-      if(xf&&yf) return kx.localeCompare(ky);
-      if(!xf&&!yf) return ky.localeCompare(kx);
-      return xf?-1:1;
-    });
+    const now=Date.now();
+    flat.sort((x,y)=>comparePlans(x.b,y.b,now));
     flat.forEach(function(item){
       const b=item.b, en=item.en;
-      const d=document.createElement('div'); d.className='entry planrow';
+      const d=document.createElement('div'); d.className='entry planrow'+planClass(b);
       const parts=[];
+      parts.push(planBadge(b));
       if(b.meet_time) parts.push('<span><span class="k">时间：</span>'+esc(b.meet_time)+'</span>');
       if(b.place) parts.push('<span><span class="k">地点：</span>'+esc(b.place)+'</span>');
       if(b.role_name) parts.push('<span><span class="k">角色：</span>'+esc(b.role_name)+'</span>');
@@ -1838,34 +1824,66 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){retu
 let cardWin=null, cardEntryId=null;
 function closeEntryCard(){
   if(cardWin){ try{ cardWin.close(); }catch(_){} }   // 保留实例复用，别每次新建一个窗体
-  cardEntryId=null;
-}
-// 计划时间是文本（如 2026-12-05 14:30-16:50 / 2026-12-05），取日期+起始时分做排序键
-function planKey(b){
-  const m=String((b&&b.meet_time)||'').trim().match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/);
-  return m?(m[1]+' '+(m[2]||'00:00')):'';
+  cardEntryId=null;cardPlans=[];
 }
 function hexA(hex,a){
   const h=String(hex||'').replace('#','');
   if(!/^[0-9a-fA-F]{6}$/.test(h)) return 'rgba(148,163,184,'+a+')';
   return 'rgba('+parseInt(h.slice(0,2),16)+','+parseInt(h.slice(2,4),16)+','+parseInt(h.slice(4,6),16)+','+a+')';
 }
-// 计划排序值：只填日期、没填时刻的按当天 23:59 算，避免「今天的单日计划」被当成已过去
-function planSortValue(b){
-  const k=planKey(b); if(!k) return '';
-  return /[ T]\d{2}:\d{2}/.test(String((b&&b.meet_time)||'')) ? k : k.slice(0,10)+' 23:59';
+// 按北京时间计算展示状态。只有起点的记录保留至当日结束，不改原记录。
+function planWindow(b){
+  const m=String(b.meet_time||'').trim().match(/^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?:-(\d\d):(\d\d))?)?$/);
+  if(!m) return null;
+  const midnight=Date.UTC(+m[1],+m[2]-1,+m[3]);
+  if(new Date(midnight).toISOString().slice(0,10)!==m[0].slice(0,10)||+m[4]>23||+m[5]>59||+m[6]>23||+m[7]>59) return null;
+  const day=midnight-8*3600000;
+  const start=day+((+m[4]||0)*60+(+m[5]||0))*60000;
+  let end=m[6]?day+(+m[6]*60 + +m[7])*60000:day+86400000;
+  if(end<=start) end+=86400000;
+  return {start,end};
 }
-// 排序口径：未来最近的在最前 → 过去的由近及远 → 没填时间的最后
-function pickRecentPlans(rows){
-  const now=new Date(), p2=function(n){ return String(n).padStart(2,'0'); };
-  const nk=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
-  const key=planSortValue;
-  const timed=[], noTime=[];
-  (rows||[]).forEach(function(b){ (planKey(b)?timed:noTime).push(b); });
-  const future=timed.filter(function(b){ return key(b)>=nk; }).sort(function(a,b){ return key(a).localeCompare(key(b)); });
-  const past=timed.filter(function(b){ return key(b)<nk; }).sort(function(a,b){ return key(b).localeCompare(key(a)); });
-  noTime.sort(function(a,b){ return String(b.created_at||'').localeCompare(String(a.created_at||'')); });
-  return future.concat(past,noTime);
+function planState(b,now){
+  const w=planWindow(b);
+  if(!w) return {rank:2,label:'待定',time:0};
+  if(now>=w.end) return {rank:3,label:'已结束',time:-w.end};
+  return now<w.start?{rank:1,label:'未开始',time:w.start}:{rank:0,label:'进行中',time:w.start};
+}
+function comparePlans(a,b,now){
+  const x=planState(a,now),y=planState(b,now);
+  return x.rank-y.rank||x.time-y.time||String(b.created_at||'').localeCompare(String(a.created_at||''));
+}
+function pickRecentPlans(rows,now=Date.now()){
+  return (rows||[]).slice().sort((a,b)=>comparePlans(a,b,now));
+}
+function planBadge(b){
+  return '<span class="plan-state">'+planState(b,Date.now()).label+'</span> ';
+}
+function planClass(b){
+  return planState(b,Date.now()).rank===3?' plan-ended':'';
+}
+let lastPlanMinute=Math.floor(Date.now()/60000), cardPlans=[];
+function refreshPlanClock(){
+  const minute=Math.floor(Date.now()/60000);
+  if(document.hidden||minute===lastPlanMinute) return;
+  const changed=b=>planState(b,minute*60000).rank!==planState(b,lastPlanMinute*60000).rank;
+  const updateList=planMap&&(planOnly||entrySort==='plan')&&Object.values(planMap).some(rows=>rows.some(changed));
+  const updateCard=cardEntryId&&cardPlans.some(changed);
+  const updateBook=!$('bookMask').hidden&&bookRows.some(changed);
+  lastPlanMinute=minute;
+  if(updateList) renderList();
+  if(updateBook) renderBookingRows(bookRows);
+  const box=document.querySelector('.mkcard .recent-plans');
+  if(updateCard&&box) box.innerHTML=recentHtml(cardPlans);
+}
+function recentHtml(rows){
+  const top=pickRecentPlans(rows).slice(0,3);
+  if(!top.length) return '<div class="mkcard-empty">还没有计划</div>';
+  return top.map(b=>{
+    const tt=String(b.meet_time||'').trim();
+    const sub=[b.place,b.role_name].filter(Boolean).join(' · ');
+    return '<div class="mkplan'+planClass(b)+'"><div class="t">'+planBadge(b)+esc(tt||'未定时间')+'</div>'+(sub?'<div class="s">'+esc(sub)+'</div>':'')+'</div>';
+  }).join('');
 }
 async function showEntryCard(en){
   if(!amap||!mapReady||MUI.showMarks===false) return;
@@ -1875,17 +1893,9 @@ async function showEntryCard(en){
   let rows=[];
   try{ const r=await api('listBookings',{entryId:en.id}); rows=(r&&r.rows)||[]; }catch(_){ rows=[]; }
   if(cardEntryId!==en.id) return;
-  const all=pickRecentPlans(rows), top=all.slice(0,3);
+  cardPlans=rows;
+  const all=rows,ph='<div class="recent-plans">'+recentHtml(rows)+'</div>';
   const kind=en.kind||'', note=String(en.note||'').trim(), kc=kindColor(kind);
-  let ph;
-  if(!all.length){ ph='<div class="mkcard-empty">还没有计划</div>'; }
-  else{
-    ph=top.map(function(b){
-      const tt=String(b.meet_time||'').trim();
-      const sub=[b.place,b.role_name].filter(function(x){ return !!x; }).join(' · ');
-      return '<div class="mkplan"><div class="t">'+esc(tt||'未定时间')+'</div>'+(sub?'<div class="s">'+esc(sub)+'</div>':'')+'</div>';
-    }).join('');
-  }
   const html='<div class="mkcwrap"><div class="mkcard">'+
     '<div class="mkcard-h"><b>'+esc(en.name||'')+'</b>'+
       (kind?'<span class="kd" style="color:'+esc(kc)+';background:'+esc(hexA(kc,.14))+'">'+esc(kind)+'</span>':'')+
@@ -2404,14 +2414,29 @@ async function openBookings(en){
   $('bookMask').hidden=false;
   await loadBookings();
 }
+let bookRows=[], bookRequest=0;
 async function loadBookings(){
+  const request=++bookRequest;
+  bookRows=[];
+  $('bookList').textContent='加载中…';
   try{
     const r=await api('listBookings',{entryId:curEntry.id});
+    if(request!==bookRequest) return;
+    bookRows=r.rows||[];
+    renderBookingRows(bookRows);
+  }catch(e){
+    if(request!==bookRequest) return;
+    $('bookList').textContent='计划加载失败，请重新打开重试';
+    msg('bookMsg',Cal.friendly(e));
+  }
+}
+function renderBookingRows(rows){
     const box=$('bookList'); box.innerHTML='';
-    if(!(r.rows||[]).length){ box.innerHTML='<div class="empty">还没有计划记录</div>'; return; }
-    r.rows.forEach(function(b){
-      const d=document.createElement('div'); d.className='booking';
+    if(!rows.length){ box.innerHTML='<div class="empty">还没有计划记录</div>'; return; }
+    pickRecentPlans(rows).forEach(function(b){
+      const d=document.createElement('div'); d.className='booking'+planClass(b);
       const parts=[];
+      parts.push(planBadge(b));
       if(b.meet_time) parts.push('<span><span class="k">时间：</span>'+esc(b.meet_time)+'</span>');
       if(b.place) parts.push('<span><span class="k">地点：</span>'+esc(b.place)+'</span>');
       if(b.role_name) parts.push('<span><span class="k">角色：</span>'+esc(b.role_name)+'</span>');
@@ -2435,7 +2460,6 @@ async function loadBookings(){
       };
       box.appendChild(d);
     });
-  }catch(e){ msg('bookMsg',Cal.friendly(e)); }
 }
 // ---------- 导出到手机日历（.ics）----------
 // 导出当前账号的全部计划记录：有时间就按定时事件，只有日期就按全天；结束时间早于开始视为跨午夜。
@@ -2558,6 +2582,10 @@ if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
 });
 if(window.Cal) Cal.swipeBackHome=true;
 
+setInterval(refreshPlanClock,15000);
+document.addEventListener('visibilitychange',refreshPlanClock);
+window.addEventListener('pageshow',refreshPlanClock);
+window.addEventListener('focus',refreshPlanClock);
 init();
 // 预热「能否使用开发中功能」的账号级缓存（笔记入口要用），不阻塞渲染
 try{ if(window.Cal&&Cal.canAdminMode) Cal.canAdminMode(); }catch(e){}

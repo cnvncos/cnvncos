@@ -780,6 +780,23 @@ body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6
 
 html body .months .cell .chip.ended{background:#e2e8f0!important;color:#475569!important;border-color:#94a3b8}
 html.dark body .months .cell .chip.ended{background:#334155!important;color:#e2e8f0!important;border-color:#64748b}
+/* 已结束活动留出独立角标行，名称和状态不叠放 */
+.chip.ended .end-mark{font-size:10px;line-height:12px;font-weight:600;color:#475569}
+html.dark .chip.ended .end-mark{color:#cbd5e1}
+body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;padding:0 2px 10px}
+body.mobile .chip.ended .end-mark{font-size:8px;line-height:9px}
+.cell:has(.chip.ended){container-type:inline-size}
+@container (max-width:55px){
+  body .cell .chip.ended .end-mark{font-size:8px;line-height:9px}
+  body .cell .chip.ended .tmark{height:8px;min-width:8px;font-size:7px;padding:0}
+}
+@container (max-width:40px){
+  .chip.ended .tmarks:has(.more){transform-origin:right;transform:scaleX(.72)}
+}
+@container (max-width:27px){
+  .chip.ended .tmarks{transform-origin:right;transform:scaleX(.78)}
+  .chip.ended .tmarks:has(.more){transform:scaleX(.55)}
+}
 </style>
 </head>
 <body>
@@ -2615,10 +2632,11 @@ function primaryTypeColor(types){ const t=types&&types.length?typeById(types[0])
 function typeMarkOf(t){ return t.mark||String(t.name||"").slice(0,1)||"类"; }
 function typeNames(types){ return tidyTypes(types).map(id=>{ const t=typeById(id); return t?t.name:""; }).join("、"); }
 // 日历格子角标：最多 2 个，其余折成 +N
-function typeMarksHtml(types){
-  const ts=tidyTypes(types); if(!ts.length) return "";
+function typeMarksHtml(types,ended=false){
+  const ts=tidyTypes(types); if(!ts.length&&!ended) return "";
   const one=id=>{ const t=typeById(id); return '<i class="tmark '+t.color+'">'+esc(typeMarkOf(t))+'</i>'; };
-  let html=ts.slice(0,2).map(one).join("");
+  const status=ended?'<span class="end-mark">完</span>':"";
+  let html=status+ts.slice(0,2).map(one).join("");
   if(ts.length>2) html+='<i class="tmark more">+'+(ts.length-2)+'</i>';
   return '<span class="tmarks">'+html+'</span>';
 }
@@ -3511,9 +3529,10 @@ function monthCard(y,m,endedIds){
       const selCls=batchMode&&batchSel.has(mkey)?" selected":"";
       const starBtn=batchMode?"":`<button class="star-chip${it.star?" on":""}" data-star-id="${esc(it.id)}" title="${it.star?"取消标星":"标星"}">${it.star?"★":"☆"}</button>`;
       const mtip=esc(it.text)+(it.note?"\n备注："+esc(it.note):"");
-      const mmarks=typeMarksHtml(it.types);
+      const ended=endedIds.has(it.id);
+      const mmarks=typeMarksHtml(it.types,ended);
       const malarm=normalizeAlarm(it.alarm)?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
-      labels+=`<span class="chip ${col} moved${endedIds.has(it.id)?" ended":""}${it.star?" starred":""}${selCls}${mmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${mmarks}${malarm}${esc(it.text)}</span>`;
+      labels+=`<span class="chip ${col} moved${ended?" ended":""}${it.star?" starred":""}${selCls}${mmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${mmarks}${malarm}${esc(it.text)}</span>`;
     });
     const we=(new Date(y,m-1,d).getDay()===0||new Date(y,m-1,d).getDay()===6);
     const ftxt=festMap[d]?`<span class="fest">${esc(festMap[d])}</span>`:"";

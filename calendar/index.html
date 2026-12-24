@@ -273,6 +273,14 @@ html.dark .import-hint code{background:#334155}
 .msbtn:hover{background:#f8fafc}
 .msbtn.on{border-color:var(--accent-line);color:var(--accent-deep);background:var(--accent-faint);font-weight:600}
 #fMonthBtn.on,#fTypeBtn.on{border-color:#ef4444;outline:2px solid #ef4444;outline-offset:0;box-shadow:0 0 0 3px rgba(239,68,68,.16)}
+#fMonthBtn{padding-right:34px}
+.ms-detail-btn{position:absolute;right:3px;top:50%;transform:translateY(-50%);padding:1px 4px;border:1px solid var(--accent-line);border-radius:4px;background:var(--accent-faint);color:var(--accent-deep);font-size:10px;line-height:1.4;cursor:pointer}
+.ms-detail-btn:hover{background:var(--accent-soft)}
+html.dark .ms-detail-btn{background:#1e293b;border-color:#475569;color:#93c5fd}
+html.dark .ms-detail-btn:hover{background:#334155}
+.time-detail-list{font-size:13px;line-height:1.8;color:inherit}
+.time-detail-list .td-sum{margin-bottom:6px;font-weight:600;color:var(--accent-deep)}
+html.dark .time-detail-list .td-sum{color:#93c5fd}
 .mspanel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:#fff;border:1px solid #dfe5ee;border-radius:8px;box-shadow:0 10px 24px rgba(30,50,90,.16);padding:6px;max-height:260px;overflow:auto}
 .msall{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eef2f7;margin-bottom:4px;padding:0 4px 5px;font-size:11px;color:#94a3b8}
 .msall button{font-size:11px;border:none;background:none;color:var(--accent-deep);cursor:pointer;padding:2px 4px}
@@ -927,6 +935,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
       <div class="filterbar">
         <div class="msfilter">
           <button class="msbtn" id="fMonthBtn" type="button" title="只选年份=该年全部月份；再勾月份=只筛该年该月；不选=全部；含待定">按时间筛选（含待定）</button>
+          <button class="ms-detail-btn" id="fMonthDetailBtn" type="button" title="查看已选时间明细" hidden>明细</button>
           <div class="mspanel" id="fMonthPanel" hidden></div>
         </div>
         <div class="msfilter">
@@ -1368,6 +1377,16 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
     <div class="modal-actions">
       <button class="tbtn danger-btn" id="starCancelBtn">取消</button>
       <button class="tbtn" id="starConfirmBtn">确认清空</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="timeDetailMask" hidden>
+  <div class="modal">
+    <div class="modal-head"><span>已选时间明细</span><button class="modal-x" id="timeDetailCloseBtn" title="关闭">×</button></div>
+    <div class="time-detail-list" id="timeDetailList"></div>
+    <div class="modal-actions">
+      <button class="tbtn qa-ok" id="timeDetailOkBtn">知道了</button>
     </div>
   </div>
 </div>
@@ -3666,11 +3685,16 @@ function buildTypeFilter(doneGroups,basePending,baseDone){
   bar.innerHTML='<button type="button" class="tfchip'+(fActTypes.size===0?" on":"")+'" data-atf="all">全部<em>'+fmt(allN,allM)+'</em></button>'
     +state.types.map(t=>'<button type="button" class="tfchip'+(fActTypes.has(t.id)?" on":"")+'" data-atf="'+t.id+'">'+esc(t.name)+'<em>'+fmt(curCounts[t.id]||0,counts[t.id]||0)+'</em></button>').join("");
 }
-// 时间筛选按钮文案：具体列出所选年份/月份；多年份时年份简写为 2 位；过长省略并在 title 给完整清单
+// 所选时间完整清单（4 位年份，逐条一行；供 title 与「明细」弹窗复用）
+function timeDetailRows(){
+  const monthsOf=y=>[...fMonths].filter(k=>String(k.split("-")[0])===y).map(k=>+k.split("-")[1]).sort((a,b)=>a-b);
+  return [...fYears].sort().map(y=>{const ms=monthsOf(y);return y+"年"+(ms.length?ms.join("、")+"月":"（整年）");});
+}
+// 时间筛选按钮文案：具体列出所选年份/月份；多年份时年份简写为 2 位；过长只显 N 年 M 个月
 function timeFilterLabel(){
   const ys=[...fYears].sort();
   const monthsOf=y=>[...fMonths].filter(k=>String(k.split("-")[0])===y).map(k=>+k.split("-")[1]).sort((a,b)=>a-b);
-  const full=ys.map(y=>{const ms=monthsOf(y);return y+"年"+(ms.length?ms.join("、")+"月":"（整年）");}).join("；");
+  const full=timeDetailRows().join("；");
   let text;
   if(!ys.length) text="按时间筛选（含待定）";
   else if(ys.length===1){
@@ -3679,7 +3703,7 @@ function timeFilterLabel(){
   } else {
     const segs=ys.map(y=>{const ms=monthsOf(y);return y.slice(2)+"年"+(ms.length?ms.join("、")+"月":"");});
     const joined=segs.join("、");
-    text=joined.length<=16?joined:(ys.slice(0,2).map(y=>y.slice(2)+"年").join("、")+"…等 共计 "+fYears.size+" 年零 "+fMonths.size+" 个月");
+    text=joined.length<=16?joined:(fYears.size+" 年 "+fMonths.size+" 个月");
   }
   const tip="只选年份=该年全部月份；再勾月份=只筛该年该月；不选=全部；含待定";
   return {text,title:full?(full+"\n"+tip):tip};
@@ -3710,6 +3734,8 @@ function buildFilterUI(months){
   tBtn.textContent=fTypes.size===0?"按类型筛选":(fTypes.size===1?FILTER_TYPES[[...fTypes][0]]:"已选 "+fTypes.size+" 项");
   mBtn.classList.toggle("on",fYears.size>0||fMonths.size>0);
   tBtn.classList.toggle("on",fTypes.size>0);
+  const detailBtn=document.getElementById("fMonthDetailBtn");
+  if(detailBtn) detailBtn.hidden=!(fYears.size>0||fMonths.size>0);
 }
 function closeFilterPanels(){
   document.getElementById("fMonthPanel").hidden=true;
@@ -4707,6 +4733,7 @@ if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   if(show("copyMask")){ closeCopyModal(); return true; }
   if(show("exportMask")){ closeExportModal(); return true; }
   if(show("typeMask")){ closeTypeMask(); return true; }
+  if(show("timeDetailMask")){ closeTimeDetail(); return true; }
   if(show("fMonthPanel")||show("fTypePanel")||show("sortPanel")){ closeFilterPanels(); return true; }
   if(show("sideHint")){ closeSideHint(); return true; }
   if(show("sideFmt")){ closeSideFmt(); return true; }
@@ -4725,6 +4752,16 @@ if(window.Cal) Cal.swipeBackHome=true; // 关完所有层后回工具集首页
 // 多选筛选：按钮开关面板，勾选即时生效
 document.getElementById("fMonthBtn").addEventListener("click",e=>{ e.stopPropagation(); toggleFilterPanel("month"); });
 document.getElementById("fTypeBtn").addEventListener("click",e=>{ e.stopPropagation(); toggleFilterPanel("type"); });
+function closeTimeDetail(){ document.getElementById("timeDetailMask").hidden=true; }
+document.getElementById("fMonthDetailBtn").addEventListener("click",e=>{
+  e.stopPropagation(); closeFilterPanels();
+  const rows=timeDetailRows();
+  document.getElementById("timeDetailList").innerHTML='<div class="td-sum">共 '+fYears.size+' 年零 '+fMonths.size+' 个月</div>'+rows.map(r=>'<div class="td-row">'+esc(r)+'</div>').join("");
+  document.getElementById("timeDetailMask").hidden=false;
+});
+document.getElementById("timeDetailCloseBtn").addEventListener("click",closeTimeDetail);
+document.getElementById("timeDetailOkBtn").addEventListener("click",closeTimeDetail);
+document.getElementById("timeDetailMask").addEventListener("click",e=>{ if(e.target.id==="timeDetailMask") closeTimeDetail(); });
 // 活动类型筛选条（搜索框下方）：全部 / 各类型，多选取并集
 document.getElementById("typeFilterBar").addEventListener("click",e=>{
   const b=e.target.closest("[data-atf]"); if(!b) return;

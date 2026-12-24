@@ -272,6 +272,7 @@ html.dark .import-hint code{background:#334155}
 .msbtn{width:100%;text-align:left;font-size:12px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;color:#475569;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msbtn:hover{background:#f8fafc}
 .msbtn.on{border-color:var(--accent-line);color:var(--accent-deep);background:var(--accent-faint);font-weight:600}
+#fMonthBtn.on,#fTypeBtn.on{border-color:#ef4444;outline:2px solid #ef4444;outline-offset:0;box-shadow:0 0 0 3px rgba(239,68,68,.16)}
 .mspanel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:#fff;border:1px solid #dfe5ee;border-radius:8px;box-shadow:0 10px 24px rgba(30,50,90,.16);padding:6px;max-height:260px;overflow:auto}
 .msall{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eef2f7;margin-bottom:4px;padding:0 4px 5px;font-size:11px;color:#94a3b8}
 .msall button{font-size:11px;border:none;background:none;color:var(--accent-deep);cursor:pointer;padding:2px 4px}
@@ -367,6 +368,9 @@ html.dark .cell{border-right-color:#334155;border-bottom-color:#334155}
 html.dark .cell.out{background:rgba(148,163,184,.07)}
 html.dark .dnum{color:#cbd5e1}
 html.dark .cell.weekend .dnum{color:#f87171}
+html.dark .weekrow{background:#1e293b}
+html.dark .weekrow div{color:#94a3b8}
+html.dark .weekrow .we{color:#f87171}
 html.dark .fest{color:#a8a07a}
 html.dark .tbtn{background:#1e293b;border-color:#475569;color:#cbd5e1}
 html.dark .tbtn:hover{background:#334155}
@@ -387,7 +391,9 @@ html.dark .foot{color:#7d8797}
 html.dark .rlabel,html.dark .rangectl{color:#94a3b8}
 html.dark .autosave-toggle,html.dark .autosave-int{color:#94a3b8}
 html.dark #saveBtn{color:#c4b5fd;border-color:#7c3aed}
-html.dark #addBtn,html.dark .sideadd,html.dark .qa-ok,html.dark .viewtgl[aria-pressed="true"]{color:#0b1220}
+html.dark #addBtn,html.dark .sideadd,html.dark .viewtgl[aria-pressed="true"]{color:#0b1220}
+html.dark .qa-ok{background:#e11d48;border-color:#fb7185;color:#fff;font-weight:600}
+html.dark .qa-ok:hover{background:#f43f5e;border-color:#fda4af;color:#fff}
 html.dark #addBtn:disabled{color:#94a3b8}
 html.dark #undoBtn,html.dark #redoBtn{color:#86efac;border-color:#166534}
 html.dark .modal-head{color:#93c5fd}
@@ -3658,10 +3664,10 @@ function buildFilterUI(months){
   [...fMonths].forEach(k=>{ if(ks.indexOf(k)<0) fMonths.delete(k); });
   [...fYears].forEach(y=>{ if(years.indexOf(String(y))<0) fYears.delete(String(y)); });
   syncYearsFromMonths();
-  const yearHtml='<div class="msall"><span>按年份（只选=整年）</span><span><button type="button" data-msall="year">全选</button><button type="button" data-msnone="year">清空</button></span></div>'
+  const yearHtml='<div class="msall"><span>按年份</span><span><button type="button" data-msall="year">全选</button><button type="button" data-msnone="year">清空</button></span></div>'
     +'<div class="msyears">'+years.map(y=>'<label><input type="checkbox" data-msy="'+y+'" '+(fYears.has(y)?"checked":"")+'>'+y+'年</label>').join("")+'</div>';
   const monthHtml=fYears.size
-    ? '<div class="msall msall-months"><span>按月份（勾选=该年该月）</span></div>'
+    ? '<div class="msall msall-months"><span>按月份</span></div>'
       +[...fYears].sort().map(y=>{
         const ym=months.filter(([yy])=>String(yy)===y);
         return '<div class="msy-group"><div class="msy-head"><span>'+y+'年</span><span><button type="button" data-msall="month" data-msyall="'+y+'">全选</button><button type="button" data-msnone="month" data-msynone="'+y+'">清空</button></span></div>'

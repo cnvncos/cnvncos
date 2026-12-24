@@ -257,6 +257,13 @@ html.dark .import-hint code{background:#334155}
 .sidehead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .sidetitle{font-size:20px;font-weight:700;color:var(--accent-deep)}
 .sidecount{font-size:11px;color:#9ca3af;background:#f3f4f6;border-radius:10px;padding:1px 8px;white-space:normal;line-height:1.6;margin-left:auto;text-align:right}
+.sidecount-toggle{font-size:11px;color:#64748b;background:#f3f4f6;border:1px solid #e5e7eb;border-radius:10px;padding:1px 8px;cursor:pointer;white-space:nowrap}
+.sidecount-toggle:hover{background:#e5e7eb}
+.sidecount-toggle.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-deep)}
+.sidecount-detail{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:3px 12px;margin:0 0 8px;padding:7px 10px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;font-size:11px;color:#64748b;line-height:1.6}
+.sidecount-detail[hidden]{display:none}
+.sidecount-detail .sc-row{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
+.sidecount-detail .sc-v{font-variant-numeric:tabular-nums;color:#334155;font-weight:600}
 .sorticon{flex:0 0 auto;width:26px;height:26px;font-size:15px;line-height:1;padding:0;border:1px solid #cbd5e1;background:#fff;border-radius:6px;color:#64748b;cursor:pointer;user-select:none}
 .sorticon:hover{background:#f1f5f9}
 .sorticon.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-deep);font-weight:700}
@@ -412,6 +419,10 @@ html.dark body.mobile .drawerClose{background:#334155;border-color:#475569;color
 html.dark body.mobile.sideOpen .drawerArrow{background:rgba(30,41,59,.95);color:#cbd5e1}
 html.dark body.mobile .mobileSideBtn{background:#1e293b;border-color:#475569;color:#cbd5e1}
 html.dark .sidecount{background:#334155;color:#cbd5e1}
+html.dark .sidecount-toggle{background:#334155;border-color:#475569;color:#cbd5e1}
+html.dark .sidecount-toggle.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-deep)}
+html.dark .sidecount-detail{background:#0f172a;border-color:#334155;color:#94a3b8}
+html.dark .sidecount-detail .sc-v{color:#e2e8f0}
 html.dark .autojump,html.dark .notehide{color:#94a3b8}
 html.dark .msbtn{background:#0f172a;border-color:#475569;color:#e2e8f0}
 html.dark .msbtn:hover{background:#1e293b}
@@ -905,7 +916,8 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
           <button class="tbtn histbtn" id="redoBtn" disabled title="恢复刚撤回的操作">↪ 恢复下一步</button>
         </div>
       </div>
-      <div class="sortrow"><div class="sortpick"><button class="sortbtn" id="sortBtn" type="button" title="选择排序方式">⇅ 排序：时间</button><div class="sortpanel" id="sortPanel" hidden></div></div><span class="sidecount" id="sideCount">0 项</span></div>
+      <div class="sortrow"><div class="sortpick"><button class="sortbtn" id="sortBtn" type="button" title="选择排序方式">⇅ 排序：时间</button><div class="sortpanel" id="sortPanel" hidden></div></div><span class="sidecount" id="sideCount">0 / 0 项</span><button class="sidecount-toggle" id="sideCountToggle" type="button" title="展开统计明细" aria-expanded="false">明细 ▾</button></div>
+      <div class="sidecount-detail" id="sideCountDetail" hidden></div>
       <div class="filterbar">
         <div class="msfilter">
           <button class="msbtn" id="fMonthBtn" type="button" title="只选年份=该年全部月份；再勾月份=只筛该年该月；不选=全部">按时间筛选</button>
@@ -3687,6 +3699,42 @@ function toggleFilterPanel(which){
   target.hidden=!target.hidden;
 }
 let pendSearch=""; // 清单搜索词，只影响显示，不写存储
+// ===== 清单统计：剔除纯内置节日，9 项明细，每项均为「筛选后 N / 全部 M」 =====
+let showStatDetail=false; // 明细展开状态只存内存，刷新回收起
+function calcStatCounts(pend,userDone){
+  const rows=[...pend.map(o=>({star:!!o.it.star,alarm:!!normalizeAlarm(o.it.alarm),typed:tidyTypes(o.it.types).length>0,out:itemOutRange(o.it),multi:!!(o.it.period&&Array.isArray(o.it.period.months)&&o.it.period.months.length>1)})),
+    ...userDone.map(g=>({star:!!g.star,alarm:hasActiveAlarm(g),typed:tidyTypes(g.types).length>0,out:groupOutRange(g),multi:g.dks.length>1}))];
+  const n=f=>rows.filter(f).length;
+  const pending=pend.length;
+  const active=userDone.filter(g=>!g.ended).length;
+  const ended=userDone.length-active;
+  return {pending,active,ended,total:pending+active+ended,
+    star:n(x=>x.star),alarm:n(x=>x.alarm),typed:n(x=>x.typed),out:n(x=>x.out),multi:n(x=>x.multi)};
+}
+const STAT_ITEMS=[
+  ["pending","待定项"],["active","已定项（未结束）"],["ended","完成项"],["total","合计项"],
+  ["star","标星项"],["alarm","提醒项"],["typed","类型项"],["out","范围外项"],["multi","多日/跨月项"]
+];
+function renderStatPanel(filtered,shownDone,doneGroups){
+  const cur=calcStatCounts(filtered,shownDone.filter(g=>!isPureBuiltin(g)));
+  const all=calcStatCounts(state.items.map(it=>({it:it})),doneGroups.filter(g=>!isPureBuiltin(g)));
+  document.getElementById("sideCount").textContent="合计 "+cur.total+" / "+all.total+" 项";
+  const t=document.getElementById("sideCountToggle");
+  t.textContent=showStatDetail?"收起 ▴":"明细 ▾";
+  t.classList.toggle("on",showStatDetail);
+  t.setAttribute("aria-expanded",showStatDetail?"true":"false");
+  const d=document.getElementById("sideCountDetail");
+  d.hidden=!showStatDetail;
+  d.innerHTML=STAT_ITEMS.map(([k,label])=>'<div class="sc-row"><span>'+label+'</span><span class="sc-v">'+cur[k]+' / '+all[k]+'</span></div>').join("");
+}
+document.getElementById("sideCountToggle").addEventListener("click",()=>{
+  showStatDetail=!showStatDetail;
+  const d=document.getElementById("sideCountDetail"), t=document.getElementById("sideCountToggle");
+  d.hidden=!showStatDetail;
+  t.textContent=showStatDetail?"收起 ▴":"明细 ▾";
+  t.classList.toggle("on",showStatDetail);
+  t.setAttribute("aria-expanded",showStatDetail?"true":"false");
+});
 function render(){
   _effMonths=null; // 活动可能变动，重算有效月份
   nhHide(); // 重绘前收起悬停卡片，避免旧节点残留
@@ -3716,8 +3764,6 @@ function render(){
     return a.i-b.i;
   });
   const shownDone=doneGroups.filter(g=>filterTypeMatchDone(g)&&filterMonthMatchDays(g.dks)&&filterActType(g.types)&&matchSearch(g.text,groupNote(g)));
-  const totalAll=state.items.length+doneGroups.length;
-  const shownN=filtered.length+shownDone.length;
   // 两种排序都按时间混排：已定用首日、待定用时段起点，未定时段的排最后；
   // 「星标优先」多一层：标星的整段提到最上方，两段内部仍按时间
   const entries=[];
@@ -3730,13 +3776,7 @@ function render(){
   document.getElementById("sideList").innerHTML=(filtered.length||shownDone.length)
     ? listHtml
     : (searchQ?'<div class="sideempty">没有匹配「'+esc(pendSearch.trim())+'」的活动</div>':'<div class="sideempty">当前筛选下没有活动</div>');
-  const nUntimed=filtered.filter(o=>!o.it.period).length;
-  const nTimed=filtered.length-nUntimed;
-  const nDone=shownDone.length;
-  // 只要任一筛选条件生效，就同时显示筛选后 N 与总数 M；不用「结果数≠总数」判断，避免恰好全匹配时退回总数
-  const hasFilter=!!(fYears.size||fMonths.size||fTypes.size||fActTypes.size||searchQ);
-  const head=(hasFilter?shownN+" / "+totalAll:totalAll)+" 项";
-  document.getElementById("sideCount").textContent=head+" · 待定 "+nUntimed+" · 时段 "+nTimed+" · 已定 "+nDone;
+  renderStatPanel(filtered,shownDone,doneGroups);
   const starClearBtn=document.getElementById("starClearBtn");
   if(starClearBtn) starClearBtn.disabled=!(state.items.some(it=>it.star)||doneGroups.some(g=>g.star));
   updateUndoBtn();

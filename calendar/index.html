@@ -1664,10 +1664,12 @@ function currentTheme(){const t=ui.theme||{};return {accent:t.accent||DEF_THEME.
 function applyTheme(){
   const glob=(window.Cal&&typeof Cal.getTheme==="function")?Cal.getTheme():null;
   const dark=glob?glob==="dark":luminance(currentTheme().bg)<0.36;
-  const t=dark?Object.assign({},DEF_THEME,{accent:"#60a5fa",bg:"#0f172a",pend:null,span:"#2d2158"}):currentTheme();
+  // 明暗判定与配色变量同源：日间一律统一樱花粉，不把旧 ui.theme 的深色底混进日间模式
+  const t=dark?Object.assign({},DEF_THEME,{accent:"#60a5fa",bg:"#0f172a",pend:null,span:"#2d2158"}):Object.assign({},DEF_THEME,{pend:null});
   const r=document.documentElement.style;
   const pend=t.pend||mixColor(t.bg,"#ffffff",dark?.14:.55);
   document.documentElement.classList.toggle("dark",dark);
+  document.documentElement.setAttribute("data-theme",dark?"dark":"light");
   r.setProperty("--text-main",dark?"#eef2f8":"#4a2c3a");
   r.setProperty("--accent",t.accent);
   r.setProperty("--accent-dark",shadeColor(t.accent,-.16));
@@ -4754,7 +4756,7 @@ document.getElementById("fMonthDetailBtn").addEventListener("click",e=>{
   const pop=document.getElementById("timeDetailPop");
   if(!pop.hidden){ pop.hidden=true; return; }
   const rows=timeDetailRows();
-  document.getElementById("timeDetailList").innerHTML='<div class="td-sum">共 '+fYears.size+' 年零 '+fMonths.size+' 个月</div>'+rows.map(r=>'<div class="td-row">'+esc(r)+'</div>').join("");
+  document.getElementById("timeDetailList").innerHTML='<div class="td-sum">共 '+(fYears.size*12+fMonths.size)+' 个月</div>'+rows.map(r=>'<div class="td-row">'+esc(r)+'</div>').join("");
   pop.hidden=false;
 });
 document.addEventListener("click",e=>{

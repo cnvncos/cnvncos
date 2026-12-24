@@ -278,8 +278,12 @@ html.dark .import-hint code{background:#334155}
 .ms-detail-btn:hover{background:var(--accent-soft)}
 html.dark .ms-detail-btn{background:#1e293b;border-color:#475569;color:#93c5fd}
 html.dark .ms-detail-btn:hover{background:#334155}
-.time-detail-list{font-size:13px;line-height:1.8;color:inherit}
-.time-detail-list .td-sum{margin-bottom:6px;font-weight:600;color:var(--accent-deep)}
+.ms-detail-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:65;min-width:180px;max-width:min(280px,86vw);background:#fff;border:1px solid #dfe5ee;border-radius:8px;box-shadow:0 6px 16px rgba(30,50,90,.12);padding:8px 10px}
+.time-detail-list{font-size:12px;line-height:1.75;color:#475569}
+.time-detail-list .td-sum{margin-bottom:4px;font-weight:600;color:var(--accent-deep)}
+.time-detail-list .td-row{white-space:normal;word-break:break-word}
+html.dark .ms-detail-pop{background:#1e293b;border-color:#334155;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+html.dark .time-detail-list{color:#cbd5e1}
 html.dark .time-detail-list .td-sum{color:#93c5fd}
 .mspanel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:#fff;border:1px solid #dfe5ee;border-radius:8px;box-shadow:0 10px 24px rgba(30,50,90,.16);padding:6px;max-height:260px;overflow:auto}
 .msall{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eef2f7;margin-bottom:4px;padding:0 4px 5px;font-size:11px;color:#94a3b8}
@@ -937,6 +941,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
           <button class="msbtn" id="fMonthBtn" type="button" title="只选年份=该年全部月份；再勾月份=只筛该年该月；不选=全部；含待定">按时间筛选（含待定）</button>
           <button class="ms-detail-btn" id="fMonthDetailBtn" type="button" title="查看已选时间明细" hidden>明细</button>
           <div class="mspanel" id="fMonthPanel" hidden></div>
+          <div class="ms-detail-pop" id="timeDetailPop" hidden><div class="time-detail-list" id="timeDetailList"></div></div>
         </div>
         <div class="msfilter">
           <button class="msbtn" id="fTypeBtn" type="button" title="按类型筛选，可多选；不选=全部">按类型筛选</button>
@@ -1377,16 +1382,6 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
     <div class="modal-actions">
       <button class="tbtn danger-btn" id="starCancelBtn">取消</button>
       <button class="tbtn" id="starConfirmBtn">确认清空</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal-mask" id="timeDetailMask" hidden>
-  <div class="modal">
-    <div class="modal-head"><span>已选时间明细</span><button class="modal-x" id="timeDetailCloseBtn" title="关闭">×</button></div>
-    <div class="time-detail-list" id="timeDetailList"></div>
-    <div class="modal-actions">
-      <button class="tbtn qa-ok" id="timeDetailOkBtn">知道了</button>
     </div>
   </div>
 </div>
@@ -3744,6 +3739,7 @@ function closeFilterPanels(){
   if(sp) sp.hidden=true;
 }
 function toggleFilterPanel(which){
+  closeTimeDetail();
   const m=document.getElementById("fMonthPanel"), t=document.getElementById("fTypePanel");
   const target=which==="month"?m:t, other=which==="month"?t:m;
   const sp=document.getElementById("sortPanel");
@@ -4733,7 +4729,7 @@ if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   if(show("copyMask")){ closeCopyModal(); return true; }
   if(show("exportMask")){ closeExportModal(); return true; }
   if(show("typeMask")){ closeTypeMask(); return true; }
-  if(show("timeDetailMask")){ closeTimeDetail(); return true; }
+  if(show("timeDetailPop")){ closeTimeDetail(); return true; }
   if(show("fMonthPanel")||show("fTypePanel")||show("sortPanel")){ closeFilterPanels(); return true; }
   if(show("sideHint")){ closeSideHint(); return true; }
   if(show("sideFmt")){ closeSideFmt(); return true; }
@@ -4752,16 +4748,19 @@ if(window.Cal) Cal.swipeBackHome=true; // 关完所有层后回工具集首页
 // 多选筛选：按钮开关面板，勾选即时生效
 document.getElementById("fMonthBtn").addEventListener("click",e=>{ e.stopPropagation(); toggleFilterPanel("month"); });
 document.getElementById("fTypeBtn").addEventListener("click",e=>{ e.stopPropagation(); toggleFilterPanel("type"); });
-function closeTimeDetail(){ document.getElementById("timeDetailMask").hidden=true; }
+function closeTimeDetail(){ const p=document.getElementById("timeDetailPop"); if(p) p.hidden=true; }
 document.getElementById("fMonthDetailBtn").addEventListener("click",e=>{
   e.stopPropagation(); closeFilterPanels();
+  const pop=document.getElementById("timeDetailPop");
+  if(!pop.hidden){ pop.hidden=true; return; }
   const rows=timeDetailRows();
   document.getElementById("timeDetailList").innerHTML='<div class="td-sum">共 '+fYears.size+' 年零 '+fMonths.size+' 个月</div>'+rows.map(r=>'<div class="td-row">'+esc(r)+'</div>').join("");
-  document.getElementById("timeDetailMask").hidden=false;
+  pop.hidden=false;
 });
-document.getElementById("timeDetailCloseBtn").addEventListener("click",closeTimeDetail);
-document.getElementById("timeDetailOkBtn").addEventListener("click",closeTimeDetail);
-document.getElementById("timeDetailMask").addEventListener("click",e=>{ if(e.target.id==="timeDetailMask") closeTimeDetail(); });
+document.addEventListener("click",e=>{
+  if(e.target.closest&&(e.target.closest("#fMonthDetailBtn")||e.target.closest("#timeDetailPop"))) return;
+  closeTimeDetail();
+});
 // 活动类型筛选条（搜索框下方）：全部 / 各类型，多选取并集
 document.getElementById("typeFilterBar").addEventListener("click",e=>{
   const b=e.target.closest("[data-atf]"); if(!b) return;

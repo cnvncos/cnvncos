@@ -916,11 +916,11 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
           <button class="tbtn histbtn" id="redoBtn" disabled title="恢复刚撤回的操作">↪ 恢复下一步</button>
         </div>
       </div>
-      <div class="sortrow"><div class="sortpick"><button class="sortbtn" id="sortBtn" type="button" title="选择排序方式">⇅ 排序：时间</button><div class="sortpanel" id="sortPanel" hidden></div></div><span class="sidecount" id="sideCount">0 / 0 项</span><button class="sidecount-toggle" id="sideCountToggle" type="button" title="展开统计明细" aria-expanded="false">明细 ▾</button></div>
+      <div class="sortrow"><div class="sortpick"><button class="sortbtn" id="sortBtn" type="button" title="选择排序方式">⇅ 排序：时间</button><div class="sortpanel" id="sortPanel" hidden></div></div><span class="sidecount" id="sideCount">0 项</span><button class="sidecount-toggle" id="sideCountToggle" type="button" title="展开统计明细" aria-expanded="false">明细 ▾</button></div>
       <div class="sidecount-detail" id="sideCountDetail" hidden></div>
       <div class="filterbar">
         <div class="msfilter">
-          <button class="msbtn" id="fMonthBtn" type="button" title="只选年份=该年全部月份；再勾月份=只筛该年该月；不选=全部">按时间筛选</button>
+          <button class="msbtn" id="fMonthBtn" type="button" title="只选年份=该年全部月份；再勾月份=只筛该年该月；不选=全部；含待定">按时间筛选（含待定）</button>
           <div class="mspanel" id="fMonthPanel" hidden></div>
         </div>
         <div class="msfilter">
@@ -3672,7 +3672,7 @@ function buildFilterUI(months){
   document.getElementById("fTypePanel").innerHTML='<div class="msall"><span>按类型</span><span><button type="button" data-msall="type">全选</button><button type="button" data-msnone="type">清空</button></span></div>'
     +Object.keys(FILTER_TYPES).map(k=>'<label><input type="checkbox" data-mst="'+k+'" '+(fTypes.has(k)?"checked":"")+'>'+FILTER_TYPES[k]+'</label>').join("");
   const mBtn=document.getElementById("fMonthBtn"), tBtn=document.getElementById("fTypeBtn");
-  if(!fYears.size&&!fMonths.size) mBtn.textContent="按时间筛选";
+  if(!fYears.size&&!fMonths.size) mBtn.textContent="按时间筛选（含待定）";
   else if(fYears.size===1){
     const y=[...fYears][0];
     const yms=[...fMonths].filter(k=>String(k.split("-")[0])===y);
@@ -3699,7 +3699,7 @@ function toggleFilterPanel(which){
   target.hidden=!target.hidden;
 }
 let pendSearch=""; // 清单搜索词，只影响显示，不写存储
-// ===== 清单统计：剔除纯内置节日，9 项明细，每项均为「筛选后 N / 全部 M」 =====
+// ===== 清单统计：剔除纯内置节日，9 项明细；无筛选只显 N，有筛选显「N / M」 =====
 let showStatDetail=false; // 明细展开状态只存内存，刷新回收起
 function calcStatCounts(pend,userDone){
   const rows=[...pend.map(o=>({star:!!o.it.star,alarm:!!normalizeAlarm(o.it.alarm),typed:tidyTypes(o.it.types).length>0,out:itemOutRange(o.it),multi:!!(o.it.period&&Array.isArray(o.it.period.months)&&o.it.period.months.length>1)})),
@@ -3718,14 +3718,17 @@ const STAT_ITEMS=[
 function renderStatPanel(filtered,shownDone,doneGroups){
   const cur=calcStatCounts(filtered,shownDone.filter(g=>!isPureBuiltin(g)));
   const all=calcStatCounts(state.items.map(it=>({it:it})),doneGroups.filter(g=>!isPureBuiltin(g)));
-  document.getElementById("sideCount").textContent="合计 "+cur.total+" / "+all.total+" 项";
+  // 无筛选只显示筛选后（即全部）数字；有筛选才同时显示 N / M，按筛选条件判定而非结果数≠总数
+  const hasFilter=!!(fYears.size||fMonths.size||fTypes.size||fActTypes.size||pendSearch.trim());
+  const fmt=(n,m)=>hasFilter?(n+" / "+m):String(n);
+  document.getElementById("sideCount").textContent="合计 "+fmt(cur.total,all.total)+" 项";
   const t=document.getElementById("sideCountToggle");
   t.textContent=showStatDetail?"收起 ▴":"明细 ▾";
   t.classList.toggle("on",showStatDetail);
   t.setAttribute("aria-expanded",showStatDetail?"true":"false");
   const d=document.getElementById("sideCountDetail");
   d.hidden=!showStatDetail;
-  d.innerHTML=STAT_ITEMS.map(([k,label])=>'<div class="sc-row"><span>'+label+'</span><span class="sc-v">'+cur[k]+' / '+all[k]+'</span></div>').join("");
+  d.innerHTML=STAT_ITEMS.map(([k,label])=>'<div class="sc-row"><span>'+label+'</span><span class="sc-v">'+fmt(cur[k],all[k])+'</span></div>').join("");
 }
 document.getElementById("sideCountToggle").addEventListener("click",()=>{
   showStatDetail=!showStatDetail;

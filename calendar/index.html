@@ -368,7 +368,7 @@ html.dark .cell{border-right-color:#334155;border-bottom-color:#334155}
 html.dark .cell.out{background:rgba(148,163,184,.07)}
 html.dark .dnum{color:#cbd5e1}
 html.dark .cell.weekend .dnum{color:#f87171}
-html.dark .weekrow{background:#1e293b}
+html.dark .weekrow{background:#1e293b;border-color:#334155}
 html.dark .weekrow div{color:#94a3b8}
 html.dark .weekrow .we{color:#f87171}
 html.dark .fest{color:#a8a07a}
@@ -489,7 +489,7 @@ body.cal1 .layout{justify-content:center}
 .edit-p:hover{opacity:1;color:var(--accent-deep)}
 #editPend .qa-in{margin-top:8px}
 .ep-err{font-size:12px;color:#dc2626;margin-top:6px}
-.weekrow{display:grid;grid-template-columns:repeat(7,1fr);background:#fce4ec;border-radius:5px;margin-bottom:2px;margin-top:6px}
+.weekrow{display:grid;grid-template-columns:repeat(7,1fr);background:#fce4ec;border:1.5px solid #f0c4d4;border-radius:5px;margin-bottom:2px;margin-top:6px}
 .weekrow div{text-align:center;font-size:15px;padding:4px 0;color:#6d4c5a;font-weight:600}
 .weekrow .we{color:#dc2626}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1.5px solid #f0c4d4;border-left:1.5px solid #f0c4d4}
@@ -3648,15 +3648,41 @@ function filterActType(types){
   if(!fActTypes.size) return true;
   return (types||[]).some(id=>fActTypes.has(id));
 }
-// 搜索框下方的活动类型筛选条（带条数，计数按所属关系重复计）
-function buildTypeFilter(doneGroups){
+// 搜索框下方的活动类型筛选条（带条数，计数按所属关系重复计；N=除活动类型自身筛选外的其他筛选结果，M=全量）
+function buildTypeFilter(doneGroups,basePending,baseDone){
   const bar=document.getElementById("typeFilterBar"); if(!bar) return;
-  const counts={};
-  state.types.forEach(t=>{ counts[t.id]=0; });
-  (doneGroups||collectDoneGroups()).forEach(g=>{ tidyTypes(g.types).forEach(id=>{ counts[id]=(counts[id]||0)+1; }); });
+  const allDone=(doneGroups||collectDoneGroups()).filter(g=>!isPureBuiltin(g));
+  const baseUserDone=(baseDone||[]).filter(g=>!isPureBuiltin(g));
+  const counts={}, curCounts={};
+  state.types.forEach(t=>{ counts[t.id]=0; curCounts[t.id]=0; });
+  allDone.forEach(g=>{ tidyTypes(g.types).forEach(id=>{ counts[id]=(counts[id]||0)+1; }); });
   state.items.forEach(it=>{ tidyTypes(it.types).forEach(id=>{ counts[id]=(counts[id]||0)+1; }); });
-  bar.innerHTML='<button type="button" class="tfchip'+(fActTypes.size===0?" on":"")+'" data-atf="all">全部</button>'
-    +state.types.map(t=>'<button type="button" class="tfchip'+(fActTypes.has(t.id)?" on":"")+'" data-atf="'+t.id+'">'+esc(t.name)+'<em>'+(counts[t.id]||0)+'</em></button>').join("");
+  baseUserDone.forEach(g=>{ tidyTypes(g.types).forEach(id=>{ curCounts[id]=(curCounts[id]||0)+1; }); });
+  (basePending||[]).forEach(o=>{ tidyTypes(o.it.types).forEach(id=>{ curCounts[id]=(curCounts[id]||0)+1; }); });
+  const hasFilter=!!(fYears.size||fMonths.size||fTypes.size||fActTypes.size||pendSearch.trim());
+  const allN=(basePending?basePending.length:state.items.length)+(baseDone?baseUserDone.length:allDone.length);
+  const allM=state.items.length+allDone.length;
+  const fmt=(n,m)=>hasFilter?(n+" / "+m):String(m);
+  bar.innerHTML='<button type="button" class="tfchip'+(fActTypes.size===0?" on":"")+'" data-atf="all">全部<em>'+fmt(allN,allM)+'</em></button>'
+    +state.types.map(t=>'<button type="button" class="tfchip'+(fActTypes.has(t.id)?" on":"")+'" data-atf="'+t.id+'">'+esc(t.name)+'<em>'+fmt(curCounts[t.id]||0,counts[t.id]||0)+'</em></button>').join("");
+}
+// 时间筛选按钮文案：具体列出所选年份/月份；多年份时年份简写为 2 位；过长省略并在 title 给完整清单
+function timeFilterLabel(){
+  const ys=[...fYears].sort();
+  const monthsOf=y=>[...fMonths].filter(k=>String(k.split("-")[0])===y).map(k=>+k.split("-")[1]).sort((a,b)=>a-b);
+  const full=ys.map(y=>{const ms=monthsOf(y);return y+"年"+(ms.length?ms.join("、")+"月":"（整年）");}).join("；");
+  let text;
+  if(!ys.length) text="按时间筛选（含待定）";
+  else if(ys.length===1){
+    const y=ys[0], ms=monthsOf(y);
+    text=!ms.length?(y+"年"):(ms.length===1?(y+"年"+ms[0]+"月"):(y+"年 "+ms.join("、")+"月"));
+  } else {
+    const segs=ys.map(y=>{const ms=monthsOf(y);return y.slice(2)+"年"+(ms.length?ms.join("、")+"月":"");});
+    const joined=segs.join("、");
+    text=joined.length<=16?joined:(ys.slice(0,2).map(y=>y.slice(2)+"年").join("、")+"…等 共计 "+fYears.size+" 年零 "+fMonths.size+" 个月");
+  }
+  const tip="只选年份=该年全部月份；再勾月份=只筛该年该月；不选=全部；含待定";
+  return {text,title:full?(full+"\n"+tip):tip};
 }
 function buildFilterUI(months){
   const ks=months.map(([y,m])=>y+"-"+m);
@@ -3678,14 +3704,9 @@ function buildFilterUI(months){
   document.getElementById("fTypePanel").innerHTML='<div class="msall"><span>按类型</span><span><button type="button" data-msall="type">全选</button><button type="button" data-msnone="type">清空</button></span></div>'
     +Object.keys(FILTER_TYPES).map(k=>'<label><input type="checkbox" data-mst="'+k+'" '+(fTypes.has(k)?"checked":"")+'>'+FILTER_TYPES[k]+'</label>').join("");
   const mBtn=document.getElementById("fMonthBtn"), tBtn=document.getElementById("fTypeBtn");
-  if(!fYears.size&&!fMonths.size) mBtn.textContent="按时间筛选（含待定）";
-  else if(fYears.size===1){
-    const y=[...fYears][0];
-    const yms=[...fMonths].filter(k=>String(k.split("-")[0])===y);
-    if(!yms.length) mBtn.textContent=y+"年";
-    else if(yms.length===1) mBtn.textContent=y+"年"+(+yms[0].split("-")[1])+"月";
-    else mBtn.textContent=y+"年 已选 "+yms.length+" 个月";
-  } else mBtn.textContent="已选 "+fYears.size+" 年"+(fMonths.size?" / "+fMonths.size+" 个月":"");
+  const label=timeFilterLabel();
+  mBtn.textContent=label.text;
+  mBtn.title=label.title;
   tBtn.textContent=fTypes.size===0?"按类型筛选":(fTypes.size===1?FILTER_TYPES[[...fTypes][0]]:"已选 "+fTypes.size+" 项");
   mBtn.classList.toggle("on",fYears.size>0||fMonths.size>0);
   tBtn.classList.toggle("on",fTypes.size>0);
@@ -3757,14 +3778,17 @@ function render(){
   months.forEach(([y,m],i)=>groups[i%cols].push(monthCard(y,m,endedIds)));
   document.getElementById("months").innerHTML=groups.map(g=>`<div class="col">${g.join("")}</div>`).join("");
   document.getElementById("subTitle").textContent=`${state.range.from[0]}.${state.range.from[1]} — ${state.range.to[0]}.${state.range.to[1]}`;
-  // 同步多选筛选（月份选项列出所有有活动的月份，不受当前显示范围限制）
-  buildFilterUI(allActiveMonths());
-  buildTypeFilter(doneGroups);
   const searchQ=pendSearch.trim().toLowerCase();
   const matchSearch=(t,note)=>!searchQ||String(t||"").toLowerCase().indexOf(searchQ)>=0||String(note||"").toLowerCase().indexOf(searchQ)>=0;
-  const filtered=state.items.map((it,i)=>({it,i})).filter(o=>
-    filterTypeMatchPending(o.it)&&filterMonthMatchPeriod(o.it)&&filterActType(o.it.types)&&matchSearch(o.it.text,o.it.note)
+  // 类型筛选条计数用：除「活动类型自身筛选」外的其他筛选结果（选一个类型后其他类型仍显示可选数）
+  const basePending=state.items.map((it,i)=>({it,i})).filter(o=>
+    filterTypeMatchPending(o.it)&&filterMonthMatchPeriod(o.it)&&matchSearch(o.it.text,o.it.note)
   );
+  const baseDone=doneGroups.filter(g=>filterTypeMatchDone(g)&&filterMonthMatchDays(g.dks)&&matchSearch(g.text,groupNote(g)));
+  // 同步多选筛选（月份选项列出所有有活动的月份，不受当前显示范围限制）
+  buildFilterUI(allActiveMonths());
+  buildTypeFilter(doneGroups,basePending,baseDone);
+  const filtered=basePending.filter(o=>filterActType(o.it.types));
   // 待定排序：有时段的按起始时间从早到晚，未定时段的排最后；同起点保持原顺序
   filtered.sort((a,b)=>{
     const av=a.it.period?1:0, bv=b.it.period?1:0;
@@ -3772,7 +3796,7 @@ function render(){
     if(av===1){ const d=periodStartVal(a.it.period)-periodStartVal(b.it.period); if(d) return d; }
     return a.i-b.i;
   });
-  const shownDone=doneGroups.filter(g=>filterTypeMatchDone(g)&&filterMonthMatchDays(g.dks)&&filterActType(g.types)&&matchSearch(g.text,groupNote(g)));
+  const shownDone=baseDone.filter(g=>filterActType(g.types));
   // 两种排序都按时间混排：已定用首日、待定用时段起点，未定时段的排最后；
   // 「星标优先」多一层：标星的整段提到最上方，两段内部仍按时间
   const entries=[];

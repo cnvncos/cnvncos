@@ -2396,6 +2396,22 @@ function meetTimeErr(){
   }
   return '';
 }
+// 计划开始时间早于当前系统时间时弹确认框；点「确定」仍按所设时间保存，点「取消」返回修改。
+function meetTimePastWarn(meetTime){
+  const m=String(meetTime||'').trim().match(/^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?:-(\d\d):(\d\d))?)?$/);
+  if(!m) return '';
+  const now=new Date(), pad=function(n){ return String(n).padStart(2,'0'); };
+  const ny=now.getFullYear(), nm=now.getMonth()+1, nd=now.getDate();
+  const nowDay=ny+'-'+pad(nm)+'-'+pad(nd), planDay=m[1]+'-'+m[2]+'-'+m[3];
+  let past=planDay<nowDay;
+  if(!past&&planDay===nowDay&&m[4]!=null){
+    past=(+m[4])*60+(+m[5]||0)<now.getHours()*60+now.getMinutes();
+  }
+  if(!past) return '';
+  const planText=m[1]+'年'+(+m[2])+'月'+(+m[3])+'日'+(m[4]!=null?' '+m[4]+':'+m[5]:'');
+  const nowText=ny+'年'+nm+'月'+nd+'日 '+pad(now.getHours())+':'+pad(now.getMinutes());
+  return '你设置的计划时间 '+planText+' 早于当前时间 '+nowText+'，请确认是否设置正确';
+}
 function resetBookForm(){
   ['bPlace','bRole','bNote'].forEach(function(id){ $(id).value=''; });
   const now=new Date();
@@ -2532,6 +2548,8 @@ $('bookAdd').onclick=async function(){
   if(!meetTime) return msg('bookMsg','请选择计划日期（年 / 月 / 日）');
   const terr=meetTimeErr();
   if(terr) return msg('bookMsg',terr);
+  const pw=meetTimePastWarn(meetTime);
+  if(pw&&!window.confirm(pw)) return;
   const payload={entryId:curEntry.id,meetTime:meetTime,place:$('bPlace').value.trim(),roleName:$('bRole').value.trim(),note:$('bNote').value.trim()};
   this.disabled=true;
   try{

@@ -1642,6 +1642,27 @@ function askDelete(msg){
   const on=!!(window.Cal&&typeof Cal.getSetting==="function"&&Cal.getSetting("confirmDelete",false)===true);
   return !on || window.confirm(msg);
 }
+// 计划时间早于当前系统时间时弹确认框；点「确定」仍按所设时间保存，点「取消」返回修改。
+// d 为 0 表示只选到月（整月计划），此时仅年月早于当前年月才算过去。
+function confirmPastPlanTime(y,m,d){
+  y=+y||0; m=+m||0; d=+d||0;
+  if(!y||!m) return true;
+  const now=new Date();
+  const ny=now.getFullYear(), nm=now.getMonth()+1, nd=now.getDate();
+  const past=y<ny||(y===ny&&m<nm)||(y===ny&&m===nm&&d&&d<nd);
+  if(!past) return true;
+  const pad=n=>String(n).padStart(2,"0");
+  const planText=y+"年"+m+"月"+(d?d+"日":"");
+  const nowText=ny+"年"+nm+"月"+nd+"日 "+pad(now.getHours())+":"+pad(now.getMinutes());
+  return window.confirm("你设置的计划时间 "+planText+" 早于当前时间 "+nowText+"，请确认是否设置正确");
+}
+function confirmPastPeriodPick(prefix){
+  return confirmPastPlanTime(
+    document.getElementById(prefix+"PY").value,
+    document.getElementById(prefix+"PM").value,
+    document.getElementById(prefix+"PD").value
+  );
+}
 // ===== 外观 / 主题定制 =====
 const DEF_THEME={accent:"#e91e63",bg:"#fff0f5",pend:"#eef1f5",span:"#f3e8ff",ev:["#fee2e2","#fef3c7","#dbeafe","#d1fae5","#ede9fe","#fce7f3","#e0f2fe"]};
 /* 已停用 2026-12-03：外观设置面板无入口，预设主题保留备恢复
@@ -3472,6 +3493,7 @@ function confirmDoneEdit(){
   }else if(evMode==="month"){
     const r=readPeriodPick("de");
     if(r.period&&r.period.error){ err.textContent="时段："+r.period.error; return; }
+    if(!confirmPastPeriodPick("de")) return;
     pushHistory();
     if(c.src==="pend"){
       const it=state.items[c.idx];
@@ -3485,6 +3507,7 @@ function confirmDoneEdit(){
     let d=+document.getElementById("deD").value;
     if(!y||!m||!d){ err.textContent="请选择日期"; return; }
     const dim=new Date(y,m,0).getDate(); if(d>dim) d=dim;
+    if(!confirmPastPlanTime(y,m,d)) return;
     let days=parseInt(document.getElementById("deDays").value,10);
     if(!isFinite(days)||days<1) days=1; if(days>31) days=31;
     const dk=dkey(y,m,d);
@@ -3846,6 +3869,7 @@ function addFromForm(){
   if(!name){ showErr("请先填活动名称"); pendErr("请先填活动名称"); return false; }
   const pick=readPeriodPick("new");
   if(pick.period&&pick.period.error){ showErr("时段："+pick.period.error); pendErr("时段："+pick.period.error); return false; }
+  if(!confirmPastPeriodPick("new")) return false;
   pushHistory();
   const tps=getTypeSel("new");
   const item={text:name, period:pick.period};
@@ -4218,6 +4242,8 @@ function confirmQuickAdd(){
   if(!qaDate) return;
   const name=document.getElementById("qaName").value.trim();
   if(!name){ document.getElementById("qaName").focus(); return; }
+  const qp=qaDate.split("-");
+  if(!confirmPastPlanTime(qp[0],qp[1],qp[2])) return;
   let days=parseInt(document.getElementById("qaDays").value,10);
   if(!isFinite(days)||days<1) days=1;
   if(days>31) days=31;
@@ -4396,6 +4422,7 @@ function confirmEditPend(){
   if(!name){ document.getElementById("epErr").textContent="请填活动名称"; document.getElementById("epName").focus(); return; }
   const periodPick=readPeriodPick("ep");
   if(periodPick.period&&periodPick.period.error){ document.getElementById("epErr").textContent="时段："+periodPick.period.error; return; }
+  if(!confirmPastPeriodPick("ep")) return;
   pushHistory();
   state.items[epIdx].text=name;
   state.items[epIdx].period=periodPick.period;

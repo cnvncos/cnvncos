@@ -3890,6 +3890,9 @@ const pfBox=document.getElementById("pendFields");
 function openPendPick(anchor){
   closeQuickAdd();
   setTypeSel("new",[]);
+  // 起始年份默认系统当前年，月/日仍留「不设」，未填时段时仍算无时段待定
+  const cy=String(new Date().getFullYear()), py=document.getElementById("newPY");
+  if(py){ if(![...py.options].some(o=>o.value===cy)) py.add(new Option(cy,cy)); py.value=cy; }
   pendErr("");
   closeSideFmt();
   pfBox.hidden=false;
@@ -4162,10 +4165,11 @@ function closeQuickAdd(){
 }
 function defaultAddDate(){
   if(selDate) return selDate;
+  // 年份固定默认系统当前年，月份沿用当前显示范围首月，日期取 1 日
+  const t=new Date(), cy=t.getFullYear();
   const f=state.range&&state.range.from;
-  if(Array.isArray(f)&&f.length>=2) return f[0]+"-"+String(f[1]).padStart(2,"0")+"-01";
-  const t=new Date();
-  return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
+  if(Array.isArray(f)&&f.length>=2) return cy+"-"+String(f[1]).padStart(2,"0")+"-01";
+  return cy+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
 }
 function syncQaDate(){
   const y=document.getElementById("qaY").value, m=document.getElementById("qaM").value, d=document.getElementById("qaD").value;
@@ -4179,6 +4183,7 @@ function syncQaDate(){
 function fillQaDate(y,m,d){
   const ys=document.getElementById("qaY"), ms=document.getElementById("qaM"), ds=document.getElementById("qaD");
   if(!ys.options.length){ for(let yy=2015;yy<=2040;yy++) ys.add(new Option(String(yy),String(yy))); }
+  if(![...ys.options].some(o=>o.value===String(y))) ys.add(new Option(String(y),String(y)));
   if(!ms.options.length){ for(let mm=1;mm<=12;mm++) ms.add(new Option(String(mm),String(mm))); }
   ys.value=String(y); ms.value=String(m);
   const dim=new Date(y,m,0).getDate();
@@ -4375,7 +4380,8 @@ function fillPeriodPick(prefix,period){
 function readPeriodPick(prefix){
   const g=k=>document.getElementById(prefix+k).value;
   const sy=+g("PY")||0;
-  if(!sy) return {raw:"",period:null};
+  // 只预选了年份、月/日都未填时视为「无时段待定」，不自动生成 1 月时段
+  if(!sy||(!g("PM")&&!g("PD"))) return {raw:"",period:null};
   const sm=+g("PM")||1, sd=+g("PD")||0;
   const ey=g("EY")?+g("EY"):sy, em=g("EM")?+g("EM"):sm, ed=g("ED")?+g("ED"):0;
   if(!sd&&ed) return {raw:"",period:{error:"结束选了具体日期，起始也要选日"}};

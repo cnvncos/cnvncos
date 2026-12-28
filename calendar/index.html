@@ -769,22 +769,24 @@ body.mobile .rangeerr:empty{display:none}
 body.mobile #sizeResetBtn{display:none!important}
 /* 帮助与时段说明浮层：手机版固定在视口内，避免绝对定位跑到页面底部 */
 body.mobile .sidehint,body.mobile .sidefmt{position:fixed;left:10px;right:10px;top:88px;max-height:70vh;overflow:auto;border-radius:10px;z-index:120}
-/* 日期格压缩：活动名单行省略，不再逐字竖排；两列也不横向溢出 */
+/* 日期格压缩：活动名最多两行显示，尽量看全；两列紧凑模式仍单行不横向溢出 */
 body.mobile .grid,body.mobile .weekrow{grid-template-columns:repeat(7,minmax(0,1fr))}
 body.mobile .weekrow div{font-size:12px;padding:3px 0}
 body.mobile .cell{padding:2px 1px}
 body.mobile .dnum{font-size:17px;min-width:0}
 body.mobile .fest{font-size:9px;line-height:1.1;white-space:nowrap;overflow:hidden;max-width:100%}
-body.mobile .chip{font-size:var(--chipfs,10px);line-height:1.3;height:auto;max-height:20px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+body.mobile .chip{font-size:min(var(--chipfs,10px),9px);line-height:1.15;height:auto;max-height:21px;padding:0 1px;white-space:normal;overflow:hidden;overflow-wrap:anywhere;text-align:left}
+body.mobile .chip .chip-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis}
 body.mobile .chip .star-chip,body.mobile .chip .del-chip{display:none}
-/* 手机版角标同样放活动条右下：带角标的条加高一行，文字右侧留白给角标 */
-body.mobile .chip.tm{height:20px;max-height:20px;padding:0 17px 0 2px}
+/* 手机版名称最多两行；右下角类型角标占独立一行，文字不需右留白 */
+body.mobile .chip.tm{height:auto;max-height:30px;padding:0 1px 9px}
 body.mobile .chip .tmarks{right:1px;bottom:0;gap:1px}
 body.mobile .chip .tmark{height:8px;min-width:8px;font-size:6px;padding:0 1px}
 body.mobile .chip .tmark.more{display:none}
 body.mobile .months[data-cols="2"] .dnum{font-size:12px}
 body.mobile .months[data-cols="2"] .fest{display:none}
-body.mobile .months[data-cols="2"] .chip{font-size:9px;height:14px;max-height:14px;padding:0 1px}
+body.mobile .months[data-cols="2"] .chip{font-size:9px;height:14px;max-height:14px;padding:0 1px;white-space:nowrap;overflow-wrap:normal}
+body.mobile .months[data-cols="2"] .chip .chip-name{display:inline;-webkit-line-clamp:unset;white-space:nowrap}
 body.mobile .months[data-cols="2"] .chip.tm{height:18px;max-height:18px;padding:0 15px 0 1px}
 .touch-ghost{position:fixed;z-index:200;pointer-events:none;transform:translate(-50%,-50%);max-width:62vw;padding:7px 12px;border-radius:9px;background:rgba(37,99,235,.94);color:#fff;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 22px rgba(15,23,42,.32)}
 @media(max-width:1040px){
@@ -3562,7 +3564,7 @@ function monthCard(y,m,endedIds){
         const box=batchMode?`<input class="bsel" type="checkbox" data-bsel="${esc(bkey)}" ${batchSel.has(bkey)?"checked":""}>`:"";
         const selCls=batchMode&&batchSel.has(bkey)?" selected":"";
         const starBtn=batchMode?"":`<button class="star-chip${starred?" on":""}" data-star-base="${mk}#${idx}" title="${starred?"取消标星":"标星"}">${starred?"★":"☆"}</button>`;
-        labels+=`<span class="chip ${col}${starred?" starred":""}${selCls}${bmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(full)}" data-hover-note="${esc(bnote||"")}" data-hover-types="${esc(typeNames(btypes))}" title="${btip}" data-drag="${bkey}">${box}${starBtn}${bmarks}${balarm}${shown}</span>`;
+        labels+=`<span class="chip ${col}${starred?" starred":""}${selCls}${bmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(full)}" data-hover-note="${esc(bnote||"")}" data-hover-types="${esc(typeNames(btypes))}" title="${btip}" data-drag="${bkey}">${box}${starBtn}${bmarks}${balarm}<span class="chip-name">${shown}</span></span>`;
       }
     });
     (state.moved[dk]||[]).forEach((it,idx)=>{
@@ -3575,7 +3577,7 @@ function monthCard(y,m,endedIds){
       const ended=endedIds.has(it.id);
       const mmarks=typeMarksHtml(it.types,ended);
       const malarm=normalizeAlarm(it.alarm)?'<span class="alarm-mark" title="已设置到期提醒">⏰</span>':'';
-      labels+=`<span class="chip ${col} moved${ended?" ended":""}${it.star?" starred":""}${selCls}${mmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${mmarks}${malarm}${esc(it.text)}</span>`;
+      labels+=`<span class="chip ${col} moved${ended?" ended":""}${it.star?" starred":""}${selCls}${mmarks?" tm":""}" draggable="${batchMode?"false":"true"}" data-hover-name="${esc(it.text)}" data-hover-note="${esc(it.note||"")}" data-hover-types="${esc(typeNames(it.types))}" title="${mtip}" data-drag="${mkey}">${box}${starBtn}${mmarks}${malarm}<span class="chip-name">${esc(it.text)}</span></span>`;
     });
     const we=(new Date(y,m-1,d).getDay()===0||new Date(y,m-1,d).getDay()===6);
     const ftxt=festMap[d]?`<span class="fest">${esc(festMap[d])}</span>`:"";

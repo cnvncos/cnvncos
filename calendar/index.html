@@ -294,6 +294,15 @@ html.dark .time-detail-list .td-sum{color:#93c5fd}
 .mspanel label input{width:13px;height:13px;margin:0;accent-color:var(--accent);cursor:pointer}
 .msyears{display:flex;flex-wrap:wrap;gap:2px 6px;padding:2px 2px 4px;border-bottom:1px solid #eef2f7;margin-bottom:4px}
 .msyears label{display:inline-flex}
+#fTypePanel{left:auto;width:228px;max-width:calc(88vw - 26px);max-height:min(320px,55vh);padding:9px}
+.status-modes,.status-row{display:flex;gap:4px;align-items:center}
+.status-modes button,#fTypePanel [data-active-plans]{flex:1;font:inherit;font-size:12px;border:1px solid var(--accent-line);border-radius:6px;background:transparent;color:var(--accent-deep);min-height:32px;cursor:pointer}
+.status-modes button[aria-pressed=true],#fTypePanel [data-active-plans]:hover{background:var(--accent-faint);font-weight:bold;box-shadow:inset 0 0 0 1px var(--accent)}
+#fTypePanel [data-active-plans]{width:100%;margin:6px 0 3px}
+.status-row>span{font-size:11px;color:#64748b;width:46px}
+.status-row label{min-height:32px;flex:1;padding:4px 2px;gap:4px}
+.status-result{font-size:12px;padding:6px 2px 1px;border-top:1px solid #cbd5e1;color:var(--accent-deep)}
+html.dark .status-row>span{color:#cbd5e1}
 .msall-months{margin-top:4px}
 .msy-group{margin:2px 0 4px}
 .msy-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#94a3b8;padding:2px 6px}
@@ -525,7 +534,7 @@ body.cal1 .layout{justify-content:center}
 .ev-pink{background:var(--ev6-bg);color:var(--ev6-fg);box-shadow:inset 0 0 0 1px var(--ev6-bd)}
 .ev-sky{background:var(--ev7-bg);color:var(--ev7-fg);box-shadow:inset 0 0 0 1px var(--ev7-bd)}
 .chip.moved{font-weight:600}
-/* ===== 活动类型：格子/清单角标、筛选条、类型选择与类型管理 ===== */
+/* ===== 活动种类：格子/清单角标、筛选条、类型选择与类型管理 ===== */
 /* 角标横排贴在活动条右下，星标固定在右上；文字下方/右侧留白，不再压住活动名 */
 .chip .tmarks{position:absolute;right:1px;bottom:1px;display:flex;flex-direction:row;align-items:flex-end;gap:1px;z-index:1;pointer-events:none}
 .chip.tm{padding-bottom:14px}
@@ -536,6 +545,29 @@ body.cal1 .layout{justify-content:center}
 .tinline .tmark{height:13px;min-width:13px;font-size:9px}
 .note-hover-card .nh-types{display:block;margin-top:3px;font-size:12px;color:var(--accent-deep)}
 html.dark .note-hover-card .nh-types{color:#93c5fd}
+.kind-head,.kind-order,.kind-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kind-head{margin-top:6px;font-size:12px;font-weight:600}
+.kind-head button,.kind-order button,.kind-main{border:0;background:transparent;font:inherit;font-size:12px;color:var(--accent-deep);cursor:pointer;padding:4px}
+#kindManage{margin-left:auto}
+#kindModes[hidden]{display:none}
+#kindModes{display:flex;gap:2px}
+#kindModes button[aria-pressed=true],.kind-main{background:var(--accent-faint);border-radius:6px;font-weight:600}
+#kindHint{font-size:11px;color:var(--accent-deep)}
+.kind-order{width:100%;font-size:12px}
+.kind-order button{border:1px solid var(--accent-line);border-radius:6px;min-width:29px}
+.kind-order button:disabled{opacity:.35}
+.kind-order .kind-grip{touch-action:none;cursor:grab;user-select:none;font-size:16px;line-height:18px}
+.kind-order small{margin-left:auto;font-size:12px}
+.kind-order .type-del{min-width:26px;height:26px;padding:0}
+#typeList .typerow{border-bottom:1px solid var(--accent-line);padding:5px 2px 10px}
+#typeList .kind-target{background:var(--accent-faint);outline:1px solid var(--accent)}
+.kind-actions{margin:12px 0;justify-content:flex-end}
+#kindBatchPick .tchip{min-height:32px}
+#kindBatchMode{font-size:14px;padding:6px}
+#kindBatchPreview{font-size:13px;max-height:23vh;overflow:auto;overflow-wrap:anywhere;line-height:1.7}
+body.mobile .batchbar{gap:5px;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+body.mobile .batchbar .tbtn{font-size:12px;padding:5px 7px}
+body.mobile.batch-mode .sidebar{padding-bottom:180px}
 .typefilter-row{display:flex;align-items:flex-start;gap:4px;margin:6px 0 2px}
 .typefilter{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0;margin:0}
 .typefilter[hidden]{display:none}
@@ -853,7 +885,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
     <div class="pp-row"><span class="pp-label">起始</span><select id="newPY"></select><span>年</span><select id="newPM"></select><span>月</span><select id="newPD"></select><span>日</span></div>
     <div class="pp-row"><span class="pp-label">结束</span><select id="newEY"></select><span>年</span><select id="newEM"></select><span>月</span><select id="newED"></select><span>日</span></div>
   </div>
-  <div class="de-types"><span class="de-colors-label">类型</span><div class="typepick" id="newTypeList" data-typepick="new"></div></div>
+  <div class="de-types"><span class="de-colors-label">种类</span><div class="typepick" id="newTypeList" data-typepick="new"></div></div>
   <div class="pf-err" id="pfErr"></div>
   <div class="pend-actions">
     <button class="tbtn" type="button" id="pendCancel">取消</button>
@@ -923,7 +955,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
     <aside class="sidebar" id="sidePanel">
       <div class="sidestick">
         <div class="sidehead"><span class="head-left"><span class="sidetitle">画饼清单</span><button class="helpicon" id="helpBtn" title="查看使用说明">?</button></span><span class="head-right"><button class="drawerClose" id="drawerClose" type="button" title="收起清单">收起 ›</button><button class="widthdrag" id="widthDrag" title="按住左右拖动，调节清单宽度">↔</button><button class="widthdrag heightdrag" id="heightDrag" title="按住上下拖动，调节清单高度">↕</button><button class="tbtn sizereset-btn" id="sizeResetBtn" title="恢复侧栏默认宽度和高度">恢复默认尺寸</button></span></div>
-        <div class="sidehint" id="sideHint" hidden><div class="hint-sec"><b>时段</b><br>「起始」不设 = 灰色待定，只在清单；只选到月 = 整个月；年月日都选 = 精确到那一天。「结束」不设 = 与起始相同（单月或单日）；选了则从起始到结束。</div><div class="hint-sec"><b>添加活动</b><br>左侧填名称和时段，点「添加待定计划（画饼+1）」；也可以点日历格子的空白处直接添加，能设连续天数和颜色。</div><div class="hint-sec"><b>拖动</b><br>↕ 上下拖动调整顺序；拖到日期格子 = 定为该天的活动；把日历上的活动拖回清单 = 转回待定。</div><div class="hint-sec"><b>颜色</b><br>灰 = 只在清单；紫 = 显示在指定月份顶部；日历上的活动可以自己选颜色。</div><div class="hint-sec"><b>条目按钮</b><br>星号按钮标星/取消标星；✎ 修改名称或时段；× 删除这一条。</div><div class="hint-sec"><b>排序与筛选</b><br>⇅ 可按时间或星标优先排序（标星的排最上方）；上方下拉可按月份筛选，类型可多选「待定」「已定」「标星」（满足任一即显示）。</div><div class="hint-sec"><b>日历其他</b><br>点日期数字可以高亮这一天，再点取消；日期旁的淡色小字是节日；删错了点「撤回上一步」。</div><div class="hint-sec"><b>显示范围与面板</b><br>顶部选起始月到结束月，最多 12 个月；拖面板右边缘调宽度、底边缘调高度。</div><div class="hint-sec"><b>保存</b><br>每次改动都会自动保存；点「存档」可以手动存一份，最多 20 份。</div></div>
+        <div class="sidehint" id="sideHint" hidden><div class="hint-sec"><b>时段</b><br>「起始」不设 = 灰色待定，只在清单；只选到月 = 整个月；年月日都选 = 精确到那一天。「结束」不设 = 与起始相同（单月或单日）；选了则从起始到结束。</div><div class="hint-sec"><b>添加活动</b><br>左侧填名称和时段，点「添加待定计划（画饼+1）」；也可以点日历格子的空白处直接添加，能设连续天数和颜色。</div><div class="hint-sec"><b>拖动</b><br>↕ 上下拖动调整顺序；拖到日期格子 = 定为该天的活动；把日历上的活动拖回清单 = 转回待定。</div><div class="hint-sec"><b>颜色</b><br>灰 = 只在清单；紫 = 显示在指定月份顶部；日历上的活动可以自己选颜色。</div><div class="hint-sec"><b>条目按钮</b><br>星号按钮标星/取消标星；✎ 修改名称或时段；× 删除这一条。</div><div class="hint-sec"><b>排序与筛选</b><br>⇅ 可按时间或星标优先排序（标星的排最上方）；按时间、状态、活动种类和关键词共同筛选清单。状态可选待定、已定、未结束、已结束、标星。「满足任一」选中一项就匹配，「同时满足」要求全部符合。待定也算未结束。选中状态后不列内置节日，月历照常显示。活动种类选中两项后也可单独切换匹配方式。「未分类」只显示没有种类的计划。选中多个种类后可指定主种类，手动设置的颜色优先。</div><div class="hint-sec"><b>日历其他</b><br>点日期数字可以高亮这一天，再点取消；日期旁的淡色小字是节日；删错了点「撤回上一步」。</div><div class="hint-sec"><b>显示范围与面板</b><br>顶部选起始月到结束月，最多 12 个月；拖面板右边缘调宽度、底边缘调高度。</div><div class="hint-sec"><b>保存</b><br>每次改动都会自动保存；点「存档」可以手动存一份，最多 20 份。</div></div>
       </div>
       <div class="sideform" data-pendpanel="1">
         <div class="sideaddrow">
@@ -946,7 +978,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
           <div class="ms-detail-pop" id="timeDetailPop" hidden><div class="time-detail-list" id="timeDetailList"></div></div>
         </div>
         <div class="msfilter">
-          <button class="msbtn" id="fTypeBtn" type="button" title="按类型筛选，可多选；不选=全部">按类型筛选</button>
+          <button class="msbtn" id="fTypeBtn" type="button" title="按状态筛选，可多选；不选=全部">按状态筛选</button>
           <div class="mspanel" id="fTypePanel" hidden></div>
         </div>
       </div>
@@ -955,12 +987,17 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
         <input type="text" id="sideSearch" class="side-search" maxlength="40" placeholder="搜索活动名称…" autocomplete="off">
         <button class="tbtn search-clear" id="sideSearchClear" type="button" title="清空搜索" hidden>×</button>
       </div>
+      <div class="kind-head"><span>活动种类</span>
+        <div id="kindModes" hidden><button type="button" data-kind-mode="any">满足任一</button><button type="button" data-kind-mode="all">同时满足</button></div>
+        <button type="button" id="kindManage">管理</button>
+      </div>
+      <div id="kindHint" role="status"></div>
       <div class="typefilter-row">
-        <div class="typefilter" id="typeFilterBar"></div>
+        <div class="typefilter" id="typeFilterBar" role="group" aria-label="活动种类"></div>
         <div class="sidemenu-wrap">
           <button class="tbtn sidemenu-btn" id="sideMenuBtn" type="button" title="更多操作">⋯</button>
           <div class="sidemenu" id="sideMenu" hidden>
-            <button class="smitem" id="sideTypeManage" type="button">管理活动类型</button>
+            <button class="smitem" id="sideTypeManage" type="button">管理活动种类</button>
             <label class="smitem" title="勾选后隐藏清单里每条活动的备注小字；电脑端悬停卡片不受影响"><input type="checkbox" id="hideNoteChk"> 隐藏备注</label>
             <button class="smitem" id="starClearBtn" type="button" title="清除所有活动的标星，活动本身不会删除；可用撤回恢复">清空所有星标</button>
           </div>
@@ -968,9 +1005,9 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
       </div>
       <div class="sidelist" id="sideList" data-pendpanel="1"></div>
       <div class="sideops">
-        <button class="tbtn side-batch" id="batchBtn" title="勾选日历或清单里的活动后，可批量标星或删除">批量操作</button>
+        <button class="tbtn side-batch" id="batchBtn" title="勾选日历或清单里的活动后，可批量设置种类、标星或删除">批量操作</button>
         <button class="tbtn readbtn side-batch" id="sideReadBtn" title="复制当前日历的可读文本，方便直接发给别人看">一键转为可读文本</button>
-        <div class="side-note">只含活动时间与活动名称，不含备注、类型、颜色、星标。</div>
+        <div class="side-note">只含活动时间与活动名称，不含备注、种类、颜色、星标。</div>
       </div>
     </aside>
     <div class="main">
@@ -1005,7 +1042,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
     <button type="button" class="qa-c ev-sky" data-color="ev-sky" title="天蓝"></button>
     </div>
   </div>
-  <div class="de-types"><span class="de-colors-label">类型</span><div class="typepick" id="qaTypeList" data-typepick="qa"></div></div>
+  <div class="de-types"><span class="de-colors-label">种类</span><div class="typepick" id="qaTypeList" data-typepick="qa"></div></div>
   <div class="qa-actions">
     <button class="tbtn" type="button" id="qaCancel">取消</button>
     <button class="tbtn qa-ok" type="button" id="qaOK">确定</button>
@@ -1019,7 +1056,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
     <div class="pp-row"><span class="pp-label">起始</span><select id="epPY"></select><span>年</span><select id="epPM"></select><span>月</span><select id="epPD"></select><span>日</span></div>
     <div class="pp-row"><span class="pp-label">结束</span><select id="epEY"></select><span>年</span><select id="epEM"></select><span>月</span><select id="epED"></select><span>日</span></div>
   </div>
-  <div class="de-types"><span class="de-colors-label">类型</span><div class="typepick" id="epTypeList" data-typepick="ep"></div></div>
+  <div class="de-types"><span class="de-colors-label">种类</span><div class="typepick" id="epTypeList" data-typepick="ep"></div></div>
   <div class="ep-err" id="epErr"></div>
   <div class="qa-actions">
     <button class="tbtn" type="button" id="epCancel">取消</button>
@@ -1035,7 +1072,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
     <span class="de-colors-label">颜色</span>
     <div class="de-color-list" id="deColorList"></div>
   </div>
-  <div class="de-types"><span class="de-colors-label">类型</span><div class="typepick" id="deTypeList" data-typepick="de"></div></div>
+  <div class="de-types"><span class="de-colors-label">种类</span><div class="typepick" id="deTypeList" data-typepick="de"></div></div>
   <div class="ev-modes">
     <button class="ev-mode" type="button" data-ev-mode="none">设为待定</button>
     <button class="ev-mode" type="button" data-ev-mode="month">设置待定时段</button>
@@ -1079,6 +1116,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
   <span id="batchCount">已选 0 项</span>
   <button class="tbtn" id="batchSelectAll">全选本页</button>
   <button class="tbtn" id="batchClearSel">清空选择</button>
+  <button class="tbtn" id="kindBatchBtn" disabled>设置种类</button>
   <button class="tbtn batch-star" id="batchStarBtn" disabled>批量标星 0 项</button>
   <button class="tbtn" id="batchUnstarBtn" disabled>取消标星 0 项</button>
   <button class="tbtn batch-del" id="batchConfirmBtn" disabled>确认删除 0 项</button>
@@ -1102,12 +1140,22 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
 </div>
 -->
 
+<div class="modal-mask" id="kindBatchMask" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="批量设置活动种类">
+    <div class="modal-head"><span>批量设置活动种类</span><button class="modal-x" id="kindBatchClose" title="关闭">×</button></div>
+    <label>操作 <select id="kindBatchMode"><option value="batchAdd">添加种类</option><option value="batchRemove">移除种类</option><option value="batchReplace">替换全部种类</option></select></label>
+    <p id="kindBatchInfo" class="modal-sub"></p>
+    <div class="typepick" data-typepick="batchAdd" id="kindBatchPick"></div>
+    <p id="kindBatchPreview"></p>
+    <div class="kind-actions"><button class="tbtn" id="kindBatchCancel">取消</button><button class="tbtn" id="kindBatchApply" disabled>应用</button></div>
+  </div>
+</div>
 <div class="modal-mask" id="typeMask" hidden>
   <div class="modal">
-    <div class="modal-head"><span>活动类型管理</span><button class="modal-x" id="typeCloseBtn" title="关闭">×</button></div>
-    <p class="modal-sub">名称最多 10 字，角标 1 字；颜色决定活动底色（同一活动有多个类型时取第一个作为主类型）。删除类型后，相关活动会移除该类型。</p>
+    <div class="modal-head"><span>活动种类管理</span><button class="modal-x" id="typeCloseBtn" title="关闭">×</button></div>
+    <p class="modal-sub">名称最多 10 字，角标 1 字；拖动 ☰ 或用箭头排序。主种类决定自动底色，手动颜色优先。排序不会改变已选主种类。</p>
     <div class="typelist" id="typeList"></div>
-    <button class="tbtn" type="button" id="typeAddBtn">+ 新增类型</button>
+    <button class="tbtn" type="button" id="typeAddBtn">+ 新增种类</button>
   </div>
 </div>
 
@@ -1444,8 +1492,8 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
     <div class="export-list">
       <button class="tbtn" id="expJsonBtn">下载 .json 备份<small>存到电脑，最稳妥</small></button>
       <button class="tbtn" id="expTxtBtn">下载 .txt 备份<small>同样是可恢复的备份，方便传到手机</small></button>
-      <button class="tbtn" id="expCopyBtn">复制备份文本<small>包含全部信息：备注、类型、颜色、星标、存档与设置，导入可完整恢复</small></button>
-      <button class="tbtn" id="expReadBtn">一键转为可读文本<small>只含活动时间与活动名称，不含备注、类型、颜色、星标、存档</small></button>
+      <button class="tbtn" id="expCopyBtn">复制备份文本<small>包含全部信息：备注、种类、颜色、星标、存档与设置，导入可完整恢复</small></button>
+      <button class="tbtn" id="expReadBtn">一键转为可读文本<small>只含活动时间与活动名称，不含备注、种类、颜色、星标、存档</small></button>
       <button class="tbtn" id="expIcsBtn">导出到手机日历 (.ics)<small>下载后点开即可导入系统日历，到点自动提醒；只有日期的活动按「全天」</small></button>
     </div>
   </div>
@@ -1600,7 +1648,7 @@ const DEFAULT_ITEMS = [
   {text:"不死途-巡海游侠团片", period:null},
   {text:"洛克-LOL", period:null}
 ];
-// ===== 活动类型（2026-12-03 新增）=====
+// ===== 活动种类（2026-12-03 新增）=====
 // 类型定义：{id,name,color(色板 key，如 ev-green),mark(1 字角标)}
 // 放在 normalize 之前，首次载入旧数据时用于初始化并自动归类
 const TYPE_DEFAULT=[
@@ -1617,9 +1665,9 @@ function loadUi(){
   try{
     const s=JSON.parse(localStorage.getItem(UI_KEY));
     if(s&&typeof s.w==="number"&&s.w>=240&&s.w<=2400)
-      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fYears:Array.isArray(s.fYears)?s.fYears.filter(x=>typeof x==="string").slice(0,20):[], fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], fActTypes:Array.isArray(s.fActTypes)?s.fActTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null, undoRx:(typeof s.undoRx==="number"&&s.undoRx>=0&&s.undoRx<=1)?s.undoRx:null, undoRy:(typeof s.undoRy==="number"&&s.undoRy>=0&&s.undoRy<=1)?s.undoRy:null};
+      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fYears:Array.isArray(s.fYears)?s.fYears.filter(x=>typeof x==="string").slice(0,20):[], fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], kindMode:s.kindMode==="all"?"all":"any", statusMode:s.statusMode==="all"?"all":"any", fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], fActTypes:Array.isArray(s.fActTypes)?s.fActTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null, undoRx:(typeof s.undoRx==="number"&&s.undoRx>=0&&s.undoRx<=1)?s.undoRx:null, undoRy:(typeof s.undoRy==="number"&&s.undoRy>=0&&s.undoRy<=1)?s.undoRy:null};
   }catch(e){}
-  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fYears:[],fMonths:[],fTypes:[],fActTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null,undoRx:null,undoRy:null};
+  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fYears:[],fMonths:[],kindMode:"any",statusMode:"any",fTypes:[],fActTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null,undoRx:null,undoRy:null};
 }
 let ui=loadUi();
 let _effMonths=null; // 有效月份集合缓存，render 与筛选集合变动时失效
@@ -1776,28 +1824,70 @@ document.getElementById("evGrid").addEventListener("input",e=>{
 });
 document.getElementById("themeResetBtn").addEventListener("click",()=>{ ui.theme=null; applyTheme(); saveUi(); syncThemeUI(); });
 */
-// ===== 活动类型管理（外观弹窗内）=====
+// ===== 活动种类管理（外观弹窗内）=====
+function kindUsage(){
+  const counts=new Map();
+  for(const item of [...state.items,...collectDoneGroups()]){
+    for(const id of new Set(tidyTypes(item.types))) counts.set(id,(counts.get(id)||0)+1);
+  }
+  return counts;
+}
+function moveKind(from,to){
+  if(from===to||from<0||to<0||to>=state.types.length||from>=state.types.length) return;
+  pushHistory();
+  const [t]=state.types.splice(from,1);
+  state.types.splice(to,0,t);
+  save(); renderTypeList(); render();
+}
+let kindDrag=null;
+const kindList=document.getElementById("typeList");
+kindList.addEventListener("pointerdown",e=>{
+  const grip=e.target.closest(".kind-grip");
+  if(!grip||!e.isPrimary||e.button!==0) return;
+  e.preventDefault();
+  kindList.setPointerCapture(e.pointerId);
+  kindDrag={pointer:e.pointerId,row:grip.closest(".typerow")};
+});
+kindList.addEventListener("pointermove",e=>{
+  if(!kindDrag||kindDrag.pointer!==e.pointerId) return;
+  const row=document.elementFromPoint(e.clientX,e.clientY)?.closest("#typeList .typerow");
+  kindList.querySelectorAll(".typerow").forEach(r=>r.classList.toggle("kind-target",r===row));
+});
+function endKindDrag(e){
+  if(!kindDrag||kindDrag.pointer!==e.pointerId) return;
+  const rows=[...kindList.querySelectorAll(".typerow")],from=rows.indexOf(kindDrag.row);
+  kindDrag=null;
+  rows.forEach(r=>r.classList.remove("kind-target"));
+  if(e.type==="pointerup") moveKind(from,rows.indexOf(document.elementFromPoint(e.clientX,e.clientY)?.closest(".typerow")));
+}
+["pointerup","pointercancel","lostpointercapture"].forEach(ev=>kindList.addEventListener(ev,endKindDrag));
+document.getElementById("kindManage").addEventListener("click",openTypeMask);
 function renderTypeList(){
   const box=document.getElementById("typeList"); if(!box) return;
-  if(!state.types.length){ box.innerHTML='<div class="type-empty">还没有类型，点下方按钮新增。</div>'; return; }
-  box.innerHTML=state.types.map(t=>'<div class="typerow" data-tid="'+t.id+'">'
+  if(!state.types.length){ box.innerHTML='<div class="type-empty">还没有种类，点下方按钮新增。</div>'; return; }
+  const counts=kindUsage();
+  box.innerHTML=state.types.map((t,i)=>'<div class="typerow" data-tid="'+esc(t.id)+'">'
+    +'<div class="kind-order"><button type="button" class="kind-grip" aria-label="拖动排序">☰</button>'
+    +'<button type="button" data-step="-1" aria-label="上移" '+(!i?'disabled':'')+'>↑</button><button type="button" data-step="1" aria-label="下移" '+(i===state.types.length-1?'disabled':'')+'>↓</button>'
+    +'<small>关联 '+(counts.get(t.id)||0)+' 项</small><button class="type-del" type="button" data-tdel title="删除种类" aria-label="删除种类">×</button></div>'
     +'<span class="typecolor '+t.color+'" title="当前颜色"></span>'
     +'<span class="typechips">'+CHIP_COLORS.map(c=>'<button type="button" class="typec" data-tset="'+c+'" style="background:var(--ev'+(CHIP_COLORS.indexOf(c)+1)+'-bg)" title="'+c+'"></button>').join("")+'</span>'
-    +'<input class="type-name" data-tname maxlength="10" value="'+esc(t.name)+'" title="类型名称">'
+    +'<input class="type-name" data-tname maxlength="10" value="'+esc(t.name)+'" title="种类名称">'
     +'<input class="type-mark" data-tmark maxlength="1" value="'+esc(typeMarkOf(t))+'" title="角标字（1 字）">'
-    +'<button class="type-del" type="button" data-tdel title="删除类型">×</button>'
     +'</div>').join("");
 }
 document.getElementById("typeAddBtn").addEventListener("click",()=>{
   pushHistory();
-  state.types.push({id:"t"+newId(), name:"新类型", color:CHIP_COLORS[state.types.length%CHIP_COLORS.length], mark:"新"});
+  state.types.push({id:"t"+newId(), name:"新种类", color:CHIP_COLORS[state.types.length%CHIP_COLORS.length], mark:"新"});
   save(); renderTypeList(); render();
 });
 document.getElementById("typeList").addEventListener("click",e=>{
   const row=e.target.closest(".typerow"); if(!row) return;
   const t=typeById(row.dataset.tid); if(!t) return;
+  const step=e.target.closest("[data-step]");
+  if(step){ const i=state.types.indexOf(t); moveKind(i,i+Number(step.dataset.step)); return; }
   if(e.target.closest("[data-tdel]")){
-    if(!confirm("删除类型「"+t.name+"」？\n所有活动会移除这个类型，主类型会顺位到下一个。")) return;
+    if(!confirm("删除种类「"+t.name+"」？\n将从 "+(kindUsage().get(t.id)||0)+" 项活动中移除，活动本身保留。主种类会顺位到下一个。")) return;
     pushHistory();
     state.types=state.types.filter(x=>x.id!==t.id);
     dropTypeEverywhere(t.id);
@@ -1805,12 +1895,12 @@ document.getElementById("typeList").addEventListener("click",e=>{
     save(); renderTypeList(); render(); return;
   }
   const c=e.target.closest("[data-tset]");
-  if(c){ t.color=c.dataset.tset; save(); renderTypeList(); render(); }
+  if(c){ pushHistory(); t.color=c.dataset.tset; save(); renderTypeList(); render(); }
 });
 document.getElementById("typeList").addEventListener("input",e=>{
   const row=e.target.closest(".typerow"); if(!row) return;
   const t=typeById(row.dataset.tid); if(!t) return;
-  if(e.target.hasAttribute("data-tname")) t.name=(e.target.value||"").trim()||"类型";
+  if(e.target.hasAttribute("data-tname")) t.name=(e.target.value||"").trim()||"种类";
   else if(e.target.hasAttribute("data-tmark")) t.mark=(e.target.value||"").slice(0,1);
   else return;
   save(); render();
@@ -2396,7 +2486,7 @@ function normalize(s){
   s.baseStar = s.baseStar || {};
   s.baseNote = s.baseNote || {};
   s.baseAlarm = s.baseAlarm || {}; // 闹钟：内置节日的提醒设置（用户活动存 it.alarm）
-  // 活动类型：旧存档没有 types 字段时注入预设并自动归类（用户主动删空数组则不重注）
+  // 活动种类：旧存档没有 types 字段时注入预设并自动归类（用户主动删空数组则不重注）
   if(!Array.isArray(s.types)){
     s.types=JSON.parse(JSON.stringify(TYPE_DEFAULT));
     s.baseTypes={};
@@ -2604,7 +2694,7 @@ function pushHistIfChanged(before){
 let dragHistBefore=null; // 拖动类布局操作：按下时抓快照，松手时确认变化才入栈
 function applyHistUi(h){
   if(!h||!h.ui) return;
-  Object.assign(ui,JSON.parse(JSON.stringify(h.ui)));
+  Object.assign(ui,{kindMode:"any",statusMode:"any"},JSON.parse(JSON.stringify(h.ui)));
   fMonths=new Set(Array.isArray(ui.fMonths)?ui.fMonths:[]);
   fYears=new Set(Array.isArray(ui.fYears)?ui.fYears:[]);
   fTypes=new Set(Array.isArray(ui.fTypes)?ui.fTypes:[]);
@@ -2691,7 +2781,7 @@ document.addEventListener("mouseout",e=>{
 window.addEventListener("blur",nhHide);
 const shownInMonth = (it,mk)=>!!it.period && it.period.months.indexOf(mk)>=0;
 
-// ===== 活动类型工具（2026-12-03）=====
+// ===== 活动种类工具（2026-12-03）=====
 function typeById(id){ return state.types.find(t=>t.id===id)||null; }
 function tidyTypes(arr){ return (Array.isArray(arr)?arr:[]).filter(id=>!!typeById(id)); }
 function primaryTypeColor(types){ const t=types&&types.length?typeById(types[0]):null; return t?t.color:null; }
@@ -2745,26 +2835,33 @@ const TYPE_PICKS={de:"deTypeList", qa:"qaTypeList", new:"newTypeList", ep:"epTyp
 const TYPE_SELS={};
 function typeSelArr(k){ if(!TYPE_SELS[k]) TYPE_SELS[k]=[]; return TYPE_SELS[k]; }
 function renderTypePick(k){
-  const box=document.getElementById(TYPE_PICKS[k]); if(!box) return;
+  const box=document.getElementById(k.startsWith("batch")?"kindBatchPick":TYPE_PICKS[k]); if(!box) return;
   const sel=typeSelArr(k);
-  if(!state.types.length){ box.innerHTML='<span class="type-empty">暂无类型（可在「⋯」菜单里管理）</span>'; return; }
+  if(!state.types.length){ box.innerHTML='<span class="type-empty">暂无种类（可在「⋯」菜单里管理）</span>'; return; }
   const ids=state.types.map(t=>t.id);
   const ordered=sel.filter(id=>ids.indexOf(id)>=0).concat(ids.filter(id=>sel.indexOf(id)<0));
   box.innerHTML=ordered.map(id=>{
     const t=typeById(id), on=sel.indexOf(id)>=0;
-    return '<button type="button" class="tchip'+(on?' on':'')+'" data-tt="'+id+'"><i class="tdot '+t.color+'"></i>'+esc(t.name)+'</button>';
+    const main=on&&id===sel[0]&&k!=="batchRemove";
+    const promote=on&&!main&&k!=="batchRemove"?'<button type="button" class="kind-main" data-main-kind="'+esc(id)+'" aria-label="将'+esc(t.name)+'设为主种类">设为主</button>':"";
+    return '<span style="display:inline-flex;gap:2px"><button type="button" class="tchip'+(on?' on':'')+'" data-tt="'+esc(id)+'" aria-pressed="'+on+'"><i class="tdot '+t.color+'"></i>'+esc(t.name)+(main?' · 主':'')+'</button>'+promote+'</span>';
   }).join("");
 }
 function setTypeSel(k,arr){ TYPE_SELS[k]=tidyTypes(arr||[]); renderTypePick(k); }
 function getTypeSel(k){ return tidyTypes(typeSelArr(k)); }
 document.addEventListener("click",e=>{
-  const b=e.target.closest&&e.target.closest("[data-tt]"); if(!b) return;
+  const main=e.target.closest?.("[data-main-kind]");
+  const b=main||e.target.closest?.("[data-tt]"); if(!b) return;
   const box=b.closest("[data-typepick]"); if(!box) return;
   // 选中后会重建按钮列表，点击目标脱离文档；必须阻止后续「点外部关闭」判定把面板关掉
   e.preventDefault(); e.stopImmediatePropagation();
   const k=box.dataset.typepick, id=b.dataset.tt, arr=typeSelArr(k), i=arr.indexOf(id);
-  if(i>=0) arr.splice(i,1); else arr.push(id);
+  if(main){
+    const idx=arr.indexOf(main.dataset.mainKind);
+    if(idx>0) arr.unshift(...arr.splice(idx,1));
+  }else if(i>=0) arr.splice(i,1); else arr.push(id);
   renderTypePick(k);
+  if(k.startsWith("batch")) updateKindPreview();
 });
 // ===== 活动配色：同名同色、相邻不同名不同色、其余按序轮换 =====
 const CHIP_COLORS=["ev-red","ev-gold","ev-blue","ev-green","ev-purple","ev-pink","ev-sky"];
@@ -2785,7 +2882,14 @@ function groupEnded(g){
   const nowMin=daySerial(b.y,b.m,b.d)*1440+b.hh*60+b.mm;
   return nowMin>lastEnd;
 }
-// 内置节日（纯预置、无用户改动）判定：只有 baseKeys、没有 ids
+// 旧版预置除春节外还有约拍、团片等计划。提醒功能仍沿用原预置规则。
+function isBuiltinHoliday(g){
+  if(!isPureBuiltin(g)||g.text!=="春节"||g.star||g.types.length) return false;
+  return g.baseKeys.every(k=>{
+    const [mk,i]=k.split("#");
+    return BASE_EVENTS[mk]?.[i]?.[2]==="春节"&&!state.baseNote[k]&&!state.baseAlarm[k]&&!state.baseColor[k];
+  });
+}
 function isPureBuiltin(g){ return !!(g.ids&&g.ids.length)===false && !!(g.baseKeys&&g.baseKeys.length); }
 // 收集所有已放置活动（内置未删 + moved），返回 {key,name,start,end,fixed}
 function collectPlaced(){
@@ -3014,7 +3118,7 @@ function collectDoneGroups(){
     g.star=isGroupStar(g);
     g.types=groupTypes(g);
     // 已结束：实时按北京时间算，不存字段；内置节日永远不参与
-    g.ended=!isPureBuiltin(g)&&groupEnded(g);
+    g.ended=!isBuiltinHoliday(g)&&groupEnded(g);
   });
   groups.sort((a,b)=>_dayVal(a.dks[0])-_dayVal(b.dks[0]));
   return groups;
@@ -3270,14 +3374,9 @@ function setDeColor(v){
   deColor=v||"auto";
   document.querySelectorAll("#deColorList [data-decolor]").forEach(b=>b.classList.toggle("on",b.dataset.decolor===deColor));
 }
-// 组的当前颜色：优先自定义色，其次预置色，最后自动配色
+// 编辑时只回填真正的手动颜色，预置模板色不能固化成手动色。
 function groupColorOf(g){
   for(const k of g.baseKeys){ if(state.baseColor[k]) return state.baseColor[k]; }
-  for(const k of g.baseKeys){
-    const mk=k.split("#")[0], idx=+k.split("#")[1];
-    const ev=(BASE_EVENTS[mk]||[])[idx];
-    if(ev) return ev[3];
-  }
   for(const id of g.ids){
     let hit="";
     Object.keys(state.moved).forEach(dk=>(state.moved[dk]||[]).forEach(it=>{ if(it.id===id&&it.fixedColor) hit=it.fixedColor; }));
@@ -3577,7 +3676,7 @@ function monthCard(y,m,endedIds){
         const shown=nm?esc(nm):t;
         const full=String(nm||t).replace(/<br\s*\/?>/gi,"");
         const bkey=`base:${mk}:${idx}`;
-        const col=state.baseColor[`${mk}#${idx}`]||c;
+        const col=_colorMap[bkey]||c;
         const starred=!!state.baseStar[`${mk}#${idx}`];
         const bnote=state.baseNote&&state.baseNote[`${mk}#${idx}`];
         const btip=esc(full)+(bnote?"\n备注："+esc(bnote):"");
@@ -3658,7 +3757,7 @@ function effectiveMonths(){
   return _effMonths=out;
 }
 // 筛选条件跟着界面设定一起保存（刷新与载入存档都还原）
-function saveFilters(){ ui.fYears=[...fYears]; ui.fMonths=[...fMonths]; ui.fTypes=[...fTypes]; ui.fActTypes=[...fActTypes]; _effMonths=null; saveUi(); }
+function saveFilters(){ clearBatchOnFilter(); ui.fYears=[...fYears]; ui.fMonths=[...fMonths]; ui.fTypes=[...fTypes]; ui.fActTypes=[...fActTypes]; _effMonths=null; saveUi(); }
 function filterMonthMatchPeriod(it){
   if(!fYears.size&&!fMonths.size) return true;
   const eff=effectiveMonths();
@@ -3669,32 +3768,49 @@ function filterMonthMatchDays(dks){
   const eff=effectiveMonths();
   return (dks||[]).some(dk=>eff.has(_dkMonth(dk)));
 }
-// 类型筛选多选取并集：勾了「标星」时，标星活动无论未定/已定都会显示
-// 状态维度：「未结束」= 待定 + 所有未到期的已定（含内置节日）；「已结束」= 过期的已定
-function filterTypeMatchPending(it){
+// 旧存档没有 statusMode 时沿用任一匹配；纯节日仍在月历展示。
+const statusConflicts={pending:["done","ended"],done:["pending"],ongoing:["ended"],ended:["ongoing","pending"],star:[]};
+function statusAll(){ return ui.statusMode==="all"; }
+function statusMatch(pending,ended,star){
   if(!fTypes.size) return true;
-  if(fTypes.has("pending")) return true;
-  if(fTypes.has("ongoing")) return true; // 待定活动没有日期，按确认口径算「未结束」
-  return fTypes.has("star") && !!(it&&it.star);
+  const flags={pending,done:!pending,ongoing:!ended,ended,star:!!star};
+  const keys=[...fTypes];
+  return statusAll()?keys.every(k=>flags[k]):keys.some(k=>flags[k]);
 }
+function filterTypeMatchPending(it){ return statusMatch(true,false,it?.star); }
 function filterTypeMatchDone(g){
-  if(!fTypes.size) return true;
-  if(fTypes.has("done")) return true;
-  if(fTypes.has("ongoing")&&!g.ended) return true;
-  if(fTypes.has("ended")&&g.ended) return true;
-  return fTypes.has("star") && !!(g&&g.star);
+  return !fTypes.size||(!isBuiltinHoliday(g)&&statusMatch(false,!!g.ended,g.star));
 }
-// 活动类型筛选：空集合 = 全部；多选取并集（多类型活动在每个所属筛选里都出现）
+function statusDescription(){
+  return Object.keys(FILTER_TYPES).filter(k=>fTypes.has(k)).map(k=>FILTER_TYPES[k]).join(statusAll()?" 且 ":" 或 ");
+}
+function statusPanel(){
+  const mode=(id,name)=>'<button type="button" data-status-mode="'+id+'" aria-pressed="'+(statusAll()===(id==="all"))+'">'+name+'</button>';
+  const row=(name,...keys)=>'<div class="status-row"><span>'+name+'</span>'+keys.map(k=>'<label><input type="checkbox" data-mst="'+k+'" '+(fTypes.has(k)?"checked":"")+'>'+FILTER_TYPES[k]+'</label>').join("")+'</div>';
+  return '<div class="msall"><span>按状态筛选</span><span>'+(statusAll()?'':'<button type="button" data-msall="type">全选</button>')+'<button type="button" data-msnone="type">清空</button></span></div>'
+    +'<div class="status-modes">'+mode("any","满足任一")+mode("all","同时满足")+'</div>'
+    +'<button type="button" data-active-plans>快捷筛选 · 已定且未结束</button>'
+    +row("确定状态","pending","done")+row("时间状态","ongoing","ended")+row("其他","star")
+    +'<div class="status-result" role="status" id="statusResult"></div>';
+}
+// 未分类是筛选条件，不写入活动的种类数组。
+const NO_KIND="__unclassified__";
 function filterActType(types){
   if(!fActTypes.size) return true;
-  return (types||[]).some(id=>fActTypes.has(id));
+  const ids=tidyTypes(types);
+  if(!ids.length) return fActTypes.has(NO_KIND);
+  return ui.kindMode==="all"?[...fActTypes].every(id=>ids.includes(id)):ids.some(id=>fActTypes.has(id));
 }
-// 搜索框下方的活动类型筛选条（带条数，计数按所属关系重复计；N=除活动类型自身筛选外的其他筛选结果，M=全量）
+// 搜索框下方的活动种类筛选条（带条数，计数按所属关系重复计；N=除活动种类自身筛选外的其他筛选结果，M=全量）
 function buildTypeFilter(doneGroups,basePending,baseDone){
   const bar=document.getElementById("typeFilterBar"); if(!bar) return;
-  const allDone=(doneGroups||collectDoneGroups()).filter(g=>!isPureBuiltin(g));
-  const baseUserDone=(baseDone||[]).filter(g=>!isPureBuiltin(g));
-  const counts={}, curCounts={};
+  const allDone=(doneGroups||collectDoneGroups()).filter(g=>!isBuiltinHoliday(g));
+  const baseUserDone=(baseDone||[]).filter(g=>!isBuiltinHoliday(g));
+  const modes=document.getElementById("kindModes");
+  modes.hidden=fActTypes.size<2&&!(ui.kindMode==="all"&&fActTypes.has(NO_KIND));
+  modes.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String((ui.kindMode==="all")===(b.dataset.kindMode==="all"))));
+  document.getElementById("kindHint").textContent="";
+  const counts=Object.create(null), curCounts=Object.create(null);
   state.types.forEach(t=>{ counts[t.id]=0; curCounts[t.id]=0; });
   allDone.forEach(g=>{ tidyTypes(g.types).forEach(id=>{ counts[id]=(counts[id]||0)+1; }); });
   state.items.forEach(it=>{ tidyTypes(it.types).forEach(id=>{ counts[id]=(counts[id]||0)+1; }); });
@@ -3704,8 +3820,12 @@ function buildTypeFilter(doneGroups,basePending,baseDone){
   const allN=(basePending?basePending.length:state.items.length)+(baseDone?baseUserDone.length:allDone.length);
   const allM=state.items.length+allDone.length;
   const fmt=(n,m)=>hasFilter?(n+" / "+m):String(m);
+  const untyped=arr=>arr.filter(it=>!tidyTypes(it.types).length).length;
+  const noneM=untyped(allDone)+untyped(state.items);
+  const noneN=untyped(baseUserDone)+untyped((basePending||[]).map(o=>o.it));
   bar.innerHTML='<button type="button" class="tfchip'+(fActTypes.size===0?" on":"")+'" data-atf="all">全部<em>'+fmt(allN,allM)+'</em></button>'
-    +state.types.map(t=>'<button type="button" class="tfchip'+(fActTypes.has(t.id)?" on":"")+'" data-atf="'+t.id+'">'+esc(t.name)+'<em>'+fmt(curCounts[t.id]||0,counts[t.id]||0)+'</em></button>').join("");
+    +'<button type="button" class="tfchip'+(fActTypes.has(NO_KIND)?" on":"")+'" data-atf="'+NO_KIND+'">未分类<em>'+fmt(noneN,noneM)+'</em></button>'
+    +state.types.map(t=>'<button type="button" class="tfchip'+(fActTypes.has(t.id)?" on":"")+'" data-atf="'+esc(t.id)+'">'+esc(t.name)+'<em>'+fmt(curCounts[t.id]||0,counts[t.id]||0)+'</em></button>').join("");
 }
 // 所选时间完整清单（4 位年份，逐条一行；供 title 与「明细」弹窗复用）
 function timeDetailRows(){
@@ -3747,13 +3867,13 @@ function buildFilterUI(months){
       }).join("")
     : '';
   document.getElementById("fMonthPanel").innerHTML=yearHtml+monthHtml;
-  document.getElementById("fTypePanel").innerHTML='<div class="msall"><span>按类型</span><span><button type="button" data-msall="type">全选</button><button type="button" data-msnone="type">清空</button></span></div>'
-    +Object.keys(FILTER_TYPES).map(k=>'<label><input type="checkbox" data-mst="'+k+'" '+(fTypes.has(k)?"checked":"")+'>'+FILTER_TYPES[k]+'</label>').join("");
+  document.getElementById("fTypePanel").innerHTML=statusPanel();
   const mBtn=document.getElementById("fMonthBtn"), tBtn=document.getElementById("fTypeBtn");
   const label=timeFilterLabel();
   mBtn.textContent=label.text;
   mBtn.title=label.title;
-  tBtn.textContent=fTypes.size===0?"按类型筛选":(fTypes.size===1?FILTER_TYPES[[...fTypes][0]]:"已选 "+fTypes.size+" 项");
+  tBtn.textContent=fTypes.size>2?(statusAll()?"同时满足 ":"满足任一 ")+fTypes.size+" 项":statusDescription()||"按状态筛选";
+  tBtn.title=statusDescription()||"按状态筛选，可多选；不选=全部";
   mBtn.classList.toggle("on",fYears.size>0||fMonths.size>0);
   tBtn.classList.toggle("on",fTypes.size>0);
   const detailBtn=document.getElementById("fMonthDetailBtn");
@@ -3789,13 +3909,14 @@ function calcStatCounts(pend,userDone){
 }
 const STAT_ITEMS=[
   ["pending","待定项"],["active","已定项（未结束）"],["ended","完成项"],["total","合计项"],
-  ["star","标星项"],["alarm","提醒项"],["typed","类型项"],["out","范围外项"],["multi","多日/跨月项"]
+  ["star","标星项"],["alarm","提醒项"],["typed","已分类项"],["out","范围外项"],["multi","多日/跨月项"]
 ];
 function renderStatPanel(filtered,shownDone,doneGroups){
-  const cur=calcStatCounts(filtered,shownDone.filter(g=>!isPureBuiltin(g)));
-  const all=calcStatCounts(state.items.map(it=>({it:it})),doneGroups.filter(g=>!isPureBuiltin(g)));
+  const cur=calcStatCounts(filtered,shownDone.filter(g=>!isBuiltinHoliday(g)));
+  const all=calcStatCounts(state.items.map(it=>({it:it})),doneGroups.filter(g=>!isBuiltinHoliday(g)));
   // 无筛选只显示筛选后（即全部）数字；有筛选才同时显示 N / M，按筛选条件判定而非结果数≠总数
   const hasFilter=!!(fYears.size||fMonths.size||fTypes.size||fActTypes.size||pendSearch.trim());
+  document.getElementById("statusResult").textContent=(statusDescription()||"不限状态")+" · "+cur.total+" 项";
   const fmt=(n,m)=>hasFilter?(n+" / "+m):String(n);
   document.getElementById("sideCount").textContent="合计 "+fmt(cur.total,all.total)+" 项";
   const t=document.getElementById("sideCountToggle");
@@ -3829,7 +3950,7 @@ function render(){
   document.getElementById("subTitle").textContent=`${state.range.from[0]}.${state.range.from[1]} — ${state.range.to[0]}.${state.range.to[1]}`;
   const searchQ=pendSearch.trim().toLowerCase();
   const matchSearch=(t,note)=>!searchQ||String(t||"").toLowerCase().indexOf(searchQ)>=0||String(note||"").toLowerCase().indexOf(searchQ)>=0;
-  // 类型筛选条计数用：除「活动类型自身筛选」外的其他筛选结果（选一个类型后其他类型仍显示可选数）
+  // 类型筛选条计数用：除「活动种类自身筛选」外的其他筛选结果（选一个类型后其他类型仍显示可选数）
   const basePending=state.items.map((it,i)=>({it,i})).filter(o=>
     filterTypeMatchPending(o.it)&&filterMonthMatchPeriod(o.it)&&matchSearch(o.it.text,o.it.note)
   );
@@ -3845,7 +3966,9 @@ function render(){
     if(av===1){ const d=periodStartVal(a.it.period)-periodStartVal(b.it.period); if(d) return d; }
     return a.i-b.i;
   });
-  const shownDone=baseDone.filter(g=>filterActType(g.types));
+  if(batchMode) updateBatchBar();
+  const shownDone=baseDone.filter(g=>filterActType(g.types)&&!(fActTypes.size&&isBuiltinHoliday(g)));
+  filteredPlanKeys=[...filtered.map(o=>"pend:"+o.i),...shownDone.map(g=>g.key)];
   // 两种排序都按时间混排：已定用首日、待定用时段起点，未定时段的排最后；
   // 「星标优先」多一层：标星的整段提到最上方，两段内部仍按时间
   const entries=[];
@@ -4446,10 +4569,13 @@ epBox.addEventListener("keydown",e=>{
 });
 
 // ===== 批量操作（批量标星 / 批量删除） =====
+let filteredPlanKeys=[];
 let batchMode=false;
 let batchSel=new Set();  // 存 data-drag 形式的 key：base:mk:idx / moved:dk:idx / pend:i / 已定组
 function updateBatchBar(){
   const n=batchSel.size;
+  document.getElementById("batchSelectAll").textContent=hasPlanFilter()?"全选筛选结果":"全选本页";
+  document.getElementById("kindBatchBtn").disabled=!n;
   document.getElementById("batchCount").textContent=`已选 ${n} 项`;
   const cb=document.getElementById("batchConfirmBtn");
   cb.disabled=n===0;
@@ -4470,12 +4596,137 @@ function enterBatchMode(){
   updateBatchBar(); render();
 }
 function exitBatchMode(){
+  closeKindBatch();
   batchMode=false; batchSel.clear();
   document.body.classList.remove("batch-mode");
   document.getElementById("batchBar").hidden=true;
   render();
 }
+function hasPlanFilter(){
+  return !!(fTypes.size||fYears.size||fMonths.size||fActTypes.size||pendSearch.trim());
+}
+const kindBatchMask=document.getElementById("kindBatchMask");
+const kindBatchMode=document.getElementById("kindBatchMode");
+const kindBatchApply=document.getElementById("kindBatchApply");
+const kindPreview=document.getElementById("kindBatchPreview");
+let kindTargets=[],kindSnapshot="";
+function closeKindBatch(){
+  kindBatchMask.hidden=true;
+  kindTargets=[]; kindSnapshot="";
+  kindPreview.textContent="";
+}
+// 多日活动和清单、月历中的重复勾选按一个计划处理。保留每一天原有的其他种类。
+function selectedKindTargets(){
+  const groups=collectDoneGroups(),lookup=new Map(),byId=new Map(),targets=new Map();
+  for(const g of groups){
+    lookup.set(g.key,{group:g});
+    for(const id of g.ids) byId.set(id,g);
+    for(const bk of g.baseKeys) lookup.set("base:"+bk.replace("#",":"),{group:g,bk});
+  }
+  const partsByGid=new Map();
+  for(const [dk,items] of Object.entries(state.moved)){
+    items.forEach((it,i)=>{
+      const part={group:byId.get(it.id),it,dk};
+      lookup.set("moved:"+dk+":"+i,part);
+      if(it.gid){
+        if(!partsByGid.has(it.gid)) partsByGid.set(it.gid,[]);
+        partsByGid.get(it.gid).push(part);
+      }
+    });
+  }
+  const visible=new Set(filteredPlanKeys);
+  for(const key of batchSel){
+    const pending=key.startsWith("pend:");
+    const part=lookup.get(key);
+    const plan=pending?state.items[Number(key.slice(5))]:part?.group;
+    if(!plan) return [];
+    const id=pending?key:plan.key;
+    if(hasPlanFilter()&&!visible.has(id)) return [];
+    // 清单勾选表示整个可见组；月历只认记录本身或明确的多日 gid，不能按名字扩大。
+    if(pending||batchSel.has(id)){
+      targets.set(id,{plan,pending}); continue;
+    }
+    if(part.bk){
+      const [mk,i]=part.bk.split("#");
+      const range=mk+"-"+BASE_EVENTS[mk][i][0];
+      targets.set(key,{plan:{text:plan.text,range,baseKeys:[part.bk],ids:[]}});
+    }else{
+      const parts=part.it.gid?partsByGid.get(part.it.gid):[part];
+      if(parts.some(p=>!p.group||hasPlanFilter()&&!visible.has(p.group.key))) return [];
+      const days=parts.map(p=>p.dk).sort((a,b)=>_dayVal(a)-_dayVal(b));
+      const range=days.length===1?days[0]:days[0]+"–"+days[days.length-1];
+      targets.set(part.it.gid?"gid:"+part.it.gid:key,{plan:{text:plan.text,range,baseKeys:[],ids:parts.map(p=>p.it.id)}});
+    }
+  }
+  return [...targets.values()];
+}
+function kindFingerprint(){
+  return JSON.stringify([state,[...batchSel],filteredPlanKeys]);
+}
+function updateKindPreview(){
+  const op=kindBatchMode.value,chosen=getTypeSel(op);
+  const names=kindTargets.map(({plan,pending})=>(pending?"待定":plan.range)+" · "+plan.text);
+  kindPreview.textContent=names.join("\n");
+  kindPreview.style.whiteSpace="pre-line";
+  kindBatchApply.disabled=!chosen.length||!kindTargets.length;
+  kindBatchApply.textContent="应用到 "+names.length+" 项";
+  document.getElementById("kindBatchInfo").textContent=({
+    batchAdd:"保留原有种类和主种类。未分类计划使用本次指定的主种类。",
+    batchRemove:"仅移除所选种类。移除主种类后，下一种类自动成为主种类。",
+    batchReplace:"覆盖原有种类和主种类，应用前会再次确认。"
+  })[op];
+}
+function resetBatchPick(){
+  document.getElementById("kindBatchPick").dataset.typepick=kindBatchMode.value;
+  setTypeSel(kindBatchMode.value,[]);
+  updateKindPreview();
+}
+document.getElementById("kindBatchBtn").addEventListener("click",()=>{
+  if(!batchMode||!batchSel.size) return;
+  kindTargets=selectedKindTargets();
+  if(!kindTargets.length){ alert("选择中含筛选范围外或已变化的计划，请清空选择后重新勾选。"); return; }
+  kindSnapshot=kindFingerprint();
+  kindBatchMode.value="batchAdd";
+  resetBatchPick();
+  kindBatchMask.hidden=false;
+});
+kindBatchMode.addEventListener("change",resetBatchPick);
+kindBatchMask.addEventListener("click",e=>{
+  if(e.target===kindBatchMask||["kindBatchClose","kindBatchCancel"].includes(e.target.id)) closeKindBatch();
+});
+kindBatchApply.addEventListener("click",()=>{
+  const op=kindBatchMode.value,chosen=getTypeSel(op);
+  if(kindBatchMask.hidden||!chosen.length||!kindTargets.length) return;
+  if(!batchMode||kindSnapshot!==kindFingerprint()){
+    closeKindBatch(); alert("计划或选择已变化，请重新选择。"); return;
+  }
+  if(op==="batchReplace"&&!confirm("确定用「"+typeNames(chosen)+"」替换 "+kindTargets.length+" 项计划的全部原有种类？")) return;
+  const edits=[];
+  function queue(obj,key){
+    const old=obj[key]||[];
+    const next=op==="batchAdd"?[...new Set([...old,...chosen])]:
+      op==="batchRemove"?old.filter(id=>!chosen.includes(id)):chosen.slice();
+    if(JSON.stringify(old)!==JSON.stringify(next)) edits.push({obj,key,next});
+  }
+  const ids=new Set();
+  for(const {plan,pending} of kindTargets){
+    if(pending) queue(plan,"types");
+    else{
+      plan.baseKeys.forEach(key=>queue(state.baseTypes,key));
+      plan.ids.forEach(id=>ids.add(id));
+    }
+  }
+  for(const items of Object.values(state.moved)) for(const it of items) if(ids.has(it.id)) queue(it,"types");
+  if(!edits.length){ alert("所选计划已符合设置，没有变更。"); return; }
+  pushHistory();
+  for(const {obj,key,next} of edits){
+    if(next.length) obj[key]=next; else delete obj[key];
+  }
+  save(); exitBatchMode();
+});
 function visibleBatchKeys(){
+  // 筛选只作用于清单，避免从未过滤的月历再次加入隐藏项。
+  if(hasPlanFilter()) return filteredPlanKeys;
   const keys=[];
   const sq=pendSearch.trim().toLowerCase();
   const match=t=>!sq||String(t||"").toLowerCase().indexOf(sq)>=0;
@@ -4735,6 +4986,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#addBtn")){ openPendPick(e.target.closest("#addBtn")); return; }
 });
 document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&!kindBatchMask.hidden){ closeKindBatch(); return; }
   if(e.key==="Escape"&&!pfBox.hidden){ e.stopPropagation(); closePendPick(); return; }
   if(e.key==="Escape"&&!document.getElementById("importMask").hidden){ closeImportModal(); return; }
   if(e.key==="Escape"&&!document.getElementById("copyMask").hidden){ closeCopyModal(); return; }
@@ -4757,6 +5009,7 @@ document.addEventListener("keydown",e=>{
 // 手机左右滑逐层返回：复用各面板的关闭函数，保证清理逻辑不丢
 if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   const show=id=>{ const el=document.getElementById(id); return el&&!el.hidden; };
+  if(show("kindBatchMask")){ closeKindBatch(); return true; }
   if(show("doneEdit")){ closeDoneEdit(); return true; }
   if(show("quickAdd")){ closeQuickAdd(); return true; }
   if(show("pendFields")){ closePendPick(); return true; }
@@ -4797,17 +5050,31 @@ document.addEventListener("click",e=>{
   if(e.target.closest&&(e.target.closest("#fMonthDetailBtn")||e.target.closest("#timeDetailPop"))) return;
   closeTimeDetail();
 });
-// 活动类型筛选条（搜索框下方）：全部 / 各类型，多选取并集
+document.getElementById("kindModes").addEventListener("click",e=>{
+  const mode=e.target.closest("[data-kind-mode]")?.dataset.kindMode;
+  if(!mode) return;
+  if(mode==="all"&&fActTypes.has(NO_KIND)&&fActTypes.size>1){
+    document.getElementById("kindHint").textContent="未分类与具体种类不能同时满足，请先取消一方。";
+    return;
+  }
+  ui.kindMode=mode;
+  applyStatusFilter();
+});
 document.getElementById("typeFilterBar").addEventListener("click",e=>{
   const b=e.target.closest("[data-atf]"); if(!b) return;
   e.stopPropagation();
   const v=b.dataset.atf;
   if(v==="all") fActTypes.clear();
   else if(fActTypes.has(v)) fActTypes.delete(v);
-  else fActTypes.add(v);
-  saveFilters(); render();
+  else{
+    if(ui.kindMode==="all"&&(v===NO_KIND||fActTypes.has(NO_KIND))){
+      fActTypes.clear();
+    }
+    fActTypes.add(v);
+  }
+  applyStatusFilter();
 });
-// 清单「⋯」菜单：管理活动类型 / 隐藏备注 / 清空所有星标
+// 清单「⋯」菜单：管理活动种类 / 隐藏备注 / 清空所有星标
 const sideMenuBtn=document.getElementById("sideMenuBtn"), sideMenu=document.getElementById("sideMenu");
 function closeSideMenu(){ if(sideMenu) sideMenu.hidden=true; }
 sideMenuBtn.addEventListener("click",e=>{ e.stopPropagation(); sideMenu.hidden=!sideMenu.hidden; });
@@ -4840,9 +5107,32 @@ document.getElementById("fMonthPanel").addEventListener("click",e=>{
   }
   saveFilters(); render();
 });
+function clearBatchOnFilter(){
+  if(batchMode){ closeKindBatch(); batchSel.clear(); updateBatchBar(); }
+}
+function applyStatusFilter(){
+  saveFilters(); render();
+}
 document.getElementById("fTypePanel").addEventListener("click",e=>{
-  if(e.target.closest("[data-msall]")){ e.stopPropagation(); Object.keys(FILTER_TYPES).forEach(k=>fTypes.add(k)); saveFilters(); render(); return; }
-  if(e.target.closest("[data-msnone]")){ e.stopPropagation(); fTypes.clear(); saveFilters(); render(); }
+  const btn=e.target.closest("button"); if(!btn) return;
+  e.stopPropagation();
+  if(btn.hasAttribute("data-active-plans")){
+    ui.statusMode="all"; fTypes=new Set(["done","ongoing"]);
+  }else if(btn.dataset.statusMode){
+    if(btn.dataset.statusMode==="all"){
+      for(const k of fTypes){
+        const other=statusConflicts[k]?.find(v=>fTypes.has(v));
+        if(other){
+          document.getElementById("statusResult").textContent="「"+FILTER_TYPES[k]+"」和「"+FILTER_TYPES[other]+"」不能同时满足，请取消其中一项后再切换。";
+          return;
+        }
+      }
+    }
+    ui.statusMode=btn.dataset.statusMode;
+  }else if(btn.dataset.msall) fTypes=new Set(Object.keys(FILTER_TYPES));
+  else if(btn.dataset.msnone) fTypes.clear();
+  else return;
+  applyStatusFilter();
 });
 document.getElementById("fMonthPanel").addEventListener("change",e=>{
   const yc=e.target.closest("[data-msy]");
@@ -4862,8 +5152,10 @@ document.getElementById("fMonthPanel").addEventListener("change",e=>{
 });
 document.getElementById("fTypePanel").addEventListener("change",e=>{
   const cb=e.target.closest("[data-mst]"); if(!cb) return;
-  cb.checked?fTypes.add(cb.dataset.mst):fTypes.delete(cb.dataset.mst);
-  saveFilters(); render();
+  const k=cb.dataset.mst;
+  if(cb.checked&&statusAll()) statusConflicts[k].forEach(v=>fTypes.delete(v));
+  cb.checked?fTypes.add(k):fTypes.delete(k);
+  applyStatusFilter();
 });
 document.addEventListener("click",e=>{
   if(!e.target||!e.target.isConnected) return; // 点击目标已被重绘移除，不判为「点空白」
@@ -5001,7 +5293,7 @@ document.getElementById("batchConfirmBtn").addEventListener("click",confirmBatch
 document.getElementById("batchStarBtn").addEventListener("click",()=>batchStar(true));
 document.getElementById("batchUnstarBtn").addEventListener("click",()=>batchStar(false));
 document.getElementById("batchClearSel").addEventListener("click",()=>{ batchSel.clear(); updateBatchBar(); render(); });
-document.getElementById("batchSelectAll").addEventListener("click",()=>{ visibleBatchKeys().forEach(k=>batchSel.add(k)); updateBatchBar(); render(); });
+document.getElementById("batchSelectAll").addEventListener("click",()=>{ if(hasPlanFilter()) batchSel.clear(); visibleBatchKeys().forEach(k=>batchSel.add(k)); updateBatchBar(); render(); });
 
 // ===== 存档 / 载入存档（独立存储，最多 10 条） =====
 const SAVE_KEY="plan_calendar_saves_v1";
@@ -5270,7 +5562,7 @@ function loadSlot(id){
     // 恢复存档里的界面设定：外观、排序、自动定位、侧栏与日历尺寸、列数、隐藏状态
     const _su=JSON.parse(JSON.stringify(s.ui));
     delete _su.mobile; delete _su.fabRx; delete _su.fabRy; delete _su.undoRx; delete _su.undoRy; // 不把存档里的设备布局带到当前设备
-    Object.assign(ui,_su);
+    Object.assign(ui,{kindMode:"any",statusMode:"any"},_su);
     saveUi();
     // 筛选条件同步回内存集合并重绘清单
     fMonths=new Set(Array.isArray(ui.fMonths)?ui.fMonths:[]);
@@ -6458,7 +6750,7 @@ setTimeout(checkAlarms,600); // 打开日历时检查一次提醒（数据渲染
 // 旧数据首次升级：按名称自动归类的提示（只提示一次）
 if(autoTagCount){
   const n=autoTagCount; autoTagCount=0;
-  setTimeout(()=>showRateTip("已按名称自动归类 "+n+" 条活动的类型，可在清单「⋯」菜单 →「管理活动类型」里调整。"),1200);
+  setTimeout(()=>showRateTip("已按名称自动归类 "+n+" 条活动的种类，可在清单「⋯」菜单 →「管理活动种类」里调整。"),1200);
 }
 // 设备自适应：无手动选择、或手动时的档位与当前不同 → 按当前设备自动判定；同档手动选择则沿用
 (function(){
@@ -6729,7 +7021,7 @@ function clearLocalData(){
   fYears=new Set(); fMonths=new Set(); fTypes=new Set(); fActTypes=new Set(); _effMonths=null;
   undoStack.length=0; redoStack.length=0; saveHist();
   selDate=null; pendSearch=""; sideSearchEl.value=""; sideSearchClear.hidden=true;
-  batchMode=false; batchSel.clear(); saveBatch=false; saveSel.clear(); pendingSaveDel=null;
+  closeKindBatch(); batchMode=false; batchSel.clear(); saveBatch=false; saveSel.clear(); pendingSaveDel=null;
   document.body.classList.remove("batch-mode");
   document.getElementById("batchBar").hidden=true;
   updateBatchBar();
@@ -7184,6 +7476,7 @@ async function pushCloud(confirmedRow){
 }
 function applyCloudData(d){
   if(!d) return;
+  if(batchMode) exitBatchMode();
   clearPrivacyLock(); // 云端数据已落回本机，解除「禁止上行」
   applyingCloud=true;
   try{
@@ -7192,7 +7485,7 @@ function applyCloudData(d){
       const _du=JSON.parse(JSON.stringify(d.ui));
       delete _du.scrollMain; delete _du.scrollSide; // 滚动位置不跨设备同步
       delete _du.mobile; delete _du.fabRx; delete _du.fabRy; delete _du.undoRx; delete _du.undoRy; // 手机/桌面布局与悬浮按钮位置只保留本机
-      Object.assign(ui,_du);
+      Object.assign(ui,{kindMode:"any",statusMode:"any"},_du);
       saveUi();
       fMonths=new Set(Array.isArray(ui.fMonths)?ui.fMonths:[]);
       fYears=new Set(Array.isArray(ui.fYears)?ui.fYears:[]);
@@ -7741,12 +8034,15 @@ const sideSearchEl=document.getElementById("sideSearch");
 const sideSearchClear=document.getElementById("sideSearchClear");
 let sideSearchTimer=null;
 sideSearchEl.addEventListener("input",function(){
+  clearBatchOnFilter();
   pendSearch=sideSearchEl.value;
   sideSearchClear.hidden=!sideSearchEl.value;
   if(sideSearchTimer) clearTimeout(sideSearchTimer);
-  sideSearchTimer=setTimeout(function(){ sideSearchTimer=null; render(); },120);
+  if(batchMode){ sideSearchTimer=null; render(); }
+  else sideSearchTimer=setTimeout(function(){ sideSearchTimer=null; render(); },120);
 });
 sideSearchClear.addEventListener("click",function(){
+  clearBatchOnFilter();
   sideSearchEl.value=""; pendSearch=""; sideSearchClear.hidden=true; render(); sideSearchEl.focus();
 });
 // —— 事件绑定 ——

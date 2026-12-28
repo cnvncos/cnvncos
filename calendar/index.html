@@ -795,10 +795,9 @@ body.mobile .months[data-cols="2"] .chip.tm{height:18px;max-height:18px;padding:
   .sidelist{overflow:visible;min-height:80px}
 }
 @media(max-width:700px){.months[data-cols]{grid-template-columns:1fr}}
-/* ===== 添加待定计划：点击按钮弹出时段设置 ===== */
-.pendMask{position:fixed;inset:0;background:rgba(15,23,42,.38);z-index:145}
-.pendMask[hidden],.pendFields[hidden]{display:none!important}
-.pendFields{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);max-height:88vh;overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;z-index:146;box-shadow:0 18px 44px rgba(15,23,42,.22);display:flex;flex-direction:column;gap:8px}
+/* ===== 添加待定计划：无遮罩浮层，与「添加确定计划」同款交互 ===== */
+.pendFields[hidden]{display:none!important}
+.pendFields{position:absolute;z-index:130;width:min(380px,calc(100vw - 16px));max-height:calc(100dvh - 20px);overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(30,50,90,.18);padding:14px;font-size:13px;color:#334155;display:flex;flex-direction:column;gap:8px}
 .pf-head{position:relative;display:flex;align-items:center;justify-content:center;gap:6px}
 .pf-title{font-size:15px;font-weight:700;color:#1e293b;margin-bottom:2px}
 .pf-head .fmt-btn{flex:0 0 22px;height:22px;padding:0;font-size:12px;border-radius:50%}
@@ -806,9 +805,11 @@ body.mobile .months[data-cols="2"] .chip.tm{height:18px;max-height:18px;padding:
 .pendFields input[type=text]{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box}
 .pendFields .period-pick{margin-top:0}
 .pf-err{min-height:16px;font-size:12px;color:#dc2626}
-.pend-actions{display:flex;gap:8px}
-.pend-actions button{flex:1}
-body.mobile .pendFields{top:10px;transform:translateX(-50%);max-height:calc(100dvh - 20px)}
+.pend-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}
+html.dark .pendFields{background:#1e293b;border-color:#475569;color:#cbd5e1}
+html.dark .pf-title{color:#cbd5e1}
+html.dark .pendFields input[type=text]{background:#0f172a;border-color:#475569;color:#e2e8f0}
+body.mobile .pendFields{position:fixed;left:8px;right:8px;top:10px;bottom:auto;width:auto;max-width:none;max-height:calc(100dvh - 20px);overflow-y:auto;transform:none;z-index:130}
 body.mobile .pf-head .sidefmt{position:absolute;left:0;right:0;top:calc(100% + 6px);max-height:none;overflow:visible;border-radius:8px;z-index:150}
 /* 添加确定计划按钮：绿色实心，比待定按钮更醒目 */
 .doneadd{display:block;width:100%;margin-top:6px;background:#16a34a;color:#fff;border:1px solid #16a34a;font-weight:600}
@@ -841,7 +842,6 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
   <button class="tbtn sidefloat-btn" id="undoFloatBtn" disabled title="撤回上一步操作" aria-label="撤回上一步操作"><span class="sf-ico">↩</span>撤回</button>
   <button class="tbtn sidefloat-btn" id="redoFloatBtn" disabled title="恢复刚撤回的操作" aria-label="恢复刚撤回的操作"><span class="sf-ico">↪</span>恢复</button>
 </div>
-<div class="pendMask" id="pendMask" hidden></div>
 <div class="pendFields" id="pendFields" hidden>
   <div class="pf-head">
     <div class="pf-title">添加待定计划</div>
@@ -857,7 +857,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
   <div class="pf-err" id="pfErr"></div>
   <div class="pend-actions">
     <button class="tbtn" type="button" id="pendCancel">取消</button>
-    <button class="tbtn qa-ok" type="button" id="pendOK">确认</button>
+    <button class="tbtn qa-ok" type="button" id="pendOK">确定</button>
   </div>
 </div>
 <div class="mobileMask" id="mobileMask"><button class="drawerArrow" id="drawerArrow" type="button" aria-label="收起清单">‹</button></div>
@@ -3860,24 +3860,24 @@ function addFromForm(){
   save(); render();
   return true;
 }
-// 添加待定：先弹出名称与时段设置，确认后再加入清单
+// 添加待定：无遮罩浮层，与「添加确定计划」同款交互；仅点「确定」且校验通过才关闭
 function pendErr(msg){ const el=document.getElementById("pfErr"); if(el) el.textContent=msg||""; }
-function openPendPick(){
-  document.getElementById("pendMask").hidden=false;
-  document.getElementById("pendFields").hidden=false;
+const pfBox=document.getElementById("pendFields");
+function openPendPick(anchor){
+  closeQuickAdd();
   setTypeSel("new",[]);
   pendErr("");
   closeSideFmt();
+  pfBox.hidden=false;
+  placeFloatBox(pfBox,anchor);
   setTimeout(()=>{ try{document.getElementById("newName").focus();}catch(e){} },30);
 }
 function closePendPick(){
-  document.getElementById("pendMask").hidden=true;
-  document.getElementById("pendFields").hidden=true;
+  pfBox.hidden=true;
   pendErr("");
   closeSideFmt();
 }
 document.getElementById("pendCancel").addEventListener("click",closePendPick);
-document.getElementById("pendMask").addEventListener("click",closePendPick);
 document.getElementById("pendOK").addEventListener("click",()=>{ if(addFromForm()) closePendPick(); });
 // 添加确定计划：直接打开按日期添加的弹窗，可指定年月日与持续天数
 document.getElementById("addDoneBtn").addEventListener("click",()=>openQuickAdd(null,null));
@@ -4175,7 +4175,27 @@ function rebuildQaDays(){
   if(id!=="qaD") rebuildQaDays();
   syncQaDate();
 }));
+// 两个添加浮层共用的定位：手机贴顶；桌面贴锚点元素下方，无锚点则居中
+function placeFloatBox(box,anchor){
+  if(document.body.classList.contains("mobile")){ box.style.left=""; box.style.top=""; return; }
+  const bw=box.offsetWidth, bh=box.offsetHeight;
+  const sx=window.scrollX||document.documentElement.scrollLeft, sy=window.scrollY||document.documentElement.scrollTop;
+  if(!anchor){
+    box.style.left=Math.max(8,(window.innerWidth-bw)/2+sx)+"px";
+    box.style.top=Math.max(sy+8,(window.innerHeight-bh)/3+sy)+"px";
+    return;
+  }
+  const r=anchor.getBoundingClientRect();
+  let left=r.left+r.width/2-bw/2+sx, top=r.bottom+4+sy;
+  const maxLeft=sx+window.innerWidth-bw-8, maxTop=sy+window.innerHeight-bh-8;
+  left=Math.max(sx+8,Math.min(left,maxLeft));
+  if(top>maxTop) top=r.top-bh-4+sy;
+  top=Math.max(sy+8,top);
+  box.style.left=left+"px";
+  box.style.top=top+"px";
+}
 function openQuickAdd(cell,ev){
+  closePendPick();
   qaDate=cell?cell.dataset.date:defaultAddDate();
   const [y,m,d]=qaDate.split("-").map(Number);
   const title=document.getElementById("qaTitle");
@@ -4191,25 +4211,7 @@ function openQuickAdd(cell,ev){
   qaBox.querySelectorAll("[data-color]").forEach(b=>b.classList.toggle("active",b.dataset.color==="auto"));
   qaBox.hidden=false;
   // 手机版固定贴顶，避免被输入法键盘遮挡；桌面定位到被点格子附近，无格子时居中
-  if(document.body.classList.contains("mobile")){
-    qaBox.style.left="";
-    qaBox.style.top="";
-  }else if(!cell){
-    const bw=qaBox.offsetWidth, bh=qaBox.offsetHeight;
-    const sx=window.scrollX||document.documentElement.scrollLeft, sy=window.scrollY||document.documentElement.scrollTop;
-    qaBox.style.left=Math.max(8,(window.innerWidth-bw)/2+sx)+"px";
-    qaBox.style.top=Math.max(sy+8,(window.innerHeight-bh)/3+sy)+"px";
-  }else{
-  const r=cell.getBoundingClientRect(), bw=qaBox.offsetWidth, bh=qaBox.offsetHeight;
-  const sx=window.scrollX||document.documentElement.scrollLeft, sy=window.scrollY||document.documentElement.scrollTop;
-  let left=r.left+r.width/2-bw/2+sx, top=r.bottom+4+sy;
-  const maxLeft=sx+window.innerWidth-bw-8, maxTop=sy+window.innerHeight-bh-8;
-  left=Math.max(sx+8,Math.min(left,maxLeft));
-  if(top>maxTop) top=r.top-bh-4+sy;
-  top=Math.max(sy+8,top);
-  qaBox.style.left=left+"px";
-  qaBox.style.top=top+"px";
-  }
+  placeFloatBox(qaBox,cell);
   setTimeout(()=>document.getElementById("qaName").focus(),0);
 }
 function confirmQuickAdd(){
@@ -4283,7 +4285,6 @@ document.getElementById("doneEdit").addEventListener("keydown",e=>{
   else if(e.key==="Enter"&&(e.target.id==="deName"||e.target.id==="deDays")){ e.stopPropagation(); confirmDoneEdit(); }
 });
 document.getElementById("qaCancel").addEventListener("click",closeQuickAdd);
-qaBox.addEventListener("click",e=>{ if(e.target===qaBox) closeQuickAdd(); });
 qaBox.addEventListener("keydown",e=>{
   if(e.key==="Escape"){ e.stopPropagation(); closeQuickAdd(); }
   else if(e.key==="Enter"&&(e.target.id==="qaName"||e.target.id==="qaDays")){ e.stopPropagation(); confirmQuickAdd(); }
@@ -4602,9 +4603,6 @@ document.addEventListener("click",e=>{
     if(g){ pushHistory(); setGroupStar(g,!g.star); save(); render(); }
     return;
   }
-  if(!qaBox.hidden && !e.target.closest("#quickAdd") && !e.target.closest("#addDoneBtn")){
-    closeQuickAdd();
-  }
   if(!epBox.hidden && !e.target.closest("#editPend")){
     closeEditPend();
   }
@@ -4616,12 +4614,12 @@ document.addEventListener("click",e=>{
   const ed=e.target.closest("[data-edit]");
   if(ed){
     e.stopPropagation();
-    closeQuickAdd();
+    closeQuickAdd(); closePendPick();
     openEvEditPend(+ed.dataset.edit.split(":")[1], ed);
     return;
   }
   const edd=e.target.closest("[data-edit-done]");
-  if(edd){ e.stopPropagation(); openDoneEdit(edd.dataset.editDone, edd); return; }
+  if(edd){ e.stopPropagation(); closeQuickAdd(); closePendPick(); openDoneEdit(edd.dataset.editDone, edd); return; }
   const dd=e.target.closest("[data-del-done]");
   if(dd){
     e.stopPropagation();
@@ -4701,9 +4699,10 @@ document.addEventListener("click",e=>{
   // 点在日期格空白处（非活动卡片、非日期数字/节日小字）→ 就地添加，同时高亮该日
   const cell=e.target.closest(".cell[data-date]");
   if(cell && e.target===cell){ selDate=cell.dataset.date; closeEditPend(); openQuickAdd(cell,e); render(); return; }
-  if(e.target.closest("#addBtn")){ openPendPick(); return; }
+  if(e.target.closest("#addBtn")){ openPendPick(e.target.closest("#addBtn")); return; }
 });
 document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&!pfBox.hidden){ e.stopPropagation(); closePendPick(); return; }
   if(e.key==="Escape"&&!document.getElementById("importMask").hidden){ closeImportModal(); return; }
   if(e.key==="Escape"&&!document.getElementById("copyMask").hidden){ closeCopyModal(); return; }
   if(e.key==="Escape"&&!document.getElementById("exportMask").hidden){ closeExportModal(); return; }
@@ -4727,7 +4726,7 @@ if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   const show=id=>{ const el=document.getElementById(id); return el&&!el.hidden; };
   if(show("doneEdit")){ closeDoneEdit(); return true; }
   if(show("quickAdd")){ closeQuickAdd(); return true; }
-  if(show("pendMask")){ closePendPick(); return true; }
+  if(show("pendFields")){ closePendPick(); return true; }
   if(show("alarmMask")){ closeAlarms(); return true; }
   if(show("importMask")){ closeImportModal(); return true; }
   if(show("copyMask")){ closeCopyModal(); return true; }
@@ -4788,6 +4787,9 @@ document.addEventListener("click",e=>{
 document.getElementById("fMonthPanel").addEventListener("click",e=>{
   const all=e.target.closest("[data-msall]"), none=e.target.closest("[data-msnone]");
   if(!all&&!none) return;
+  // 点「全选/清空」会立即重绘本面板，点击目标随即脱离 DOM；
+  // 必须阻止冒泡，否则外层「点空白关闭」会因 closest('.msfilter') 落空而误关面板。
+  e.stopPropagation();
   const kind=(all||none).dataset.msall||(all||none).dataset.msnone;
   if(kind==="year"){
     if(all){ allActiveMonths().forEach(([y])=>fYears.add(String(y))); fMonths.clear(); }
@@ -4806,8 +4808,8 @@ document.getElementById("fMonthPanel").addEventListener("click",e=>{
   saveFilters(); render();
 });
 document.getElementById("fTypePanel").addEventListener("click",e=>{
-  if(e.target.closest("[data-msall]")){ Object.keys(FILTER_TYPES).forEach(k=>fTypes.add(k)); saveFilters(); render(); return; }
-  if(e.target.closest("[data-msnone]")){ fTypes.clear(); saveFilters(); render(); }
+  if(e.target.closest("[data-msall]")){ e.stopPropagation(); Object.keys(FILTER_TYPES).forEach(k=>fTypes.add(k)); saveFilters(); render(); return; }
+  if(e.target.closest("[data-msnone]")){ e.stopPropagation(); fTypes.clear(); saveFilters(); render(); }
 });
 document.getElementById("fMonthPanel").addEventListener("change",e=>{
   const yc=e.target.closest("[data-msy]");
@@ -4831,6 +4833,7 @@ document.getElementById("fTypePanel").addEventListener("change",e=>{
   saveFilters(); render();
 });
 document.addEventListener("click",e=>{
+  if(!e.target||!e.target.isConnected) return; // 点击目标已被重绘移除，不判为「点空白」
   if(e.target.closest(".msfilter")||e.target.closest(".sortpick")) return;
   closeFilterPanels();
 });

@@ -11,9 +11,12 @@ create table if not exists tools (
 );
 alter table tools enable row level security;
 
+-- 三行与生产一致（2026-12-29 实读核对）。note 的 enabled_for_all 虽是 true，但笔记仍属
+-- 「开发中功能」：前端 DEV_TOOLS 分支先拦掉公共性判定，普通用户看不到入口。要放开笔记改前端闸，别靠改这个字段。
 insert into tools (tool_id, name, enabled_for_all) values
   ('calendar', '画饼日历', true),
-  ('mua', '妆娘地图', true)
+  ('mua', '妆娘地图', true),
+  ('note', '笔记', true)
 on conflict (tool_id) do nothing;
 
 -- 2. 妆娘点位：一个妆娘一个点，名字/区域/坐标都只有创建者和管理员可见

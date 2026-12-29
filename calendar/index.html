@@ -867,6 +867,33 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
   .chip.ended .tmarks{transform-origin:right;transform:scaleX(.78)}
   .chip.ended .tmarks:has(.more){transform:scaleX(.55)}
 }
+#shareMask .modal{display:flex;flex-direction:column;gap:10px;max-height:90vh;max-height:92dvh;overflow:hidden;padding:16px;font-size:13px}
+#shareMask [hidden]{display:none!important}
+#shareMask .modal-head{margin:0}
+.sh-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 3px}
+.sh-row,.sh-pills,.sh-dates,#shareMask label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#shareMask label{gap:4px;cursor:pointer;white-space:nowrap}
+#shareMask input[type=checkbox]{margin:0;accent-color:var(--accent)}
+.sh-row{margin:10px 0;justify-content:space-between}
+.sh-dates{flex-wrap:nowrap}
+.sh-dates input{min-width:0;flex:1;width:0}
+#shareMask select,.sh-dates input,.sh-pills button,#shGrid button{background:var(--card-bg);border:1px solid var(--accent-line);border-radius:8px;font:inherit;color:inherit;padding:6px;min-height:32px}
+.sh-pills{gap:5px}
+.sh-pills button,#shGrid button{cursor:pointer}
+.sh-tabs button,#shWeek button{flex:1}
+#shareMask button[aria-pressed=true],#shCopy{background:var(--accent);border-color:var(--accent);color:white;font-weight:bold}
+#shareMask button:disabled{opacity:.5;cursor:default}
+#shareMask small{display:block;font-size:12px;line-height:1.5;opacity:.82;overflow-wrap:anywhere;margin:7px 0}
+#shKinds{margin-bottom:12px}
+#shGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+#shGrid button{padding:1px;font-size:12px}
+#shPreview{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--accent-faint);padding:12px;border-radius:9px;font:inherit;line-height:1.65;margin:0;user-select:text}
+#shMessage,#shCount{font-size:12px;color:var(--accent-deep)}
+#shMessage:empty{display:none}
+#shareMask .sh-foot{margin:0;gap:5px}
+.sh-foot label{margin-right:auto}
+#shareMask .sh-foot button{padding:7px 10px}
+html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
 </style>
 </head>
 <body>
@@ -1006,8 +1033,8 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
       <div class="sidelist" id="sideList" data-pendpanel="1"></div>
       <div class="sideops">
         <button class="tbtn side-batch" id="batchBtn" title="勾选日历或清单里的活动后，可批量设置种类、标星或删除">批量操作</button>
-        <button class="tbtn readbtn side-batch" id="sideReadBtn" title="复制当前日历的可读文本，方便直接发给别人看">一键转为可读文本</button>
-        <div class="side-note">只含活动时间与活动名称，不含备注、种类、颜色、星标。</div>
+        <button class="tbtn readbtn side-batch" id="sideReadBtn" title="按时间、种类分享计划或空闲档期">分享日程</button>
+        <div class="side-note">分享计划或空闲档期，不含备注。</div>
       </div>
     </aside>
     <div class="main">
@@ -1493,7 +1520,7 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
       <button class="tbtn" id="expJsonBtn">下载 .json 备份<small>存到电脑，最稳妥</small></button>
       <button class="tbtn" id="expTxtBtn">下载 .txt 备份<small>同样是可恢复的备份，方便传到手机</small></button>
       <button class="tbtn" id="expCopyBtn">复制备份文本<small>包含全部信息：备注、种类、颜色、星标、存档与设置，导入可完整恢复</small></button>
-      <button class="tbtn" id="expReadBtn">一键转为可读文本<small>只含活动时间与活动名称，不含备注、种类、颜色、星标、存档</small></button>
+      <button class="tbtn" id="expReadBtn">分享日程<small>按范围、种类导出计划或空闲档期，可复制或下载 TXT</small></button>
       <button class="tbtn" id="expIcsBtn">导出到手机日历 (.ics)<small>下载后点开即可导入系统日历，到点自动提醒；只有日期的活动按「全天」</small></button>
     </div>
   </div>
@@ -1511,6 +1538,42 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
   </div>
 </div>
 
+<div class="modal-mask" id="shareMask" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+    <div class="modal-head"><span id="shTitle">分享日程</span><button type="button" class="modal-x" id="shClose" aria-label="关闭">×</button></div>
+    <div class="sh-pills sh-tabs"><button data-share="plan">我的计划</button><button data-share="free">空闲档期</button></div>
+    <div class="sh-body">
+      <div class="sh-row"><b>时间范围</b><select id="shRange" aria-label="时间范围">
+        <option value="view">当前显示范围</option><option value="month">本月</option><option value="next">下月</option><option value="30">未来 30 天</option><option value="3m">未来三个月</option><option value="all">全部计划</option><option value="custom">自定义</option>
+      </select></div>
+      <div class="sh-dates" id="shDates"><input type="date" min="1900-01-01" max="2100-12-31" id="shFrom" aria-label="起始日期"><span>至</span><input type="date" min="1900-01-01" max="2100-12-31" id="shTo" aria-label="结束日期"></div>
+      <div id="shPlans">
+        <div class="sh-row"><label><input type="checkbox" id="shDone" checked>已定</label><label><input type="checkbox" id="shPend" checked>待定</label><label><input type="checkbox" id="shLoose" checked>含未定时段</label></div>
+        <div class="sh-row"><b>活动种类</b><select id="shMatch" aria-label="种类匹配"><option value="any">满足任一</option><option value="all">同时满足</option></select></div>
+        <div class="sh-pills" id="shKinds"></div>
+        <label><input type="checkbox" id="shFiltered">仅导出当前清单筛选结果</label>
+        <small id="shFilters"></small>
+        <small>仅含时间与名称。跨期待定保留完整时段，已定按天列出。</small>
+      </div>
+      <div id="shFree" hidden>
+        <div class="sh-row"><b>可约星期</b><div class="sh-pills"><button data-week="1234560">每天</button><button data-week="60">周末</button><button data-week="12345">周一至五</button></div></div>
+        <div class="sh-pills" id="shWeek"></div>
+        <small>按北京时间排除全部已定计划，不受清单或种类筛选影响。仅确定月份的待定不占用。</small>
+        <div class="sh-row"><label><input type="checkbox" id="shPast" checked>排除过去</label><label><input type="checkbox" id="shToday">排除今天</label><label><input type="checkbox" id="shHold">具体日期待定也占用</label></div>
+        <div class="sh-row"><label>活动前 <select id="shBefore"></select></label><label>活动后 <select id="shAfter"></select></label><label><input type="checkbox" id="shRun">仅连续 ≥ 2 天</label></div>
+        <div class="sh-row"><select id="shFormat" aria-label="档期格式"><option value="short">简洁版</option><option value="week">带星期版</option><option value="merge">连续日期合并版</option></select><button class="tbtn" id="shAdjust" aria-expanded="false">手动调整日期</button></div>
+        <div id="shCal" hidden>
+          <div class="sh-row"><button class="tbtn" id="shPrev" aria-label="上月">‹</button><b id="shMonth"></b><button class="tbtn" id="shNext" aria-label="下月">›</button><button class="tbtn" id="shReset">恢复自动计算</button></div>
+          <div id="shGrid"></div><small>✓ 可约　× 已占用或排除　· 未选。点击日期可增减，孤立日期在连续模式下不导出。修改范围或规则会重置手动调整。</small>
+        </div>
+      </div>
+      <div class="sh-row"><b>文本预览</b><span id="shCount" aria-live="polite"></span></div>
+      <pre id="shPreview"></pre>
+    </div>
+    <div id="shMessage" role="status"></div>
+    <div class="sh-row sh-foot"><label><input type="checkbox" id="shRemember" checked>记住偏好</label><button class="tbtn" id="shTxt">下载 TXT</button><button class="tbtn" id="shCopy">一键复制</button></div>
+  </section>
+</div>
 <div class="modal-mask" id="copyMask" hidden>
   <div class="modal">
     <div class="modal-head"><span>手动复制</span><button class="modal-x" id="copyCloseBtn" title="关闭">×</button></div>
@@ -4990,6 +5053,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&!pfBox.hidden){ e.stopPropagation(); closePendPick(); return; }
   if(e.key==="Escape"&&!document.getElementById("importMask").hidden){ closeImportModal(); return; }
   if(e.key==="Escape"&&!document.getElementById("copyMask").hidden){ closeCopyModal(); return; }
+  if(e.key==="Escape"&&!document.getElementById("shareMask").hidden){ sharePanel.close(); return; }
   if(e.key==="Escape"&&!document.getElementById("exportMask").hidden){ closeExportModal(); return; }
   if(e.key==="Escape"&&!document.getElementById("typeMask").hidden){ closeTypeMask(); return; }
   // 已停用 2026-12-03：外观面板无入口
@@ -5016,6 +5080,7 @@ if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   if(show("alarmMask")){ closeAlarms(); return true; }
   if(show("importMask")){ closeImportModal(); return true; }
   if(show("copyMask")){ closeCopyModal(); return true; }
+  if(show("shareMask")){ sharePanel.close(); return true; }
   if(show("exportMask")){ closeExportModal(); return true; }
   if(show("typeMask")){ closeTypeMask(); return true; }
   if(show("timeDetailPop")){ closeTimeDetail(); return true; }
@@ -5668,44 +5733,328 @@ function downloadIcsCalendar(){
   markExported();
   showExportToast("✓ 已导出 "+r.count+" 条");
 }
-// 可读清单：按日期排序，方便直接发给别人看；不含可恢复数据
-function readableText(){
-  const out=[];
-  const W=["日","一","二","三","四","五","六"];
-  const acts=[];
-  const months=getMonths();
-  const mset=new Set(months.map(([y,m])=>y+"-"+m));
-  months.forEach(([y,m])=>{
-    const mk=y+"-"+m;
-    (BASE_EVENTS[mk]||[]).forEach((ev,idx)=>{
-      const bk=mk+"#"+idx;
-      if(state.deletedBase[bk]) return;
-      acts.push({y,m,d:ev[0],text:cleanText(state.baseName[bk]||ev[2])});
+// 分享日程：日期使用整天序号，避免浏览器时区、跨月和跨年偏移。
+const sharePanel=(()=>{
+  const el=id=>document.getElementById("sh"+id);
+  const mask=document.getElementById("shareMask");
+  const weekdays="日一二三四五六";
+  const date=n=>new Date(n*86400000);
+  const iso=n=>date(n).toISOString().slice(0,10);
+  const day=n=>date(n).getUTCDate();
+  const week=n=>date(n).getUTCDay();
+  const monthStart=n=>n-day(n)+1;
+  const shift=(n,count)=>daySerial(date(n).getUTCFullYear(),date(n).getUTCMonth()+1+count,1);
+  const checked=id=>el(id).checked;
+  const val=id=>el(id).value;
+  const prefsKey=()=>"calendar_share_v1:"+(acc?.uid||"guest");
+  const switches=["Done","Pend","Loose","Filtered","Past","Today","Hold","Run"];
+  const selects=["Before","After","Format","Match"];
+  const ranges={plan:"view",free:"30"};
+  let mode,chosen,days,manual,cursor,groups,visible,owner,custom,output,session=0;
+  const free=()=>mode==="free";
+  for(const id of ["Before","After"]){
+    for(let i=0;i<=7;i++) el(id).add(new Option(i+" 天",i));
+  }
+  function setDates(){
+    const preset=ranges[mode],now=bjSerialNow(),months=getMonths();
+    el("Range").querySelector('[value="all"]').disabled=free();
+    el("Range").value=preset;
+    el("Dates").hidden=preset==="all";
+    let a=now,b=now+29;
+    if(preset==="month"||preset==="next"){
+      a=shift(now,preset==="next"?1:0); b=shift(a,1)-1;
+    }else if(preset==="3m"){
+      b=Math.min(shift(now,3)+day(now)-1,shift(now,4)-1)-1;
+    }else if(preset==="view"){
+      a=daySerial(...months[0],1); b=shift(daySerial(...months[months.length-1],1),1)-1;
+    }
+    const dates=preset==="custom"&&custom[mode]?custom[mode]:[iso(a),iso(b)];
+    el("From").value=dates[0]; el("To").value=dates[1];
+  }
+  function bounds(){
+    if(val("Range")==="all"&&!free()) return [-Infinity,Infinity];
+    const pair=["From","To"].map(id=>el(id).valueAsNumber/86400000);
+    if(pair.some(n=>!Number.isInteger(n))||!el("From").validity.valid||!el("To").validity.valid) throw Error("请选择有效的起止日期");
+    if(pair[0]>pair[1]) throw Error("结束日期不能早于开始日期");
+    return pair;
+  }
+  // 旧存档可能只剩 label 或月份数组。月份待定参与计划导出，不占整月档期。
+  function periodSpan(p){
+    const ends=readableLabelToRaw(p.label||p.raw||"").split("-").map(parseEndpoint);
+    const a=ends[0],b=ends[ends.length-1];
+    if(a&&b&&a.d&&b.d){
+      const lo=daySerial(a.y,a.m,a.d),hi=daySerial(b.y,b.m,b.d);
+      if(day(lo)===a.d&&day(hi)===b.d&&lo<=hi) return [lo,hi];
+    }
+    return null;
+  }
+  function inPeriod(p,a,b){
+    if(!p) return checked("Loose");
+    if(a===-Infinity) return true;
+    const span=periodSpan(p);
+    if(span) return span[0]<=b&&span[1]>=a;
+    const months=p.months||[];
+    return months.some(k=>{
+      const [y,m]=k.split("-").map(Number);
+      return daySerial(y,m,1)<=b&&daySerial(y,m+1,1)>a;
     });
+  }
+  function matches(types){
+    if(!chosen.size) return true;
+    const ids=tidyTypes(types);
+    const hit=k=>k===NO_KIND?!ids.length:ids.includes(k);
+    return val("Match")==="all"?[...chosen].every(hit):[...chosen].some(hit);
+  }
+  function plans(a,b){
+    const out=[],acts=[],pend=[],filtered=checked("Filtered");
+    if(!checked("Done")&&!checked("Pend")) throw Error("请选择已定或待定计划");
+    if(chosen.has(NO_KIND)&&chosen.size>1&&val("Match")==="all") throw Error("未分类和具体种类不能同时满足");
+    if(checked("Done")){
+      // 清单会合并连续同名计划，分享指定种类时逐日检查，避免把另一项也发出去。
+      const records=new Map();
+      const checkEach=chosen.size||filtered;
+      const query=pendSearch.trim().toLowerCase();
+      function included(g,types,star,note){
+        if(!matches(types)) return false;
+        if(!filtered) return true;
+        return filterActType(types)&&statusMatch(false,g.ended,star)&&
+          (!query||g.text.toLowerCase().includes(query)||String(note||"").toLowerCase().includes(query));
+      }
+      if(checkEach) for(const [dk,items] of Object.entries(state.moved)){
+        for(const it of items) records.set(it.id,{dk,it});
+      }
+      for(const g of groups){
+        if(isBuiltinHoliday(g)||filtered&&!visible.has(g.key)) continue;
+        const allowed=new Set();
+        if(checkEach){
+          for(const id of g.ids){
+            const item=records.get(id);
+            if(item&&included(g,item.it.types,item.it.star,item.it.note)) allowed.add(item.dk);
+          }
+          for(const k of g.baseKeys){
+            if(!included(g,state.baseTypes[k],state.baseStar[k],state.baseNote[k])) continue;
+            const [mk,i]=k.split("#"),ev=BASE_EVENTS[mk][i];
+            for(let d=ev[0];d<=ev[1];d++) allowed.add(mk+"-"+d);
+          }
+        }
+        for(const dk of g.dks){
+          const n=_dayVal(dk);
+          if(n<a||n>b||checkEach&&!allowed.has(dk)||filtered&&!filterMonthMatchDays([dk])) continue;
+          acts.push({n,text:cleanText(g.text)});
+        }
+      }
+      acts.sort((x,y)=>x.n-y.n||x.text.localeCompare(y.text));
+      out.push("【已定活动】"+acts.length+" 条");
+      if(!acts.length) out.push("（无）");
+      for(const {n,text} of acts) out.push(iso(n).split("-").map(Number).join(".")+" 周"+weekdays[week(n)]+"  "+text);
+    }
+    if(checked("Pend")){
+      state.items.forEach((it,i)=>{
+        if(!matches(it.types)||filtered&&!visible.has("pend:"+i)||!inPeriod(it.period,a,b)) return;
+        pend.push(it);
+      });
+      pend.sort((x,y)=>(x.period?periodStartVal(x.period):Infinity)-(y.period?periodStartVal(y.period):Infinity));
+      if(out.length) out.push("");
+      out.push("【待定】"+pend.length+" 条");
+      if(!pend.length) out.push("（无）");
+      pend.forEach((it,i)=>out.push((i+1)+". "+(it.period?.label||"未定时段")+"  "+cleanText(it.text)));
+    }
+    el("Count").textContent=acts.length+pend.length+" 条";
+    return acts.length+pend.length?out.join("\n"):"";
+  }
+  function freeText(nums){
+    const byMonth=new Map();
+    for(const n of nums){
+      const key=monthStart(n);
+      if(!byMonth.has(key)) byMonth.set(key,[]);
+      byMonth.get(key).push(n);
+    }
+    const lines=["【我的空闲档期】"];
+    for(const [first,ns] of byMonth){
+      const m=date(first).getUTCMonth()+1;
+      lines.push("",date(first).getUTCFullYear()+"年"+m+"月");
+      if(val("Format")==="week"){
+        ns.forEach(n=>lines.push(m+"月"+day(n)+"日 周"+weekdays[week(n)]));
+      }else{
+        const list=[];
+        for(let i=0;i<ns.length;i++){
+          const start=ns[i];
+          if(val("Format")==="merge") while(ns[i+1]===ns[i]+1) i++;
+          list.push(day(start)+(ns[i]===start?"":"—"+day(ns[i]))+"日");
+        }
+        lines.push(list.join("、"));
+      }
+    }
+    return lines.concat("","共"+nums.length+"天空闲").join("\n");
+  }
+  function availability(a,b){
+    const today=bjSerialNow(),locked=new Set(),selected=new Set();
+    const block=(start,end)=>{
+      for(let n=Math.max(a,start-Number(val("Before")));n<=Math.min(b,end+Number(val("After")));n++) locked.add(n);
+    };
+    for(const g of groups) if(!isBuiltinHoliday(g)) for(const dk of g.dks) block(_dayVal(dk),_dayVal(dk));
+    if(checked("Hold")) for(const it of state.items){
+      const span=it.period&&periodSpan(it.period);
+      if(span) block(...span);
+    }
+    for(let n=a;n<=b;n++){
+      if(checked("Past")&&n<today||checked("Today")&&n===today) locked.add(n);
+      if(!locked.has(n)&&(manual.get(n)??days.has(week(n)))) selected.add(n);
+    }
+    const result=[...selected].filter(n=>!checked("Run")||selected.has(n-1)||selected.has(n+1));
+    el("Count").textContent="空闲 "+result.length+" 天"+(manual.size?" · 已调整":"");
+    if(!el("Cal").hidden) drawMonth(a,b,locked,selected);
+    return result.length?freeText(result):"";
+  }
+  function drawMonth(a,b,locked,selected){
+    cursor=Math.max(monthStart(a),Math.min(cursor??monthStart(a),monthStart(b)));
+    el("Prev").disabled=cursor===monthStart(a); el("Next").disabled=cursor===monthStart(b);
+    el("Month").textContent=date(cursor).getUTCFullYear()+" 年 "+(date(cursor).getUTCMonth()+1)+" 月";
+    let html=[..."一二三四五六日"].map(s=>"<span>"+s+"</span>").join("")+"<span></span>".repeat((week(cursor)+6)%7);
+    for(let n=cursor;n<shift(cursor,1);n++){
+      const outside=n<a||n>b,off=outside||locked.has(n);
+      html+='<button data-serial="'+n+'" aria-label="'+iso(n)+'" aria-pressed="'+selected.has(n)+'" '+(off?"disabled":"")+'>'+day(n)+(outside?"":off?"×":selected.has(n)?"✓":"·")+'</button>';
+    }
+    el("Grid").innerHTML=html;
+  }
+
+  function refresh(){
+    output="";
+    el("Message").textContent="";
+    el("Grid").replaceChildren();
+    const pressed=(b,on)=>b.setAttribute("aria-pressed",String(on));
+    mask.querySelectorAll("[data-share]").forEach(b=>pressed(b,b.dataset.share===mode));
+    mask.querySelectorAll("[data-week]").forEach(b=>pressed(b,b.dataset.week.length===days.size&&[...b.dataset.week].every(k=>days.has(+k))));
+    mask.querySelectorAll("[data-dow]").forEach(b=>pressed(b,days.has(+b.dataset.dow)));
+    mask.querySelectorAll("[data-kind]").forEach(b=>pressed(b,b.dataset.kind?chosen.has(b.dataset.kind):!chosen.size));
+    el("Loose").disabled=!checked("Pend");
+    el("Match").hidden=chosen.size<2;
+    el("Free").hidden=!free(); el("Plans").hidden=free();
+    el("Filters").hidden=!checked("Filtered");
+    el("Count").textContent="";
+    let empty=free()?"没有符合条件的空闲日期":"没有符合条件的计划";
+    try{ output=(free()?availability:plans)(...bounds()); }
+    catch(e){ empty=e.message; }
+    el("Preview").textContent=output||empty;
+    el("Txt").disabled=el("Copy").disabled=!output;
+  }
+  function remember(){
+    try{
+      if(!checked("Remember")){ localStorage.setItem(owner,"false"); return; }
+      const prefs={mode,ranges,custom,days:[...days],chosen:[...chosen]};
+      switches.forEach(id=>prefs[id]=checked(id));
+      selects.forEach(id=>prefs[id]=val(id));
+      localStorage.setItem(owner,JSON.stringify(prefs));
+    }catch(e){ el("Message").textContent="无法保存偏好，本次设置仍可使用"; }
+  }
+  function open(){
+    session++;
+    owner=prefsKey();
+    let prefs;
+    try{ prefs=JSON.parse(localStorage.getItem(owner)); }catch(e){ prefs=null; }
+    el("Remember").checked=prefs!==false;
+    prefs=prefs||{};
+    mode=prefs.mode==="free"?"free":"plan";
+    for(const type of ["plan","free"]){
+      const r=prefs.ranges?.[type];
+      ranges[type]=[...el("Range").options].some(o=>o.value===r)&&!(type==="free"&&r==="all")?r:type==="plan"?"view":"30";
+    }
+    custom={};
+    for(const k of ["plan","free"]) if(Array.isArray(prefs.custom?.[k])) custom[k]=prefs.custom[k];
+    switches.forEach(id=>el(id).checked=typeof prefs[id]==="boolean"?prefs[id]:el(id).defaultChecked);
+    selects.forEach(id=>{ el(id).value=prefs[id]; if(el(id).selectedIndex<0) el(id).selectedIndex=0; });
+    chosen=new Set(Array.isArray(prefs.chosen)?prefs.chosen:[]);
+    days=new Set(Array.isArray(prefs.days)?prefs.days:[0,1,2,3,4,5,6]);
+    manual=new Map(); cursor=null;
+    groups=collectDoneGroups(); visible=new Set(filteredPlanKeys);
+    el("Cal").hidden=true; el("Adjust").setAttribute("aria-expanded","false");
+    el("Kinds").replaceChildren();
+    function chip(box,text,attr,value){
+      const b=document.createElement("button"); b.textContent=text;b.dataset[attr]=value;box.appendChild(b);
+    }
+    chip(el("Kinds"),"全部","kind","");
+    chip(el("Kinds"),"未分类","kind",NO_KIND);
+    state.types.forEach(t=>chip(el("Kinds"),t.name,"kind",t.id));
+    for(const id of chosen) if(id!==NO_KIND&&!typeById(id)) chip(el("Kinds"),"已删除的种类 ×","kind",id);
+    el("Week").replaceChildren();
+    for(const n of [1,2,3,4,5,6,0]) chip(el("Week"),weekdays[n],"dow",n);
+    const filters=[timeDetailRows().join("、"),statusDescription(),[...fActTypes].map(id=>id===NO_KIND?"未分类":typeById(id)?.name).join(ui.kindMode==="all"?" 且 ":" 或 "),pendSearch.trim()?"搜索「"+pendSearch.trim()+"」":""].filter(Boolean);
+    el("Filters").textContent=filters.join(" · ")||"当前清单未设筛选";
+    setDates(); mask.hidden=false; refresh();
+    mask.querySelector(".sh-body").scrollTop=0;
+    el("Close").focus({preventScroll:true});
+  }
+  function close(){
+    session++;
+    if(!mask.hidden){ closeCopyModal(); document.getElementById("copyArea").value=""; }
+    mask.hidden=true; output=""; groups=[]; visible=new Set();
+    for(const id of ["Preview","Kinds","Filters","Grid","Message"]) el(id).replaceChildren();
+  }
+  function deliver(copy){
+    if(!output||owner!==prefsKey()) return;
+    const previous=output;
+    groups=collectDoneGroups(); visible=new Set(filteredPlanKeys);
+    refresh();
+    if(previous!==output){ el("Message").textContent="日程有变化，请核对新预览后再导出"; return; }
+    remember();
+    if(!copy){
+      const url=URL.createObjectURL(new Blob(["\uFEFF",output],{type:"text/plain;charset=utf-8"}));
+      const link=document.createElement("a");
+      link.href=url; link.download=(free()?"空闲档期":"我的计划")+"_"+iso(bjSerialNow())+".txt";
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1500);
+      el("Message").textContent="已请求下载，如设备不支持请用复制";
+      return;
+    }
+    const text=output,token=session;
+    const valid=()=>token===session&&!mask.hidden&&output===text;
+    const fallback=()=>{
+      if(!valid()) return;
+      document.getElementById("copyArea").value=text; document.getElementById("copyMask").hidden=false;
+      document.getElementById("copyArea").focus(); document.getElementById("copyArea").select();
+    };
+    if(!navigator.clipboard?.writeText){ fallback(); return; }
+    try{ navigator.clipboard.writeText(text).then(()=>{ if(valid()) el("Message").textContent="已复制到剪贴板"; },fallback); }
+    catch(e){ fallback(); }
+  }
+  mask.addEventListener("change",e=>{
+    const id=e.target.id.slice(2);
+    if(id==="Range"){
+      if(val(id)==="custom") custom[mode]=[val("From"),val("To")];
+      ranges[mode]=val(id); setDates();
+    }
+    if(id==="From"||id==="To"){
+      el("Range").value=ranges[mode]="custom";
+      custom[mode]=[val("From"),val("To")];
+    }
+    if(free()&&["Range","From","To"].includes(id)) cursor=null;
+    if(free()&&["Range","From","To","Past","Today","Hold","Before","After","Run"].includes(id)) manual.clear();
+    refresh(); remember();
   });
-  Object.keys(state.moved).forEach(dk=>{
-    if(!mset.has(_dkMonth(dk))) return;
-    const [y,m,d]=parseDk(dk);
-    (state.moved[dk]||[]).forEach(it=>acts.push({y,m,d,text:cleanText(it.text)}));
+  mask.addEventListener("click",e=>{
+    if(e.target===mask||e.target===el("Close")){close();return;}
+    const b=e.target.closest("button"); if(!b) return;
+    const d=b.dataset;
+    if(b===el("Copy")||b===el("Txt")){ deliver(b===el("Copy")); return; }
+    const toggle=(set,k)=>set.has(k)?set.delete(k):set.add(k);
+    if(d.share){mode=d.share;setDates();}
+    if(d.kind!==undefined){ if(!d.kind) chosen.clear(); else toggle(chosen,d.kind); }
+    if(d.week){days=new Set([...d.week].map(Number)); manual.clear();}
+    if(d.dow!==undefined){toggle(days,+d.dow);manual.clear();}
+    if(b===el("Adjust")){
+      el("Cal").hidden=!el("Cal").hidden;
+      b.setAttribute("aria-expanded",String(!el("Cal").hidden));
+    }
+    if(b===el("Reset")) manual.clear();
+    if(b===el("Prev")||b===el("Next")) cursor=shift(cursor,b===el("Prev")?-1:1);
+    if(d.serial!==undefined){
+      const n=+d.serial;
+      if(manual.has(n)) manual.delete(n); else manual.set(n,!days.has(week(n)));
+    }
+    refresh(); remember();
   });
-  acts.sort((a,b)=>(a.y*10000+a.m*100+a.d)-(b.y*10000+b.m*100+b.d)||a.text.localeCompare(b.text));
-  out.push("【已定活动】"+acts.length+" 条");
-  if(!acts.length) out.push("（无）");
-  acts.forEach(it=>out.push(it.y+"."+it.m+"."+it.d+" 周"+W[new Date(it.y,it.m-1,it.d).getDay()]+"  "+it.text));
-  out.push("");
-  out.push("【待定】"+state.items.length+" 条");
-  if(!state.items.length) out.push("（无）");
-  // 可读文本固定按时间排序（未定时段排最后），不跟随清单的排序方式
-  const pend=state.items.map((it,i)=>({it,i,start:it.period?periodStartVal(it.period):null}));
-  pend.sort((a,b)=>{
-    if(a.start===null&&b.start===null) return a.i-b.i;
-    if(a.start===null) return 1;
-    if(b.start===null) return -1;
-    return a.start-b.start||a.i-b.i;
-  });
-  pend.forEach((o,k)=>out.push((k+1)+". "+(o.it.period?o.it.period.label:"未定时段")+"  "+cleanText(o.it.text)));
-  return out.join("\n");
-}
+  return {open,close};
+})();
 // 复制到剪贴板：失败时退回手动复制面板
 function copyText(text,okTxt){
   const fallback=()=>{
@@ -6151,8 +6500,9 @@ async function removeAdmin(uid){
 let pendingBackup=null;
 function parseBackupText(text){
   const raw=String(text||"");
-  // 可读清单优先识别：含两个固定段标题，按「追加」处理，不走 JSON 备份的覆盖逻辑
-  if(raw.indexOf("【已定活动】")>=0 && raw.indexOf("【待定】")>=0){
+  // 单段和双段清单都按追加解析，空闲档期不能误作活动导入。
+  if(raw.trimStart().startsWith("【我的空闲档期】")) return {error:"这是空闲档期，不能作为计划导入"};
+  if(/^\s*【(?:已定活动|待定)】/.test(raw)||(raw.includes("【已定活动】")&&raw.includes("【待定】"))){
     const plan=parseReadablePlan(raw);
     if(!plan) return {error:"解析失败，请检查文本内容"};
     return {readable:true, plan, _kind:"readable", _raw:raw};
@@ -6506,9 +6856,9 @@ document.getElementById("exportMask").addEventListener("click",e=>{ if(e.target.
 document.getElementById("expJsonBtn").addEventListener("click",()=>{ closeExportModal(); downloadBackup("json","application/json"); });
 document.getElementById("expTxtBtn").addEventListener("click",()=>{ closeExportModal(); downloadBackup("txt","text/plain"); });
 document.getElementById("expCopyBtn").addEventListener("click",()=>{ closeExportModal(); copyText(JSON.stringify(buildBackupPayload(),null,2),"✓ 已复制备份"); });
-document.getElementById("expReadBtn").addEventListener("click",()=>{ closeExportModal(); copyText(readableText(),"✓ 已复制清单（不含备注，导入仅追加活动）"); });
+document.getElementById("expReadBtn").addEventListener("click",()=>{ closeExportModal(); sharePanel.open(); });
 document.getElementById("expIcsBtn").addEventListener("click",()=>{ downloadIcsCalendar(); closeExportModal(); });
-document.getElementById("sideReadBtn").addEventListener("click",()=>{ copyText(readableText(),"✓ 已复制清单（不含备注，导入仅追加活动）"); });
+document.getElementById("sideReadBtn").addEventListener("click",()=>{ closeExportModal(); sharePanel.open(); });
 document.getElementById("copyCloseBtn").addEventListener("click",closeCopyModal);
 document.getElementById("copyMask").addEventListener("click",e=>{ if(e.target.id==="copyMask") closeCopyModal(); });
 document.getElementById("importBtn").addEventListener("click",openImportModal);
@@ -7003,6 +7353,7 @@ async function ensureToken(){
 // 清的是「数据 + 登录态」，只保留账号名、上次导出时间、闲置计时、一次性迁移标记。
 // 关键：先上锁禁止上行，再清内存与本地存储，避免空数据被同步覆盖云端。
 function clearLocalData(){
+  sharePanel.close();
   guestEpoch++;guestPending=null;try{sessionStorage.removeItem(UKEY);localStorage.removeItem(UKEY);sessionStorage.removeItem(guestDraftKey);}catch(e){}
   document.getElementById("guestConflict")?.remove();
   setPrivacyLock();
@@ -7481,6 +7832,7 @@ async function pushCloud(confirmedRow){
 }
 function applyCloudData(d){
   if(!d) return;
+  sharePanel.close();
   if(batchMode) exitBatchMode();
   clearPrivacyLock(); // 云端数据已落回本机，解除「禁止上行」
   applyingCloud=true;

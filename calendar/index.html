@@ -891,7 +891,8 @@ body.mobile .months[data-cols] .chip.tm.ended{height:auto;max-height:none;paddin
 #shMessage,#shCount{font-size:12px;color:var(--accent-deep)}
 #shMessage:empty{display:none}
 #shareMask .sh-foot{margin:0;gap:5px}
-.sh-foot label{margin-right:auto}
+#shRemember{margin-right:auto}
+#shImpact{font-size:12px;color:var(--sub)}
 #shareMask .sh-foot button{padding:7px 10px}
 html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
 </style>
@@ -1560,6 +1561,7 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
         <div class="sh-pills" id="shWeek"></div>
         <small>按北京时间排除全部已定计划，不受清单或种类筛选影响。仅确定月份的待定不占用。</small>
         <div class="sh-row"><label><input type="checkbox" id="shPast" checked>排除过去</label><label><input type="checkbox" id="shToday">排除今天</label><label><input type="checkbox" id="shHold">具体日期待定也占用</label></div>
+        <div id="shImpact" aria-live="polite"></div>
         <div class="sh-row"><label>活动前 <select id="shBefore"></select></label><label>活动后 <select id="shAfter"></select></label><label><input type="checkbox" id="shRun">仅连续 ≥ 2 天</label></div>
         <div class="sh-row"><select id="shFormat" aria-label="档期格式"><option value="short">简洁版</option><option value="week">带星期版</option><option value="merge">连续日期合并版</option></select><button class="tbtn" id="shAdjust" aria-expanded="false">手动调整日期</button></div>
         <div id="shCal" hidden>
@@ -1571,7 +1573,7 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
       <pre id="shPreview"></pre>
     </div>
     <div id="shMessage" role="status"></div>
-    <div class="sh-row sh-foot"><label><input type="checkbox" id="shRemember" checked>记住偏好</label><button class="tbtn" id="shTxt">下载 TXT</button><button class="tbtn" id="shCopy">一键复制</button></div>
+    <div class="sh-row sh-foot"><button type="button" class="tbtn" id="shRemember">保存偏好</button><button class="tbtn" id="shTxt">下载 TXT</button><button class="tbtn" id="shCopy">一键复制</button></div>
   </section>
 </div>
 <div class="modal-mask" id="copyMask" hidden>
@@ -3580,6 +3582,7 @@ function setNote(v){ const el=document.getElementById("deNote"); if(el){ el.valu
 document.getElementById("deNote").addEventListener("input",noteCount);
 function openDoneEdit(key, el){
   const g=findDoneGroup(key); if(!g) return;
+  closeQuickAdd(); closePendPick();
   deCtx={src:"done", key:key};
   document.getElementById("deTitle").textContent="编辑已定活动";
   document.getElementById("deName").value=g.text;
@@ -5893,15 +5896,21 @@ const sharePanel=(()=>{
       for(let n=Math.max(a,start-Number(val("Before")));n<=Math.min(b,end+Number(val("After")));n++) locked.add(n);
     };
     for(const g of groups) if(!isBuiltinHoliday(g)) for(const dk of g.dks) block(_dayVal(dk),_dayVal(dk));
-    if(checked("Hold")) for(const it of state.items){
-      const span=it.period&&periodSpan(it.period);
-      if(span) block(...span);
-    }
     for(let n=a;n<=b;n++){
       if(checked("Past")&&n<today||checked("Today")&&n===today) locked.add(n);
       if(!locked.has(n)&&(manual.get(n)??days.has(week(n)))) selected.add(n);
     }
-    const result=[...selected].filter(n=>!checked("Run")||selected.has(n-1)||selected.has(n+1));
+    const eligible=()=>[...selected].filter(n=>!checked("Run")||selected.has(n-1)||selected.has(n+1));
+    const count=eligible().length;
+    if(checked("Hold")){
+      for(const it of state.items){
+        const span=it.period&&periodSpan(it.period);
+        if(span) block(...span);
+      }
+      for(const n of selected) if(locked.has(n)) selected.delete(n);
+    }
+    const result=eligible();
+    el("Impact").textContent=(checked("Hold")?"本次少 "+(count-result.length)+" 天可约（含缓冲和连续规则）。":"")+"只算明确到日的待定，只有月份或未定时间的不占用。";
     el("Count").textContent="空闲 "+result.length+" 天"+(manual.size?" · 已调整":"");
     if(!el("Cal").hidden) drawMonth(a,b,locked,selected);
     return result.length?freeText(result):"";
@@ -5921,6 +5930,7 @@ const sharePanel=(()=>{
   function refresh(){
     output="";
     el("Message").textContent="";
+    el("Impact").textContent="";
     el("Grid").replaceChildren();
     const pressed=(b,on)=>b.setAttribute("aria-pressed",String(on));
     mask.querySelectorAll("[data-share]").forEach(b=>pressed(b,b.dataset.share===mode));
@@ -5940,11 +5950,12 @@ const sharePanel=(()=>{
   }
   function remember(){
     try{
-      if(!checked("Remember")){ localStorage.setItem(owner,"false"); return; }
+      if(owner!==prefsKey()){ el("Message").textContent="账号已变化，请重新打开"; return; }
       const prefs={mode,ranges,custom,days:[...days],chosen:[...chosen]};
       switches.forEach(id=>prefs[id]=checked(id));
       selects.forEach(id=>prefs[id]=val(id));
       localStorage.setItem(owner,JSON.stringify(prefs));
+      el("Message").textContent="偏好已保存到本机，不含手动调整的日期";
     }catch(e){ el("Message").textContent="无法保存偏好，本次设置仍可使用"; }
   }
   function open(){
@@ -5952,7 +5963,6 @@ const sharePanel=(()=>{
     owner=prefsKey();
     let prefs;
     try{ prefs=JSON.parse(localStorage.getItem(owner)); }catch(e){ prefs=null; }
-    el("Remember").checked=prefs!==false;
     prefs=prefs||{};
     mode=prefs.mode==="free"?"free":"plan";
     for(const type of ["plan","free"]){
@@ -5996,7 +6006,6 @@ const sharePanel=(()=>{
     groups=collectDoneGroups(); visible=new Set(filteredPlanKeys);
     refresh();
     if(previous!==output){ el("Message").textContent="日程有变化，请核对新预览后再导出"; return; }
-    remember();
     if(!copy){
       const url=URL.createObjectURL(new Blob(["\uFEFF",output],{type:"text/plain;charset=utf-8"}));
       const link=document.createElement("a");
@@ -6029,12 +6038,13 @@ const sharePanel=(()=>{
     }
     if(free()&&["Range","From","To"].includes(id)) cursor=null;
     if(free()&&["Range","From","To","Past","Today","Hold","Before","After","Run"].includes(id)) manual.clear();
-    refresh(); remember();
+    refresh();
   });
   mask.addEventListener("click",e=>{
     if(e.target===mask||e.target===el("Close")){close();return;}
     const b=e.target.closest("button"); if(!b) return;
     const d=b.dataset;
+    if(b===el("Remember")){remember();return;}
     if(b===el("Copy")||b===el("Txt")){ deliver(b===el("Copy")); return; }
     const toggle=(set,k)=>set.has(k)?set.delete(k):set.add(k);
     if(d.share){mode=d.share;setDates();}
@@ -6051,7 +6061,7 @@ const sharePanel=(()=>{
       const n=+d.serial;
       if(manual.has(n)) manual.delete(n); else manual.set(n,!days.has(week(n)));
     }
-    refresh(); remember();
+    refresh();
   });
   return {open,close};
 })();

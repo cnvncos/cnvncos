@@ -5043,7 +5043,12 @@ document.getElementById("fMonthDetailBtn").addEventListener("click",e=>{
   const pop=document.getElementById("timeDetailPop");
   if(!pop.hidden){ pop.hidden=true; return; }
   const rows=timeDetailRows();
-  document.getElementById("timeDetailList").innerHTML='<div class="td-sum">共 '+(fYears.size*12+fMonths.size)+' 个月</div>'+rows.map(r=>'<div class="td-row">'+esc(r)+'</div>').join("");
+  // 汇总与明细行同口径：已勾具体月份的年按实际月份数算，只勾年份按整年 12 个月算
+  const monthCount=[...fYears].reduce((n,y)=>{
+    const ms=[...fMonths].filter(k=>String(k.split("-")[0])===y);
+    return n+(ms.length||12);
+  },0);
+  document.getElementById("timeDetailList").innerHTML='<div class="td-sum">共 '+monthCount+' 个月</div>'+rows.map(r=>'<div class="td-row">'+esc(r)+'</div>').join("");
   pop.hidden=false;
 });
 document.addEventListener("click",e=>{

@@ -150,6 +150,12 @@ html.dark .ev-mode.active{background:#2c3d63;border-color:#5b8bf7;color:#cfe0ff}
 html.dark .import-report .ir-head{color:#5DCAA5}
 html.dark .import-report .ir-head.skip{color:#F09595}
 .modal-actions[hidden]{display:none}
+.cf-row{display:flex;align-items:center;gap:8px;margin:12px 0 8px}
+.cf-row input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+.cf-step{width:36px;padding:4px 0;font-size:17px;line-height:1.2;flex:0 0 auto}
+.cf-val{font-size:14px;font-weight:600;color:#334155;text-align:center}
+.cf-preview{font-size:12px;color:#94a3b8;text-align:center;margin-top:3px}
+html.dark .cf-val{color:#cbd5e1}
 .rate-tip{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);z-index:300;max-width:min(92vw,460px);background:#7f1d1d;color:#fff;font-size:13px;line-height:1.6;padding:10px 14px;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.26);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
 .rate-tip.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .cf-diff{margin-top:8px;padding:8px 10px;background:var(--accent-faint);border:1px solid var(--accent-line);border-radius:6px;font-size:12px;line-height:1.7;max-height:180px;overflow:auto;text-align:left;color:var(--accent-deep)}
@@ -807,19 +813,19 @@ body.mobile .weekrow div{font-size:12px;padding:3px 0}
 body.mobile .cell{padding:2px 1px}
 body.mobile .dnum{font-size:17px;min-width:0}
 body.mobile .fest{font-size:9px;line-height:1.1;white-space:nowrap;overflow:hidden;max-width:100%}
-body.mobile .chip{font-size:min(var(--chipfs,10px),9px);line-height:1.15;height:auto;max-height:21px;padding:0 1px;white-space:normal;overflow:hidden;overflow-wrap:anywhere;text-align:left}
+body.mobile .chip{font-size:var(--chipfs-m,9px);line-height:1.15;height:auto;max-height:calc(var(--chipfs-m,9px) * 2.34);padding:0 1px;white-space:normal;overflow:hidden;overflow-wrap:anywhere;text-align:left}
 body.mobile .chip .chip-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis}
 body.mobile .chip .star-chip,body.mobile .chip .del-chip{display:none}
 /* 手机版名称最多两行；右下角类型角标占独立一行，文字不需右留白 */
-body.mobile .chip.tm{height:auto;max-height:30px;padding:0 1px 9px}
+body.mobile .chip.tm{height:auto;max-height:calc(var(--chipfs-m,9px) * 2.34 + 9px);padding:0 1px 9px}
 body.mobile .chip .tmarks{right:1px;bottom:0;gap:1px}
 body.mobile .chip .tmark{height:8px;min-width:8px;font-size:6px;padding:0 1px}
 body.mobile .chip .tmark.more{display:none}
 body.mobile .months[data-cols="2"] .dnum{font-size:12px}
 body.mobile .months[data-cols="2"] .fest{display:none}
-body.mobile .months[data-cols="2"] .chip{font-size:9px;height:14px;max-height:14px;padding:0 1px;white-space:nowrap;overflow-wrap:normal}
+body.mobile .months[data-cols="2"] .chip{font-size:var(--chipfs-m,9px);height:calc(var(--chipfs-m,9px) * 1.56);max-height:calc(var(--chipfs-m,9px) * 1.56);padding:0 1px;white-space:nowrap;overflow-wrap:normal}
 body.mobile .months[data-cols="2"] .chip .chip-name{display:inline;-webkit-line-clamp:unset;white-space:nowrap}
-body.mobile .months[data-cols="2"] .chip.tm{height:18px;max-height:18px;padding:0 15px 0 1px}
+body.mobile .months[data-cols="2"] .chip.tm{height:calc(var(--chipfs-m,9px) * 1.56 + 4px);max-height:calc(var(--chipfs-m,9px) * 1.56 + 4px);padding:0 15px 0 1px}
 .touch-ghost{position:fixed;z-index:200;pointer-events:none;transform:translate(-50%,-50%);max-width:62vw;padding:7px 12px;border-radius:9px;background:rgba(37,99,235,.94);color:#fff;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 22px rgba(15,23,42,.32)}
 @media(max-width:1040px){
   .layout{flex-direction:column}
@@ -958,7 +964,7 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
       <button class="tbtn calcolbtn" id="calCol2Btn" type="button" hidden title="日历两列显示">两列显示</button>
       <button class="widthdrag" id="calWidthDrag" title="按住左右拖动，调节日历宽度">↔</button>
       <button class="widthdrag heightdrag" id="calHeightDrag" title="点击切换高度（自动/600/900/1200）；按住上下拖动可微调">↕</button>
-      <button class="tbtn sizereset-btn" id="calSizeReset" title="恢复日历默认宽度和高度">恢复默认尺寸</button>
+      <button class="tbtn sizereset-btn" id="calSizeReset" title="恢复日历默认宽度、高度和活动字号">恢复默认布局</button>
       <span class="rangeerr" id="rangeErr"></span>
     </div>
   </div>
@@ -977,6 +983,7 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
     <input type="file" id="importIcsFile" accept=".ics,text/calendar" hidden>
     <button class="tbtn" id="resetBtn" hidden>清空所有计划</button>
     <button class="tbtn" id="mobileBtn" title="在电脑版与手机版布局之间切换（手机版：日历在上、清单在下）" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg><span id="mobileBtnLabel">切换布局</span></button>
+    <button class="tbtn" id="chipFontBtn" type="button" hidden>活动字号：标准</button>
     <button class="tbtn" id="moreBtn" type="button" title="更多设置" aria-label="更多设置" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>更多设置</button>
   </div>
   <div class="layout">
@@ -1464,6 +1471,24 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
   </div>
 </div>
 
+<div class="modal-mask" id="chipFontMask" hidden>
+  <div class="modal chipfontmodal" role="dialog" aria-modal="true" aria-label="活动字号">
+    <div class="modal-head"><span>活动字号</span><button class="modal-x" id="chipFontCloseBtn" title="关闭">×</button></div>
+    <p class="modal-sub">只影响月历上活动名称的字号，仍会随格子宽度自动缩放。</p>
+    <div class="cf-row">
+      <button class="tbtn cf-step" id="chipFontDec" type="button" title="减小字号">−</button>
+      <input type="range" id="chipFontRange" min="-4" max="6" step="1" value="0" aria-label="活动字号偏移">
+      <button class="tbtn cf-step" id="chipFontInc" type="button" title="增大字号">＋</button>
+    </div>
+    <div class="cf-val" id="chipFontVal">标准</div>
+    <div class="cf-preview" id="chipFontPreview"></div>
+    <div class="modal-actions">
+      <button class="tbtn" id="chipFontResetBtn" type="button">恢复默认</button>
+      <button class="tbtn qa-ok" id="chipFontDoneBtn" type="button">完成</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-mask" id="alarmMask" hidden>
   <div class="modal">
     <div class="modal-head"><span>⏰ 活动提醒</span><button class="modal-x" id="alarmCloseBtn" title="关闭">×</button></div>
@@ -1730,9 +1755,9 @@ function loadUi(){
   try{
     const s=JSON.parse(localStorage.getItem(UI_KEY));
     if(s&&typeof s.w==="number"&&s.w>=240&&s.w<=2400)
-      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fYears:Array.isArray(s.fYears)?s.fYears.filter(x=>typeof x==="string").slice(0,20):[], fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], kindMode:s.kindMode==="all"?"all":"any", statusMode:s.statusMode==="all"?"all":"any", fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], fActTypes:Array.isArray(s.fActTypes)?s.fActTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null, undoRx:(typeof s.undoRx==="number"&&s.undoRx>=0&&s.undoRx<=1)?s.undoRx:null, undoRy:(typeof s.undoRy==="number"&&s.undoRy>=0&&s.undoRy<=1)?s.undoRy:null};
+      return {w:Math.round(s.w), h:(typeof s.h==="number"&&s.h>=220)?Math.round(s.h):null, sortMode:(s.sortMode==="priority"?"priority":"time"), autoJump:s.autoJump!==false, hideNote:s.hideNote===true, calCols:(s.calCols===2?2:1), calW1:(typeof s.calW1==="number"&&s.calW1>=240)?Math.round(s.calW1):null, calW2:(typeof s.calW2==="number"&&s.calW2>=240)?Math.round(s.calW2):null, calH:(typeof s.calH==="number"&&s.calH>=30&&s.calH<=300)?Math.round(s.calH):null, hideCal:s.hideCal===true, hideSide:s.hideSide===true, theme:(s.theme&&typeof s.theme==="object")?s.theme:null, fYears:Array.isArray(s.fYears)?s.fYears.filter(x=>typeof x==="string").slice(0,20):[], fMonths:Array.isArray(s.fMonths)?s.fMonths.filter(x=>typeof x==="string").slice(0,60):[], kindMode:s.kindMode==="all"?"all":"any", statusMode:s.statusMode==="all"?"all":"any", fTypes:Array.isArray(s.fTypes)?s.fTypes.filter(x=>typeof x==="string"):[], fActTypes:Array.isArray(s.fActTypes)?s.fActTypes.filter(x=>typeof x==="string"):[], scrollMain:(typeof s.scrollMain==="number"&&s.scrollMain>0)?Math.round(s.scrollMain):0, scrollSide:(typeof s.scrollSide==="number"&&s.scrollSide>0)?Math.round(s.scrollSide):0, mobile:(s.mobile===true||s.mobile===false)?s.mobile:null, mobileManual:s.mobileManual===true, mobileClass:(s.mobileClass==="phone"||s.mobileClass==="tablet"||s.mobileClass==="pc")?s.mobileClass:null, calWm:(typeof s.calWm==="number"&&s.calWm>=240)?Math.round(s.calWm):null, fabRx:(typeof s.fabRx==="number"&&s.fabRx>=0&&s.fabRx<=1)?s.fabRx:null, fabRy:(typeof s.fabRy==="number"&&s.fabRy>=0&&s.fabRy<=1)?s.fabRy:null, undoRx:(typeof s.undoRx==="number"&&s.undoRx>=0&&s.undoRx<=1)?s.undoRx:null, undoRy:(typeof s.undoRy==="number"&&s.undoRy>=0&&s.undoRy<=1)?s.undoRy:null, chipFont:(typeof s.chipFont==="number"&&s.chipFont>=-4&&s.chipFont<=6)?Math.round(s.chipFont):0};
   }catch(e){}
-  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fYears:[],fMonths:[],kindMode:"any",statusMode:"any",fTypes:[],fActTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null,undoRx:null,undoRy:null};
+  return {w:360,h:null,sortMode:"time",autoJump:true,hideNote:false,calCols:1,calW1:null,calW2:null,calH:null,hideCal:false,hideSide:false,theme:null,fYears:[],fMonths:[],kindMode:"any",statusMode:"any",fTypes:[],fActTypes:[],scrollMain:0,scrollSide:0,mobile:null,mobileManual:false,mobileClass:null,calWm:null,fabRx:null,fabRy:null,undoRx:null,undoRy:null,chipFont:0};
 }
 let ui=loadUi();
 let _effMonths=null; // 有效月份集合缓存，render 与筛选集合变动时失效
@@ -1980,6 +2005,7 @@ function applyUi(){
   if(wide&&ui.h){ sidePanel.style.height=ui.h+"px"; sidePanel.style.maxHeight="none"; }
   else { sidePanel.style.removeProperty("height"); sidePanel.style.removeProperty("max-height"); }
   applyHiddenSideWidth();
+  scheduleFit();
 }
 // 日历区域宽度：隐藏清单时铺到原日历宽度并居中；单列时收窄到两列时每列宽，让清单紧贴日历
 function applyHiddenSideWidth(){
@@ -2039,7 +2065,7 @@ document.getElementById("calCol2Btn").addEventListener("click",()=>{ calColsManu
 // ===== 日历自适应（v1.15）=====
 // 活动标题改成单行省略后，格子太窄会只剩省略号，所以按可用宽度算格宽：
 // 1) 两列且每格 <64px 时自动切一列（用户手动切过就不再自动覆盖）
-// 2) 字号随格宽变化（--chipfs），单列仍窄时继续缩小，尽量把短标题完整显示出来
+// 2) 字号随格宽变化（--chipfs 桌面 / --chipfs-m 手机），单列仍窄时继续缩小，尽量把短标题完整显示出来
 let calColsManual=false, fitTimer=0, fitBusy=false;
 function fitCalendar(){
   const wrap=document.querySelector('.months');
@@ -2053,11 +2079,78 @@ function fitCalendar(){
     try{
       ui.calCols=1; saveUi(); applyCalCols(); render();
       if(typeof toast==='function') toast('屏幕较窄，已自动切为一列');
-    }catch(e){}finally{ fitBusy=false; cols=1; cell=w/7; }
+    }catch(e){}finally{ fitBusy=false; }
   }
-  const fs=Math.max(9,Math.min(14,Math.floor(cell/4.2)));
-  document.documentElement.style.setProperty('--chipfs', fs+'px');
+  setChipFontVars(chipBaseNow());
 }
+// 活动字号（2026-12-30）：ui.chipFont 为相对自适应字号的偏移（-4~+6px），桌面 8~20px、手机 8~15px
+function chipBaseNow(){
+  const wrap=document.querySelector('.months');
+  const w=wrap?(wrap.clientWidth||0):0;
+  if(!w) return 13;
+  const cols=(wrap.dataset.cols==='2')?2:1;
+  const cell=(w-(cols>1?14:0))/cols/7;
+  return Math.max(9,Math.min(14,Math.floor(cell/4.2)));
+}
+function chipFontAdj(){ const v=ui.chipFont; return (typeof v==="number"&&isFinite(v))?Math.max(-4,Math.min(6,Math.round(v))):0; }
+function chipFontLabel(v){ return v===0?"标准":((v>0?"+":"")+v+"px"); }
+function setChipFontVars(base){
+  const adj=chipFontAdj();
+  document.documentElement.style.setProperty('--chipfs', Math.max(8,Math.min(20,base+adj))+'px');
+  document.documentElement.style.setProperty('--chipfs-m', Math.max(8,Math.min(15,9+adj))+'px');
+  syncChipFontBtn();
+}
+function syncChipFontBtn(){
+  const b=document.getElementById("chipFontBtn");
+  if(b) b.textContent="活动字号："+chipFontLabel(chipFontAdj());
+}
+function syncChipFontUI(){
+  const v=chipFontAdj();
+  const r=document.getElementById("chipFontRange");
+  if(r&&+r.value!==v) r.value=String(v);
+  const val=document.getElementById("chipFontVal");
+  if(val) val.textContent=chipFontLabel(v);
+  const pv=document.getElementById("chipFontPreview");
+  if(pv){
+    const mobile=document.body.classList.contains("mobile");
+    let fs=getComputedStyle(document.documentElement).getPropertyValue(mobile?"--chipfs-m":"--chipfs").trim();
+    if(!fs) fs=mobile?"9px":"13px";
+    pv.textContent="当前显示约 "+fs+"（随格子宽度自动缩放）";
+  }
+}
+let chipFontHistBefore=null;
+function openChipFont(){
+  syncChipFontUI();
+  document.getElementById("chipFontMask").hidden=false;
+}
+function closeChipFont(){
+  if(chipFontHistBefore){ pushHistIfChanged(chipFontHistBefore); chipFontHistBefore=null; }
+  document.getElementById("chipFontMask").hidden=true;
+}
+function setChipFont(v,hist){
+  const nv=Math.max(-4,Math.min(6,Math.round(+v||0)));
+  if(nv===chipFontAdj()) return;
+  if(hist!==false) pushHistory();
+  ui.chipFont=nv; saveUi(); setChipFontVars(chipBaseNow()); syncChipFontUI();
+}
+const chipFontRangeEl=document.getElementById("chipFontRange");
+if(chipFontRangeEl){
+  chipFontRangeEl.addEventListener("input",()=>{
+    if(!chipFontHistBefore) chipFontHistBefore=histEntry();
+    setChipFont(+chipFontRangeEl.value,false);
+  });
+  chipFontRangeEl.addEventListener("change",()=>{
+    if(chipFontHistBefore){ pushHistIfChanged(chipFontHistBefore); chipFontHistBefore=null; }
+  });
+}
+document.getElementById("chipFontBtn").addEventListener("click",openChipFont);
+document.getElementById("chipFontDec").addEventListener("click",()=>setChipFont(chipFontAdj()-1));
+document.getElementById("chipFontInc").addEventListener("click",()=>setChipFont(chipFontAdj()+1));
+document.getElementById("chipFontResetBtn").addEventListener("click",()=>setChipFont(0));
+document.getElementById("chipFontCloseBtn").addEventListener("click",closeChipFont);
+document.getElementById("chipFontDoneBtn").addEventListener("click",closeChipFont);
+document.getElementById("chipFontMask").addEventListener("click",e=>{ if(e.target.id==="chipFontMask") closeChipFont(); });
+syncChipFontBtn();
 function scheduleFit(){ clearTimeout(fitTimer); fitTimer=setTimeout(fitCalendar,120); }
 window.addEventListener('resize', scheduleFit);
 try{
@@ -2263,7 +2356,7 @@ function cycleCalH(){
   if(b) b.title="当前日期格高度："+(ui.calH?ui.calH+"px":"默认 48px")+"；点击切换预设，按住上下拖动可微调";
 }
 const calResetBtn=document.getElementById("calSizeReset");
-if(calResetBtn) calResetBtn.addEventListener("click",()=>{ pushHistory(); ui.calW1=null; ui.calW2=null; ui.calWm=null; ui.calH=null; saveUi(); applyHiddenSideWidth(); });
+if(calResetBtn) calResetBtn.addEventListener("click",()=>{ pushHistory(); ui.calW1=null; ui.calW2=null; ui.calWm=null; ui.calH=null; ui.chipFont=0; saveUi(); applyHiddenSideWidth(); fitCalendar(); });
 window.addEventListener("resize",applyUi);
 // 隐藏/显示日历与清单
 function syncViewToggles(){
@@ -2771,7 +2864,7 @@ function applyHistUi(h){
       const wasDark=!!(ui.theme&&luminance(ui.theme.bg||"#ffffff")<0.36);
       Cal.setTheme(wasDark?"dark":"light");
     }
-    applyTheme(); applyCalCols(); syncViewToggles(); applyMobileMode(); applySortBtn(); buildFilterUI(allActiveMonths()); saveUi();
+    applyTheme(); applyCalCols(); syncViewToggles(); applyMobileMode(); applySortBtn(); buildFilterUI(allActiveMonths()); saveUi(); fitCalendar();
   }catch(e){}
 }
 function updateUndoBtn(){
@@ -5067,6 +5160,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&!document.getElementById("resetMask").hidden){ closeResetConfirm(); return; }
   if(e.key==="Escape"&&!document.getElementById("impMask2").hidden){ closeImportConfirm2(); return; }
   if(e.key==="Escape"&&!document.getElementById("starMask").hidden){ closeStarClearConfirm(); return; }
+  if(e.key==="Escape"&&!document.getElementById("chipFontMask").hidden){ closeChipFont(); return; }
   if(e.key==="Escape"&&!document.getElementById("saveDelMask").hidden){ closeSaveDelConfirm(); return; }
   if(e.key==="Escape"&&!document.getElementById("saveMask").hidden){ closeSaveModal(); return; }
   if(e.key==="Escape"&&batchMode){ exitBatchMode(); return; }
@@ -5093,6 +5187,7 @@ if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   if(show("resetMask")){ closeResetConfirm(); return true; }
   if(show("impMask2")){ closeImportConfirm2(); return true; }
   if(show("starMask")){ closeStarClearConfirm(); return true; }
+  if(show("chipFontMask")){ closeChipFont(); return true; }
   if(show("saveDelMask")){ closeSaveDelConfirm(); return true; }
   if(show("saveMask")){ closeSaveModal(); return true; }
   if(show("conflictMask")){ closeConflict(); return true; }

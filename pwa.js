@@ -320,6 +320,9 @@
         if (cb && cb.style.display !== 'none') items.push({ id: 'toggleCalBtn', label: (cb.title || '隐藏日历') });
         if (sb && sb.style.display !== 'none') items.push({ id: 'toggleSideBtn', label: (sb.title || '隐藏清单') });
       }
+      // 活动字号：隐藏按钮由日历页提供，文案现读（含当前偏移）
+      var cf = $('chipFontBtn');
+      if (cf) items.push({ id: 'chipFontBtn', label: cf.textContent || '活动字号' });
       items.push({ sep: true });
       if ($('exportBtn')) items.push({ id: 'exportBtn', label: '导出' });
       if ($('importBtn')) items.push({ id: 'importBtn', label: '导入' });

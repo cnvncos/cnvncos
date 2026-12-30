@@ -1034,7 +1034,7 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
       <div class="sidelist" id="sideList" data-pendpanel="1"></div>
       <div class="sideops">
         <button class="tbtn side-batch" id="batchBtn" title="勾选日历或清单里的活动后，可批量设置种类、标星或删除">批量操作</button>
-        <button class="tbtn readbtn side-batch" id="sideReadBtn" title="按时间、种类分享计划或空闲档期">分享日程</button>
+        <button class="tbtn readbtn side-batch" id="sideReadBtn" title="按时间、种类分享计划或空闲档期">分享档期</button>
         <div class="side-note">分享计划或空闲档期，不含备注。</div>
       </div>
     </aside>
@@ -1521,7 +1521,7 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
       <button class="tbtn" id="expJsonBtn">下载 .json 备份<small>存到电脑，最稳妥</small></button>
       <button class="tbtn" id="expTxtBtn">下载 .txt 备份<small>同样是可恢复的备份，方便传到手机</small></button>
       <button class="tbtn" id="expCopyBtn">复制备份文本<small>包含全部信息：备注、种类、颜色、星标、存档与设置，导入可完整恢复</small></button>
-      <button class="tbtn" id="expReadBtn">分享日程<small>按范围、种类导出计划或空闲档期，可复制或下载 TXT</small></button>
+      <button class="tbtn" id="expReadBtn">分享档期<small>按范围、种类导出计划或空闲档期，可复制或下载 TXT</small></button>
       <button class="tbtn" id="expIcsBtn">导出到手机日历 (.ics)<small>下载后点开即可导入系统日历，到点自动提醒；只有日期的活动按「全天」</small></button>
     </div>
   </div>
@@ -1541,8 +1541,8 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
 
 <div class="modal-mask" id="shareMask" hidden>
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="shTitle">
-    <div class="modal-head"><span id="shTitle">分享日程</span><button type="button" class="modal-x" id="shClose" aria-label="关闭">×</button></div>
-    <div class="sh-pills sh-tabs"><button data-share="plan">我的计划</button><button data-share="free">空闲档期</button></div>
+    <div class="modal-head"><span id="shTitle">分享档期</span><button type="button" class="modal-x" id="shClose" aria-label="关闭">×</button></div>
+    <div class="sh-pills sh-tabs"><button data-share="plan">已有档期</button><button data-share="free">空闲档期</button></div>
     <div class="sh-body">
       <div class="sh-row"><b>时间范围</b><select id="shRange" aria-label="时间范围">
         <option value="view">当前显示范围</option><option value="month">本月</option><option value="next">下月</option><option value="30">未来 30 天</option><option value="3m">未来三个月</option><option value="all">全部计划</option><option value="custom">自定义</option>
@@ -5736,7 +5736,7 @@ function downloadIcsCalendar(){
   markExported();
   showExportToast("✓ 已导出 "+r.count+" 条");
 }
-// 分享日程：日期使用整天序号，避免浏览器时区、跨月和跨年偏移。
+// 分享档期：日期使用整天序号，避免浏览器时区、跨月和跨年偏移。
 const sharePanel=(()=>{
   const el=id=>document.getElementById("sh"+id);
   const mask=document.getElementById("shareMask");
@@ -6009,7 +6009,7 @@ const sharePanel=(()=>{
     if(!copy){
       const url=URL.createObjectURL(new Blob(["\uFEFF",output],{type:"text/plain;charset=utf-8"}));
       const link=document.createElement("a");
-      link.href=url; link.download=(free()?"空闲档期":"我的计划")+"_"+iso(bjSerialNow())+".txt";
+      link.href=url; link.download=(free()?"空闲档期":"已有档期")+"_"+iso(bjSerialNow())+".txt";
       document.body.appendChild(link); link.click(); link.remove();
       setTimeout(()=>URL.revokeObjectURL(url),1500);
       el("Message").textContent="已请求下载，如设备不支持请用复制";

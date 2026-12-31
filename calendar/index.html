@@ -112,10 +112,11 @@ html.dark .ev-mode.active{background:#2c3d63;border-color:#5b8bf7;color:#cfe0ff}
 .autosave-toggle{font-size:13px;color:#475569;display:inline-flex;align-items:center;gap:4px;cursor:pointer;user-select:none;white-space:nowrap}
 .autosave-toggle input{width:15px;height:15px;cursor:pointer;accent-color:var(--accent-dark)}
 .autosave-int{font-size:13px;color:#475569;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-/* 自动存档与间隔：桌面并排一组，手机合并一行居中 */
-.autosave-group{display:inline-flex;align-items:center;gap:12px;justify-content:center}
+/* 自动存档设置弹窗（从工具栏移入更多设置） */
+.autosave-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 10px}
 .autosave-int input{width:56px;font-size:13px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:6px;outline:none;background:var(--input-bg);color:var(--text-main)}
-.autosave-last{font-size:12px;color:#94a3b8;min-width:150px;display:inline-flex;align-items:center}
+.autosave-last{font-size:12px;color:#64748b;min-height:18px;display:block;margin:0 0 4px}
+html.dark .autosave-last{color:#94a3b8}
 .save-wrap{position:relative;display:inline-flex}
 .save-toast{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);z-index:20;font-size:12px;color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:3px 8px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .save-toast[hidden]{display:none}
@@ -776,14 +777,13 @@ body.mobile .autojumprow .autojump{display:none!important}
 body.mobile .sidestick{position:static;top:auto;margin:0 0 6px}
 body.mobile .toolbar{flex-wrap:wrap;gap:6px;margin:6px 0 8px}
 body.mobile .tbtn{font-size:13px;padding:8px 11px;min-height:40px}
-/* 手机版工具栏重排：功能按钮两列等宽，自动存档与危险操作单独成行 */
+/* 手机版工具栏重排：功能按钮两列等宽，危险操作单独成行 */
 body.mobile .toolbar.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 body.mobile .toolbar.actions > .tbtn{flex:1 1 calc(50% - 4px);max-width:calc(50% - 4px)}
 body.mobile .toolbar.actions > .save-wrap{flex:1 1 calc(50% - 4px);max-width:calc(50% - 4px);display:flex}
 body.mobile .toolbar.actions > .save-wrap .tbtn{width:100%}
-/* 自动存档与间隔合并为一组，整行居中 */
-body.mobile .toolbar.actions .autosave-group{flex:0 0 100%;order:1}
-body.mobile .toolbar.actions .autosave-last{display:none}
+/* 手机版：内含隐藏按钮的空 .save-wrap（如未显示的导出）不占半宽，避免把后面按钮挤到下一行 */
+body.mobile .toolbar.actions > .save-wrap:has(.tbtn[hidden]){display:none}
 body.mobile .toolbar.actions #resetBtn{flex:1 1 100%;max-width:100%;color:#b91c1c;background:#fff5f5;border-color:#fecaca}
 body.mobile .modal-mask{align-items:flex-start;padding:10px 0;overflow-y:auto}
 body.mobile .modal{width:94vw;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
@@ -1019,14 +1019,13 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
     <span class="save-wrap"><button class="tbtn" id="saveBtn">存档</button><span class="save-toast" id="saveToast" hidden>✓ 保存成功</span><span class="save-toast" id="loadToast" hidden>✓ 已载入该存档</span></span>
     <button class="tbtn" id="pwaAddBtn" type="button" hidden title="把 cos日历 加到手机主屏">📲 主屏</button>
     <button class="tbtn" id="accountBtn" title="登录后把活动、存档和界面设置同步到云端">☁ 账号</button>
-    <span class="autosave-group"><label class="autosave-toggle" title="开启后每隔设定的时间自动存档一次"><input type="checkbox" id="autoSaveChk"> 自动存档</label><span class="autosave-int">每 <input type="number" id="autoInterval" min="1" max="999" value="5"> 分钟</span></span>
-    <span class="autosave-last" id="autoLastText"></span>
     <span class="save-wrap"><button class="tbtn" id="exportBtn" title="把所有数据导出成一个备份文件" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11l-4-4-4 4M12 7v10"/><path d="M20.4 15.5A4.5 4.5 0 0 0 18 7h-1.3A7 7 0 1 0 5 15.6"/></svg>导出</button><span class="save-toast" id="exportToast" hidden>✓ 已导出</span></span>
     <button class="tbtn" id="importBtn" title="从备份文件恢复所有数据" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 13l-4 4-4-4M12 17V7"/><path d="M20.4 15.5A4.5 4.5 0 0 0 18 7h-1.3A7 7 0 1 0 5 15.6"/></svg>导入</button>
     <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
     <input type="file" id="importIcsFile" accept=".ics,text/calendar" hidden>
     <button class="tbtn" id="resetBtn" hidden>清空所有计划</button>
     <button class="tbtn" id="customUiBtn" type="button" hidden>自定义界面…</button>
+    <button class="tbtn" id="autoSaveBtn" type="button" hidden>自动存档设置…</button>
     <button class="tbtn" id="moreBtn" type="button" title="更多设置" aria-label="更多设置" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>更多设置</button>
   </div>
   </div>
@@ -1238,6 +1237,18 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
   </div>
 </div>
 
+<div class="modal-mask" id="autoSaveMask" hidden>
+  <div class="modal">
+    <div class="modal-head"><span>自动存档</span><button class="modal-x" id="autoSaveCloseBtn" type="button" aria-label="关闭">×</button></div>
+    <div class="autosave-row">
+      <label class="autosave-toggle" title="开启后每隔设定的时间自动存档一次"><input type="checkbox" id="autoSaveChk"> 自动存档</label>
+      <span class="autosave-int">每 <input type="number" id="autoInterval" min="1" max="999" value="5"> 分钟</span>
+    </div>
+    <p class="modal-sub">开启后每隔设定时间自动存一份，最多 10 条；满了会替换最旧的自动存档（手动存档与锁定的不会被动）。开关与间隔只存本机。</p>
+    <p class="autosave-last" id="autoLastText"></p>
+    <div class="modal-actions"><button class="tbtn qa-ok" id="autoSaveDoneBtn" type="button">完成</button></div>
+  </div>
+</div>
 <div class="modal-mask" id="saveMask" hidden>
   <div class="modal">
     <div class="modal-head"><span id="saveModalTitle">存档</span><button class="modal-x" id="saveCloseBtn" title="关闭">×</button></div>
@@ -5209,6 +5220,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&!document.getElementById("starMask").hidden){ closeStarClearConfirm(); return; }
   if(e.key==="Escape"&&!document.getElementById("saveDelMask").hidden){ closeSaveDelConfirm(); return; }
   if(e.key==="Escape"&&!document.getElementById("saveMask").hidden){ closeSaveModal(); return; }
+  if(e.key==="Escape"&&!document.getElementById("autoSaveMask").hidden){ closeAutoSaveModal(); return; }
   if(e.key==="Escape"&&inCustomUi){ closeCustomUi(); return; }
   if(e.key==="Escape"&&batchMode){ exitBatchMode(); return; }
   if(e.key==="Enter"&&e.target.id==="saveName"){ doSave(); return; }
@@ -5236,6 +5248,7 @@ if(window.Cal&&Cal.registerSwipeBack) Cal.registerSwipeBack(function(){
   if(show("starMask")){ closeStarClearConfirm(); return true; }
   if(show("saveDelMask")){ closeSaveDelConfirm(); return true; }
   if(show("saveMask")){ closeSaveModal(); return true; }
+  if(show("autoSaveMask")){ closeAutoSaveModal(); return true; }
   if(show("conflictMask")){ closeConflict(); return true; }
   if(show("logMask")){ closeLogModal(); return true; }
   if(show("themeMask")){ closeTheme(); return true; }
@@ -6995,14 +7008,31 @@ autoChk.addEventListener("change",()=>{
   try{ localStorage.setItem(AUTO_KEY,autoChk.checked?"1":"0"); }catch(e){}
   restartAutoTimer();
 });
-autoInt.addEventListener("change",()=>{
+function commitAutoInterval(){
   let n=parseInt(autoInt.value,10);
   if(!(n>=1&&n<=999)) n=getAutoInterval();
   autoInt.value=n;
   try{ localStorage.setItem(AUTO_INT_KEY,String(n)); }catch(e){}
   restartAutoTimer();
-});
+}
+autoInt.addEventListener("change",commitAutoInterval);
 restartAutoTimer();
+// 自动存档设置弹窗（入口在更多设置菜单，桌面与手机共用）
+const autoSaveMask=document.getElementById("autoSaveMask");
+function openAutoSaveModal(){
+  autoChk.checked=autoSaveEnabled();
+  autoInt.value=getAutoInterval();
+  updateAutoLastText();
+  autoSaveMask.hidden=false;
+}
+function closeAutoSaveModal(){
+  if(!autoSaveMask.hidden) commitAutoInterval(); // 关闭前提交未失焦的间隔输入，避免 Esc/完成丢改动
+  autoSaveMask.hidden=true;
+}
+document.getElementById("autoSaveBtn").addEventListener("click",openAutoSaveModal);
+document.getElementById("autoSaveCloseBtn").addEventListener("click",closeAutoSaveModal);
+document.getElementById("autoSaveDoneBtn").addEventListener("click",closeAutoSaveModal);
+autoSaveMask.addEventListener("click",e=>{ if(e.target===autoSaveMask) closeAutoSaveModal(); });
 document.getElementById("exportBtn").addEventListener("click",openExportModal);
 document.getElementById("exportCloseBtn").addEventListener("click",closeExportModal);
 document.getElementById("exportMask").addEventListener("click",e=>{ if(e.target.id==="exportMask") closeExportModal(); });

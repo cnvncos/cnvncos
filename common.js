@@ -1,4 +1,4 @@
-/* 工具集公共层：账号 / 权限 / 闲置 / 样式
+/* 工具集公共层：账号 / 权限 / 本机锁 / 样式
  * 首页、妆娘工具共用；日历保留自身实现但读写同一套 localStorage 键，登录态天然互通。
  * 数据键前缀：账号态沿用 plan_calendar_*（兼容日历）；各工具数据用各自前缀（mua_*）。
  */
@@ -15,11 +15,10 @@
   const IDLE_TS_KEY = 'plan_calendar_idle_ts_v1';
   const HINT_KEY = 'plan_calendar_hint_v1';
   const PRIVACY_LOCK_KEY = 'plan_calendar_privacy_lock_v1';
-  // 全站偏好设置（三页共用 + 以后新页面直接接入；不属于业务数据，退出/闲置清数据时保留）
+  // 全站偏好设置（三页共用 + 以后新页面直接接入；不属于业务数据，退出登录清数据时保留）
   const SETTINGS_KEY = 'cos_settings_v1';
   // 全站明暗主题：三页共用同一键，切一处另两页继承；兼容首页旧键
   const THEME_KEY = 'cos_theme_v1';
-  const IDLE_LIMIT = 24 * 60 * 60 * 1000;
   const ACC_RE = /^[\u4e00-\u9fa5A-Za-z0-9]{2,20}$/;
   const USER_RE = /^[\u4e00-\u9fa5A-Za-z0-9]{1,20}$/;
 
@@ -192,7 +191,7 @@
   }
   // —— 登录态续期：提前静默续 + 多标签原子互斥 + 广播同步（2026-12-01）——
   // 目标：正常使用时不再看到「登录已过期」；同一浏览器多标签不再互相顶掉 refresh token。
-  // 24 小时闲置清空与隐私锁保持原样，本段只管「仍在正常使用时」的续期与同步。
+  // 隐私锁保持原样，本段只管「仍在正常使用时」的续期与同步。
   const TOKEN_AHEAD_MS = 5 * 60 * 1000;              // 距到期 5 分钟就算该续了（原来只留 1 分钟）
   const AUTH_LOCK_NAME = 'plan_calendar_auth_refresh_v1';
   const AUTH_CHANNEL_NAME = 'plan_calendar_auth_v1';
@@ -215,10 +214,9 @@
     adminModeOn = false; canAdminModeCache = null;
     return true;
   }
-  // 静默退出（广播过来的失效/退出）：各页面原有的 onIdleLock 回调负责 reload，这里不重复弹提示
+  // 静默退出（广播过来的失效/退出）：不重复弹提示
   // lock=false 表示「退出但保留本机数据」：本机留着真实数据，不能上隐私锁，否则下次无法上行
   function quietLogout(lock) {
-    const had = !!acc;
     acc = null;
     adminModeOn = false; canAdminModeCache = null;
     if (lock !== false) lsSet(PRIVACY_LOCK_KEY, '1');
@@ -226,7 +224,6 @@
     // 账号没了，本机锁就成了孤儿：下次打开 PIN 配置对不上会卡在解锁框，一起清掉
     lsDel(LOCK_KEY); hideLock();
     touchIdle(true);
-    if (had && typeof idleCb === 'function') { try { idleCb(); } catch (e) {} }
   }
   async function doRefreshLocked() {
     // 锁内复查：另一个标签可能已经刷新并写回，直接用它的新凭证，不再请求一次
@@ -400,16 +397,13 @@
   // —— 本机锁（可选，默认关闭）：只遮挡，不退出、不清数据、永不过期 ——
   const PIN_KEY = 'plan_calendar_pin_v1';
   const LOCK_KEY = 'plan_calendar_lock_v1';
-  let lastActivity = Date.now(), idleCb = null, hiddenAt = 0;
+  let lastActivity = Date.now(), hiddenAt = 0;
 
   function loadIdleTs() { const n = Number(lsGet(IDLE_TS_KEY, '')); return Number.isFinite(n) && n > 0 ? n : Date.now(); }
   function touchIdle(force) {
     const now = Date.now(); lastActivity = now;
     if (force || now - (touchIdle._p || 0) > 30000) { touchIdle._p = now; lsSet(IDLE_TS_KEY, String(now)); }
   }
-  // 兼容旧调用：本机不再自动退出，onIdleLock 注册后不会触发
-  function onIdleLock(cb) { idleCb = cb; }
-  function idleExpired() { return false; }
   ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach(function (ev) {
     document.addEventListener(ev, function () { touchIdle(); }, { passive: true, capture: true });
   });
@@ -513,7 +507,7 @@
     return !!(saves && saves !== '[]' && saves !== 'null');
   }
 
-  // 清空本机业务数据：日历全部数据键 + 地图撤回栈/缓存；保留登录态、账号记忆、闲置计时、密码提示
+  // 清空本机业务数据：日历全部数据键 + 地图撤回栈/缓存；保留登录态、账号记忆、上次登录 uid、闲置时间戳、密码提示
   function clearLocalDataKeys() {
     try {
       Object.keys(localStorage).forEach(function (k) {
@@ -1300,7 +1294,7 @@
 
   global.Cal = {
     SUPABASE_URL: SUPABASE_URL, SUPABASE_KEY: SUPABASE_KEY, CLOUD_ON: CLOUD_ON,
-    ACC_KEY: ACC_KEY, IDLE_TS_KEY: IDLE_TS_KEY, IDLE_LIMIT: IDLE_LIMIT,
+    ACC_KEY: ACC_KEY, IDLE_TS_KEY: IDLE_TS_KEY,
     ACC_RE: ACC_RE, USER_RE: USER_RE,
     sha256Hex: sha256Hex, accountEmail: accountEmail, api: api, tokenLogin: tokenLogin, friendly: friendly,
     loggedIn: loggedIn, getAcc: function () { return acc; }, saveAccLocal: saveAccLocal, rememberAccount: rememberAccount, fillLastAccount: fillLastAccount, fmtTime: fmtTime,
@@ -1314,7 +1308,7 @@
     devAllowed: devAllowed, devAllowedCached: devAllowedCached,
     ADMIN_MODE_EVENT: ADMIN_MODE_EVENT,
     getToolEnabled: getToolEnabled, listToolEnabled: listToolEnabled, toolOpen: toolOpen,
-    touchIdle: touchIdle, idleExpired: idleExpired, onIdleLock: onIdleLock,
+    touchIdle: touchIdle,
     privacyLockOn: privacyLockOn, privacyLockOff: privacyLockOff,
     LAST_UID_KEY: LAST_UID_KEY,
     hasLocalCalendarData: hasLocalCalendarData, clearLocalDataKeys: clearLocalDataKeys,

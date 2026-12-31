@@ -7321,7 +7321,7 @@ const HINT_KEY="plan_calendar_hint_v1";
 const FORCE_PUSH_KEY="plan_calendar_force_push_v1"; // 导入备份后置位：刷新时直接上传本地，避免被旧云端覆盖
 function forcePushPending(){ try{ return localStorage.getItem(FORCE_PUSH_KEY)==="1"; }catch(e){ return false; } }
 function clearForcePush(){ try{ localStorage.removeItem(FORCE_PUSH_KEY); }catch(e){} }
-// —— 退出清本地：仅保留账号名、上次导出时间、锁定标记、闲置计时，其余全清 ——
+// —— 退出清本地：仅保留账号名、上次导出时间、锁定标记、闲置时间戳，其余全清 ——
 const LAST_ACC_KEY="plan_calendar_last_account_v1";       // 上次登录的账号名（只为登录框自动填）
 const LAST_EXPORT_KEY="plan_calendar_last_export_v1";      // 上次导出时间（纯数字，不含计划内容）
 const PRIVACY_LOCK_KEY="plan_calendar_privacy_lock_v1";    // 清空后禁止上行：拉到云端数据前绝不把空本地传上去
@@ -7532,8 +7532,8 @@ async function ensureToken(){
   })();
   try{ await tokenRefreshing; } finally{ tokenRefreshing=null; }
 }
-// —— 清空本机数据（退出登录 / 闲置超时共用）——
-// 清的是「数据 + 登录态」，只保留账号名、上次导出时间、闲置计时、一次性迁移标记。
+// —— 清空本机数据（退出登录时调用）——
+// 清的是「数据 + 登录态」，只保留账号名、上次导出时间、锁定标记、闲置时间戳、一次性迁移标记。
 // 关键：先上锁禁止上行，再清内存与本地存储，避免空数据被同步覆盖云端。
 function clearLocalData(){
   sharePanel.close();
@@ -8740,9 +8740,6 @@ document.getElementById("cfCancel").addEventListener("click",()=>{ closeConflict
 document.getElementById("cfCloseBtn").addEventListener("click",()=>{ closeConflict(); setSyncInfo(); updateSyncWarn(); });
 document.getElementById("conflictMask").addEventListener("click",e=>{ if(e.target.id==="conflictMask"){ closeConflict(); setSyncInfo(); updateSyncWarn(); } });
 document.getElementById("syncWarnBtn").addEventListener("click",()=>{ if(conflictInfo) openConflict(conflictInfo.cloudAt,conflictInfo.localAt,conflictInfo.row); });
-
-// —— 闲置 24 小时自动锁定 ——
-// —— 本机不再自动退出/自动清空；隐私保护改由公共层的「本机锁」负责 ——
 
 // —— 启动 ——
 updateAccBtn();

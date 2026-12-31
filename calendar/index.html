@@ -53,8 +53,6 @@ h1{font-size:30px;margin:0;letter-spacing:2px;color:#4a2c3a}
 .rangectl select{font-size:13px;padding:5px 6px;border:1px solid var(--accent-line);border-radius:9px;background:var(--card-bg);color:var(--text-main);outline:none}
 .rangectl select:focus{border-color:var(--accent)}
 .rangectl .tbtn{font-size:13px;padding:5px 12px}
-/* 桌面端：显示范围与尺寸控制分成两组，中间一道竖线分隔 */
-.range-group-sep{width:1px;height:20px;background:var(--accent-line);margin:0 6px;flex:0 0 auto}
 /* 显示范围起止分组：桌面保持一行（display:contents），手机版拆成两行 */
 .rl-tag{display:none}
 .rl-wrap{display:contents}
@@ -100,7 +98,6 @@ html.dark .pband.starred:hover,html.dark .done-band.starred:hover{background:#3d
 html.dark .side-note{color:#94a3b8}
 .sideops .tbtn.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-deep);font-weight:600}
 .head-right{display:flex;align-items:center;gap:6px}
-.sizereset-btn{font-size:11px;padding:2px 6px}
 .widthdrag{width:20px;height:20px;border:1px solid #d5dbe5;background:#fff;border-radius:5px;font-size:12px;line-height:1;cursor:ew-resize;color:#475569;padding:0;flex:0 0 auto}
 .widthdrag:hover{background:var(--accent-faint);border-color:var(--accent);color:var(--accent-deep)}
 .heightdrag{cursor:ns-resize}
@@ -112,7 +109,6 @@ html.dark .widthdrag{background:#2a3143;border-color:#3a4459;color:#cfe0ff}
 .ev-mode.active{background:var(--accent-faint);border-color:var(--accent);color:var(--accent-deep);font-weight:600}
 html.dark .ev-mode{background:#2a3143;color:#dbe3f0;border-color:#3a4459}
 html.dark .ev-mode.active{background:#2c3d63;border-color:#5b8bf7;color:#cfe0ff}
-.sizereset .tbtn{font-size:12px;padding:3px 10px}
 .autosave-toggle{font-size:13px;color:#475569;display:inline-flex;align-items:center;gap:4px;cursor:pointer;user-select:none;white-space:nowrap}
 .autosave-toggle input{width:15px;height:15px;cursor:pointer;accent-color:var(--accent-dark)}
 .autosave-int{font-size:13px;color:#475569;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
@@ -151,26 +147,35 @@ html.dark .import-report .ir-head{color:#5DCAA5}
 html.dark .import-report .ir-head.skip{color:#F09595}
 .modal-actions[hidden]{display:none}
 /* ===== 自定义界面模式（2026-12-31）===== */
-.custom-bar{position:sticky;top:0;z-index:96;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 12px;background:var(--card-bg);border-bottom:1px solid var(--accent-line);box-shadow:0 4px 14px rgba(15,23,42,.08);font-size:13px;color:#334155}
+.custom-bar{position:sticky;top:0;z-index:96;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;background:var(--card-bg);border-bottom:1px solid var(--accent-line);box-shadow:0 4px 14px rgba(15,23,42,.08);font-size:13px;color:#334155}
 .custom-bar[hidden]{display:none}
 .custom-bar .cb-title{font-weight:700;font-size:14px;color:#1e293b;white-space:nowrap}
 .custom-bar .cb-tip{font-size:12px;color:#94a3b8;white-space:nowrap}
-.custom-bar .cb-font{display:inline-flex;align-items:center;gap:6px;flex:1 1 260px;min-width:200px}
+.custom-bar .cb-font{display:inline-flex;align-items:center;gap:6px;flex:0 1 300px;min-width:200px}
 .custom-bar .cb-font input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 .custom-bar .cb-font-val{font-weight:600;min-width:44px;text-align:center;white-space:nowrap}
 .custom-bar .cb-font-px{font-size:12px;color:#94a3b8;white-space:nowrap}
+.custom-bar .cb-group{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.custom-bar .tbtn{font-size:12px;padding:4px 8px}
+.custom-bar .tbtn.iconbtn{height:28px;padding:0 8px;font-size:12px;gap:4px}
+.custom-bar .tbtn.iconbtn svg{width:14px;height:14px}
+.custom-bar .tbtn.iconbtn .ib{width:13px;height:13px;margin-right:3px}
+.custom-bar .widthdrag{width:26px;height:26px;font-size:13px;padding:0}
 html.dark .custom-bar{color:#cbd5e1}
 html.dark .custom-bar .cb-title{color:#e2e8f0}
-/* 布局控件收进自定义界面：普通模式隐藏，自定义界面模式显示 */
-body:not(.customizing) #calWidthDrag,body:not(.customizing) #calHeightDrag,body:not(.customizing) #calSizeReset,
-body:not(.customizing) #widthDrag,body:not(.customizing) #heightDrag,body:not(.customizing) #sizeResetBtn{display:none!important}
-body.customizing #calWidthDrag,body.customizing #calHeightDrag,body.customizing #calSizeReset,
-body.customizing #widthDrag,body.customizing #heightDrag{display:inline-flex!important;align-items:center;justify-content:center}
-body.customizing.mobile #calSizeReset{display:inline-flex!important;align-items:center;justify-content:center}
-body.customizing.mobile #toggleCalBtn,body.customizing.mobile #toggleSideBtn{display:inline-flex!important}
-body.customizing.mobile #calWidthDrag,body.customizing.mobile #calHeightDrag,body.customizing.mobile #widthDrag,body.customizing.mobile #heightDrag,body.customizing.mobile #sizeResetBtn,body.customizing.mobile #calCol1Btn,body.customizing.mobile #calCol2Btn{display:none!important}
+/* 布局按钮/拖柄全部移入浮条：普通模式浮条隐藏即不可见；手机端只保留有效项（隐藏日历/清单、切换布局、恢复默认布局） */
+body.mobile #customBar #toggleCalBtn,body.mobile #customBar #toggleSideBtn{display:inline-flex!important}
+body.mobile .custom-bar .widthdrag{display:none!important}
+body.mobile .custom-bar .cb-sizes{display:none}
+body.mobile .custom-bar .cb-tip{display:none}
 body.customizing.mobile .sidefloat{display:none!important}
 body.customizing .main,body.customizing .sidebar{outline:1.5px dashed var(--accent);outline-offset:2px}
+/* 桌面：工具栏合并为一行（显示范围与按钮并排，放不下自动换行）；手机保持两行 */
+.toolbar-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 8px;margin:10px 0 12px}
+.toolbar-row > .toolbar{margin:0}
+@media(min-width:1040px){.toolbar-row > .toolbar{gap:8px}.toolbar-row .tbtn{padding:6px 12px}}
+body.mobile .toolbar-row{display:block;margin:6px 0 8px}
+body.mobile .toolbar-row > .toolbar{margin:6px 0 8px}
 /* 桌面：清单在右（默认在左，与原有顺序一致） */
 @media(min-width:1040px){body.sideRight .layout{flex-direction:row-reverse}}
 /* 手机：清单抽屉改从左侧滑出 */
@@ -509,7 +514,6 @@ body.cal1 .layout{justify-content:center}
 .months[data-cols="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
 .calcolbtn.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-deep);font-weight:600}
 /* 「应用」与右侧一列/两列等按钮之间留出约一个按钮宽的间距 */
-#calCol1Btn{margin-left:72px}
 .col{display:flex;flex-direction:column;gap:14px}
 .card{background:var(--card-bg);border:2px solid #f0c4d4;border-radius:10px;padding:11px 13px 10px;box-shadow:0 1px 6px rgba(194,24,91,.06)}
 /* 日期格高度可调：设置后每个日期格按设定高度显示 */
@@ -766,7 +770,7 @@ body.mobile .header .htext{flex:1 1 auto;min-width:0}
 /* 手机版默认显示日历，隐藏相关按钮一并移除 */
 body.mobile #toggleCalBtn,body.mobile #toggleSideBtn,
 body.mobile #calCol1Btn,body.mobile #calCol2Btn,
-body.mobile #calWidthDrag,body.mobile #calHeightDrag,body.mobile #calSizeReset{display:none!important}
+body.mobile #calWidthDrag,body.mobile #calHeightDrag{display:none!important}
 /* 手机版取消自动定位（清单与日历同屏不需要跳转） */
 body.mobile .autojumprow .autojump{display:none!important}
 body.mobile .sidestick{position:static;top:auto;margin:0 0 6px}
@@ -781,7 +785,6 @@ body.mobile .toolbar.actions > .save-wrap .tbtn{width:100%}
 body.mobile .toolbar.actions .autosave-group{flex:0 0 100%;order:1}
 body.mobile .toolbar.actions .autosave-last{display:none}
 body.mobile .toolbar.actions #resetBtn{flex:1 1 100%;max-width:100%;color:#b91c1c;background:#fff5f5;border-color:#fecaca}
-body.mobile .toolbar.actions #mobileBtn{flex:0 1 auto;margin:0 auto;min-height:34px;padding:6px 14px;font-size:12px;color:#64748b;background:#f8fafc;border-color:#e2e8f0}
 body.mobile .modal-mask{align-items:flex-start;padding:10px 0;overflow-y:auto}
 body.mobile .modal{width:94vw;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
 /* 存档弹窗：名称信息整行，操作按钮单独一行等宽，避免名称被挤成竖排 */
@@ -815,7 +818,7 @@ body.mobile h1{font-size:28px;letter-spacing:1px}
 body.mobile .sub{font-size:13px;margin-top:2px}
 /* 显示范围两行：同一套网格列，起始/结束严格上下对齐 */
 body.mobile .rangectl{display:grid;grid-template-columns:26px 74px 14px 56px 14px 64px;gap:8px 4px;justify-content:center;align-items:center;font-size:12px}
-body.mobile .range-label,body.mobile .rl-sep,body.mobile .range-group-sep{display:none}
+body.mobile .range-label,body.mobile .rl-sep{display:none}
 body.mobile .rl-wrap{display:contents}
 body.mobile .rl-tag{display:inline;font-size:12px;color:#64748b;text-align:right;white-space:nowrap}
 body.mobile .rl-pad{display:block}
@@ -824,8 +827,6 @@ body.mobile .rangectl select{font-size:13px;padding:5px 2px;width:100%;text-alig
 body.mobile #rangeBtn{grid-column:1/-1;justify-self:center;width:96px;min-height:34px;padding:6px 12px}
 body.mobile .rangeerr{grid-column:1/-1;justify-self:center;text-align:center;min-width:0}
 body.mobile .rangeerr:empty{display:none}
-/* 手机版不再提供尺寸重置（日历与清单都不需要） */
-body.mobile #sizeResetBtn{display:none!important}
 /* 帮助与时段说明浮层：手机版固定在视口内，避免绝对定位跑到页面底部 */
 body.mobile .sidehint,body.mobile .sidefmt{position:fixed;left:10px;right:10px;top:88px;max-height:70vh;overflow:auto;border-radius:10px;z-index:120}
 /* 日期格压缩：活动名最多两行显示，尽量看全；两列紧凑模式仍单行不横向溢出 */
@@ -950,15 +951,32 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
 <div class="mobileMask" id="mobileMask"><button class="drawerArrow" id="drawerArrow" type="button" aria-label="收起清单">‹</button></div>
 <div class="custom-bar" id="customBar" hidden>
   <span class="cb-title">自定义界面</span>
-  <span class="cb-tip">拖动虚线边框调整尺寸，实时预览</span>
+  <span class="cb-tip">用浮条里的 ↔ ↕ 调尺寸，实时预览</span>
   <label class="cb-font">活动字号
     <input type="range" id="cuFontRange" min="-10" max="10" step="1" value="0" aria-label="活动字号偏移">
     <span class="cb-font-val" id="cuFontVal">标准</span>
     <span class="cb-font-px" id="cuFontPx"></span>
   </label>
-  <button class="tbtn" id="cuPosBtn" type="button" title="切换清单位置">清单在左</button>
-  <button class="tbtn" id="cuResetBtn" type="button" title="恢复默认宽度、高度、字号、位置、列数与显示">恢复默认布局</button>
-  <button class="tbtn qa-ok" id="cuDoneBtn" type="button">完成</button>
+  <span class="cb-group">
+    <button class="tbtn" id="cuPosBtn" type="button" title="切换清单位置">清单在左</button>
+    <button class="tbtn calcolbtn" id="calCol1Btn" type="button" title="日历一列显示">一列显示</button>
+    <button class="tbtn calcolbtn" id="calCol2Btn" type="button" title="日历两列显示">两列显示</button>
+    <button class="tbtn iconbtn viewtgl" id="toggleCalBtn" title="隐藏日历" aria-pressed="false" aria-label="隐藏或显示日历"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span class="iconbtn-label" id="calBtnLabel">隐藏日历</span></button>
+    <button class="tbtn iconbtn viewtgl" id="toggleSideBtn" title="隐藏清单" aria-pressed="false" aria-label="隐藏或显示画饼清单"><svg viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h11"/></svg><span class="iconbtn-label" id="sideBtnLabel">隐藏清单</span></button>
+  </span>
+  <span class="cb-group cb-sizes">
+    <span class="cb-tip">日历</span>
+    <button class="widthdrag" id="calWidthDrag" title="按住左右拖动，调节日历宽度">↔</button>
+    <button class="widthdrag heightdrag" id="calHeightDrag" title="点击切换高度（自动/600/900/1200）；按住上下拖动可微调">↕</button>
+    <span class="cb-tip">清单</span>
+    <button class="widthdrag" id="widthDrag" title="按住左右拖动，调节清单宽度">↔</button>
+    <button class="widthdrag heightdrag" id="heightDrag" title="按住上下拖动，调节清单高度">↕</button>
+  </span>
+  <span class="cb-group">
+    <button class="tbtn iconbtn" id="mobileBtn" type="button" title="在电脑版与手机版布局之间切换（手机版：日历在上、清单在下）"><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg><span id="mobileBtnLabel">切换布局</span></button>
+    <button class="tbtn" id="cuResetBtn" type="button" title="恢复默认宽度、高度、字号、位置、列数与显示">恢复默认布局</button>
+    <button class="tbtn qa-ok" id="cuDoneBtn" type="button">完成</button>
+  </span>
 </div>
 <div class="wrap">
   <div class="header">
@@ -977,6 +995,7 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
     <span class="guestBar-text">存在未解决的数据差异，自动同步已暂停。</span>
     <button class="tbtn" id="syncWarnBtn" type="button">去处理</button>
   </div>
+  <div class="toolbar-row">
   <div class="toolbar">
     <div class="rangectl">
       <span class="range-label">显示范围：</span>
@@ -992,18 +1011,10 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
         <span class="rl-pad"></span>
       </span>
       <button class="tbtn" id="rangeBtn">应用</button>
-      <span class="range-group-sep" aria-hidden="true"></span>
-      <button class="tbtn calcolbtn" id="calCol1Btn" type="button" hidden title="日历一列显示">一列显示</button>
-      <button class="tbtn calcolbtn" id="calCol2Btn" type="button" hidden title="日历两列显示">两列显示</button>
-      <button class="widthdrag" id="calWidthDrag" title="按住左右拖动，调节日历宽度">↔</button>
-      <button class="widthdrag heightdrag" id="calHeightDrag" title="点击切换高度（自动/600/900/1200）；按住上下拖动可微调">↕</button>
-      <button class="tbtn sizereset-btn" id="calSizeReset" title="恢复默认宽度、高度、字号、位置、列数与显示">恢复默认布局</button>
       <span class="rangeerr" id="rangeErr"></span>
     </div>
   </div>
   <div class="toolbar actions">
-    <button class="tbtn iconbtn viewtgl" id="toggleCalBtn" title="隐藏日历" aria-pressed="false" aria-label="隐藏或显示日历" hidden><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span class="iconbtn-label" id="calBtnLabel">隐藏日历</span></button>
-    <button class="tbtn iconbtn viewtgl" id="toggleSideBtn" title="隐藏清单" aria-pressed="false" aria-label="隐藏或显示画饼清单" hidden><svg viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h11"/></svg><span class="iconbtn-label" id="sideBtnLabel">隐藏清单</span></button>
     <button class="tbtn" id="themeBtn" title="自定义页面颜色与夜间模式">外观</button>
     <span class="save-wrap"><button class="tbtn" id="saveBtn">存档</button><span class="save-toast" id="saveToast" hidden>✓ 保存成功</span><span class="save-toast" id="loadToast" hidden>✓ 已载入该存档</span></span>
     <button class="tbtn" id="pwaAddBtn" type="button" hidden title="把 cos日历 加到手机主屏">📲 主屏</button>
@@ -1015,14 +1026,14 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
     <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
     <input type="file" id="importIcsFile" accept=".ics,text/calendar" hidden>
     <button class="tbtn" id="resetBtn" hidden>清空所有计划</button>
-    <button class="tbtn" id="mobileBtn" title="在电脑版与手机版布局之间切换（手机版：日历在上、清单在下）" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg><span id="mobileBtnLabel">切换布局</span></button>
     <button class="tbtn" id="customUiBtn" type="button" hidden>自定义界面…</button>
     <button class="tbtn" id="moreBtn" type="button" title="更多设置" aria-label="更多设置" hidden><svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>更多设置</button>
+  </div>
   </div>
   <div class="layout">
     <aside class="sidebar" id="sidePanel">
       <div class="sidestick">
-        <div class="sidehead"><span class="head-left"><span class="sidetitle">画饼清单</span><button class="helpicon" id="helpBtn" title="查看使用说明">?</button></span><span class="head-right"><button class="drawerClose" id="drawerClose" type="button" title="收起清单">收起 ›</button><button class="widthdrag" id="widthDrag" title="按住左右拖动，调节清单宽度">↔</button><button class="widthdrag heightdrag" id="heightDrag" title="按住上下拖动，调节清单高度">↕</button><button class="tbtn sizereset-btn" id="sizeResetBtn" title="恢复侧栏默认宽度和高度">恢复默认尺寸</button></span></div>
+        <div class="sidehead"><span class="head-left"><span class="sidetitle">画饼清单</span><button class="helpicon" id="helpBtn" title="查看使用说明">?</button></span><span class="head-right"><button class="drawerClose" id="drawerClose" type="button" title="收起清单">收起 ›</button></span></div>
         <div class="sidehint" id="sideHint" hidden><div class="hint-sec"><b>时段</b><br>「起始」不设 = 灰色待定，只在清单；只选到月 = 整个月；年月日都选 = 精确到那一天。「结束」不设 = 与起始相同（单月或单日）；选了则从起始到结束。</div><div class="hint-sec"><b>添加活动</b><br>左侧填名称和时段，点「添加待定计划（画饼+1）」；也可以点日历格子的空白处直接添加，能设连续天数和颜色。</div><div class="hint-sec"><b>拖动</b><br>↕ 上下拖动调整顺序；拖到日期格子 = 定为该天的活动；把日历上的活动拖回清单 = 转回待定。</div><div class="hint-sec"><b>颜色</b><br>灰 = 只在清单；紫 = 显示在指定月份顶部；日历上的活动可以自己选颜色。</div><div class="hint-sec"><b>条目按钮</b><br>星号按钮标星/取消标星；✎ 修改名称或时段；× 删除这一条。</div><div class="hint-sec"><b>排序与筛选</b><br>⇅ 可按时间或星标优先排序（标星的排最上方）；按时间、状态、活动种类和关键词共同筛选清单。状态可选待定、已定、未结束、已结束、标星。「满足任一」选中一项就匹配，「同时满足」要求全部符合。待定也算未结束。选中状态后不列内置节日，月历照常显示。活动种类选中两项后也可单独切换匹配方式。「未分类」只显示没有种类的计划。选中多个种类后可指定主种类，手动设置的颜色优先。</div><div class="hint-sec"><b>日历其他</b><br>点日期数字可以高亮这一天，再点取消；日期旁的淡色小字是节日；删错了点「撤回上一步」。</div><div class="hint-sec"><b>显示范围与面板</b><br>顶部选起始月到结束月，最多 12 个月；拖面板右边缘调宽度、底边缘调高度。</div><div class="hint-sec"><b>保存</b><br>每次改动都会自动保存；点「存档」可以手动存一份，最多 20 份。</div></div>
       </div>
       <div class="sideform" data-pendpanel="1">
@@ -2148,7 +2159,6 @@ function openCustomUi(){
   customHistBefore=histEntry();
   document.body.classList.add("customizing");
   const bar=document.getElementById("customBar"); if(bar) bar.hidden=false;
-  ["mobileBtn","calCol1Btn","calCol2Btn","toggleCalBtn","toggleSideBtn"].forEach(id=>{ const b=document.getElementById(id); if(b) b.hidden=false; });
   syncCustomUiUI();
   applyUi();
 }
@@ -2157,7 +2167,6 @@ function closeCustomUi(){
   inCustomUi=false;
   document.body.classList.remove("customizing");
   const bar=document.getElementById("customBar"); if(bar) bar.hidden=true;
-  ["mobileBtn","calCol1Btn","calCol2Btn","toggleCalBtn","toggleSideBtn"].forEach(id=>{ const b=document.getElementById(id); if(b) b.hidden=true; });
   if(customHistBefore){
     pushHistIfChanged({st:snapshot(), ui:customHistBefore.ui});
     customHistBefore=null;
@@ -2235,7 +2244,6 @@ document.addEventListener("mouseup",()=>{
   rz=null; sidePanel.classList.remove("resizing"); saveUi();
   if(!inCustomUi) pushHistIfChanged(dragHistBefore); dragHistBefore=null;
 });
-document.getElementById("sizeResetBtn").addEventListener("click",()=>{ if(!inCustomUi) pushHistory(); ui.w=360; ui.h=null; saveUi(); applyUi(); });
 let wd=null;
 const wdBtn=document.getElementById("widthDrag");
 if(wdBtn){
@@ -2395,8 +2403,6 @@ function cycleCalH(){
   const b=document.getElementById("calHeightDrag");
   if(b) b.title="当前日期格高度："+(ui.calH?ui.calH+"px":"默认 48px")+"；点击切换预设，按住上下拖动可微调";
 }
-const calResetBtn=document.getElementById("calSizeReset");
-if(calResetBtn) calResetBtn.addEventListener("click",resetCustomLayout);
 window.addEventListener("resize",applyUi);
 // 隐藏/显示日历与清单
 function syncViewToggles(){
@@ -2413,8 +2419,8 @@ function syncViewToggles(){
   sb.setAttribute("aria-label",sb.title);
   sb.setAttribute("aria-pressed",side?"true":"false");
   const sl=document.getElementById("sideBtnLabel"); if(sl) sl.textContent=sb.title;
-  cb.style.display=side?"none":"";
-  sb.style.display=cal?"none":"";
+  cb.style.setProperty("display",side?"none":"","important");
+  sb.style.setProperty("display",cal?"none":"","important");
   applyHiddenSideWidth();
 }
 document.getElementById("toggleCalBtn").addEventListener("click",()=>{ if(!inCustomUi) pushHistory(); ui.hideCal=!ui.hideCal; saveUi(); syncViewToggles(); });
@@ -5187,6 +5193,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&!kindBatchMask.hidden){ closeKindBatch(); return; }
   if(e.key==="Escape"&&!pfBox.hidden){ e.stopPropagation(); closePendPick(); return; }
+  if(e.key==="Escape"&&!qaBox.hidden){ closeQuickAdd(); return; }
   if(e.key==="Escape"&&!document.getElementById("importMask").hidden){ closeImportModal(); return; }
   if(e.key==="Escape"&&!document.getElementById("copyMask").hidden){ closeCopyModal(); return; }
   if(e.key==="Escape"&&!document.getElementById("shareMask").hidden){ sharePanel.close(); return; }

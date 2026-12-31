@@ -304,25 +304,9 @@
     // 加载画面：只给 App 内（存本机、与账号无关，网页端没有意义），v1.13
     if (isInApp()) items.push({ id: '__loading__', label: '自定义加载画面' });
     if (APP.kind === 'cal') {
-      var mb = $('mobileBtn');
-      if (mb) items.push({ id: 'mobileBtn', label: mb.textContent || '切换布局' });
-
-      var inMobile = document.body.classList.contains('mobile');
-      if (!inMobile) {
-        // 一列 / 二列：只显示「能切过去的那个」
-        var b1 = $('calCol1Btn'), b2 = $('calCol2Btn');
-        if (b1 && b2) {
-          var cur2 = b2.classList.contains('on');
-          items.push({ id: cur2 ? 'calCol1Btn' : 'calCol2Btn', label: cur2 ? '一列显示' : '两列显示' });
-        }
-        // 隐藏日历 / 隐藏清单：沿用原互斥（syncViewToggles 把当前不可用的那个 display:none）
-        var cb = $('toggleCalBtn'), sb = $('toggleSideBtn');
-        if (cb && cb.style.display !== 'none') items.push({ id: 'toggleCalBtn', label: (cb.title || '隐藏日历') });
-        if (sb && sb.style.display !== 'none') items.push({ id: 'toggleSideBtn', label: (sb.title || '隐藏清单') });
-      }
-      // 活动字号：隐藏按钮由日历页提供，文案现读（含当前偏移）
-      var cf = $('chipFontBtn');
-      if (cf) items.push({ id: 'chipFontBtn', label: cf.textContent || '活动字号' });
+      // 自定义界面：布局/位置/字号统一入口（按钮由日历页提供，点击进入页面内编辑模式）
+      var cu = $('customUiBtn');
+      if (cu) items.push({ id: 'customUiBtn', label: cu.textContent || '自定义界面' });
       items.push({ sep: true });
       if ($('exportBtn')) items.push({ id: 'exportBtn', label: '导出' });
       if ($('importBtn')) items.push({ id: 'importBtn', label: '导入' });

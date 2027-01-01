@@ -10,15 +10,34 @@
   const CLOUD_ON = !!SUPABASE_URL && !!SUPABASE_KEY;
 
   // —— 账号态键（与日历完全一致，保证一处登录处处登录）——
-  const ACC_KEY = 'plan_calendar_account_v1';
-  const LAST_ACC_KEY = 'plan_calendar_last_account_v1';
-  const IDLE_TS_KEY = 'plan_calendar_idle_ts_v1';
-  const HINT_KEY = 'plan_calendar_hint_v1';
-  const PRIVACY_LOCK_KEY = 'plan_calendar_privacy_lock_v1';
+  // 官网试用版只允许使用独立的本机游客空间，不接入正式账号、跨页登录或云端写入。
+  const trial=!!document.querySelector('meta[name="cos-plan-trial"]');
+  const trialPrefix=trial?'cos-plan/trial-v1/':'';
+  const ACC_KEY = trialPrefix+'plan_calendar_account_v1';
+  const LAST_ACC_KEY = trialPrefix+'plan_calendar_last_account_v1';
+  const IDLE_TS_KEY = trialPrefix+'plan_calendar_idle_ts_v1';
+  const HINT_KEY = trialPrefix+'plan_calendar_hint_v1';
+  const preview=trial||['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&!!document.querySelector('meta[name="cos-preview"]');
+  function activeOwner(){
+    if(trial)return '';
+    const a=JSON.parse(localStorage.getItem(ACC_KEY)||'null');
+    return a?.access&&a?.uid?a.uid:'';
+  }
+  const spaceOwner=preview?activeOwner():'';
+  const prefix=trial?trialPrefix:preview?'cos-plan/'+(spaceOwner?'account/'+encodeURIComponent(spaceOwner):'guest')+'/':'';
+  global.CalSpace=Object.freeze({preview,trial,prefix,owner:spaceOwner});
+  if(preview){
+    window.addEventListener('storage',e=>{
+      if((e.key===ACC_KEY||e.key===null)&&activeOwner()!==spaceOwner){
+        document.documentElement.hidden=true;location.reload();
+      }
+    });
+  }
+  const PRIVACY_LOCK_KEY = prefix+'plan_calendar_privacy_lock_v1';
   // 全站偏好设置（三页共用 + 以后新页面直接接入；不属于业务数据，退出登录清数据时保留）
-  const SETTINGS_KEY = 'cos_settings_v1';
+  const SETTINGS_KEY = trialPrefix+'cos_settings_v1';
   // 全站明暗主题：三页共用同一键，切一处另两页继承；兼容首页旧键
-  const THEME_KEY = 'cos_theme_v1';
+  const THEME_KEY = trialPrefix+'cos_theme_v1';
   const ACC_RE = /^[\u4e00-\u9fa5A-Za-z0-9]{2,20}$/;
   const USER_RE = /^[\u4e00-\u9fa5A-Za-z0-9]{1,20}$/;
 
@@ -38,7 +57,7 @@
   function getTheme() {
     const v = lsGet(THEME_KEY, '');
     if (v === 'dark' || v === 'light') return v;
-    const old = lsGet('tool_hub_theme_v1', '');
+    const old = lsGet(trialPrefix+'tool_hub_theme_v1', '');
     if (old === 'dark' || old === 'light') return old;
     return 'light';
   }
@@ -51,19 +70,19 @@
   function setTheme(mode) {
     const v = mode === 'dark' ? 'dark' : 'light';
     lsSet(THEME_KEY, v);
-    lsSet('tool_hub_theme_v1', v); // 兼容仍读旧键的历史页面
+    lsSet(trialPrefix+'tool_hub_theme_v1', v); // 兼容仍读旧键的历史页面
     applyThemeAttrs(v);
     return v;
   }
   applyThemeAttrs(getTheme());
   try {
     window.addEventListener('storage', function (e) {
-      if (e.key === THEME_KEY || e.key === 'tool_hub_theme_v1') applyThemeAttrs(getTheme());
+      if (e.key === THEME_KEY || e.key === trialPrefix+'tool_hub_theme_v1') applyThemeAttrs(getTheme());
     });
   } catch (e) {}
 
   let acc = null;
-  try { acc = JSON.parse(lsGet(ACC_KEY, 'null')) || null; } catch (e) { acc = null; }
+  try { acc = trial?null:JSON.parse(lsGet(ACC_KEY, 'null')) || null; } catch (e) { acc = null; }
 
   // —— SHA-256（账号→伪邮箱）——
   const SHA_K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
@@ -113,6 +132,7 @@
     acc.exp = l.exp || acc.exp;
   }
   async function api(path, opt) {
+    if(trial)throw Error('试用版不连接正式账号');
     opt = opt || {};
     adoptFromStore();
     const ctl = new AbortController();
@@ -197,7 +217,7 @@
   const AUTH_CHANNEL_NAME = 'plan_calendar_auth_v1';
   let tokenRefreshing = null;
   let authCh = null;
-  try { authCh = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(AUTH_CHANNEL_NAME) : null; } catch (e) { authCh = null; }
+  try { authCh = (!trial&&typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(AUTH_CHANNEL_NAME) : null; } catch (e) { authCh = null; }
 
   // 管理员模式：默认关，只存内存，刷新页面即失效。按钮能否出现由后端 can_admin_mode 判定。
   let adminModeOn = false, canAdminModeCache = null;
@@ -395,8 +415,8 @@
   async function getToolEnabled(toolId) { return await toolOpen(toolId); }
 
   // —— 本机锁（可选，默认关闭）：只遮挡，不退出、不清数据、永不过期 ——
-  const PIN_KEY = 'plan_calendar_pin_v1';
-  const LOCK_KEY = 'plan_calendar_lock_v1';
+  const PIN_KEY = trialPrefix+'plan_calendar_pin_v1';
+  const LOCK_KEY = trialPrefix+'plan_calendar_lock_v1';
   let lastActivity = Date.now(), hiddenAt = 0;
 
   function loadIdleTs() { const n = Number(lsGet(IDLE_TS_KEY, '')); return Number.isFinite(n) && n > 0 ? n : Date.now(); }
@@ -480,7 +500,7 @@
   }
   if (authCh) { try { authCh.onmessage = handleAuthMessage; } catch (e) {} }
   window.addEventListener('storage', function (e) {
-    if (e.key !== ACC_KEY) return;
+    if (trial || e.key !== ACC_KEY) return;
     if (e.newValue === null) { if (acc) quietLogout(); return; }
     let next = null; try { next = JSON.parse(e.newValue); } catch (err) { return; }
     if (next && next.access && (!acc || next.refresh !== acc.refresh || next.exp !== acc.exp)) adoptSharedAcc(next);
@@ -496,19 +516,24 @@
   function privacyLockOff() { lsDel(PRIVACY_LOCK_KEY); }
 
   // ================= 公共账号面板（首页 / 标记地图 / 日历共用） =================
-  const LAST_UID_KEY = 'plan_calendar_last_uid_v1';
+  const LAST_UID_KEY = trialPrefix+'plan_calendar_last_uid_v1';
   const CAL_KEEP_KEYS = [ACC_KEY, LAST_ACC_KEY, IDLE_TS_KEY, HINT_KEY, LAST_UID_KEY];
 
   // 本机是否存有日历业务数据（用于换账号提示、退出时是否提示清空）
   function hasLocalCalendarData() {
-    const raw = lsGet('plan_calendar_v13', '');
+    const raw = lsGet(prefix+'plan_calendar_v13', '');
     if (raw && raw !== 'null' && raw !== '{}') return true;
-    const saves = lsGet('plan_calendar_saves_v1', '');
+    const saves = lsGet(prefix+'plan_calendar_saves_v1', '');
     return !!(saves && saves !== '[]' && saves !== 'null');
   }
 
   // 清空本机业务数据：日历全部数据键 + 地图撤回栈/缓存；保留登录态、账号记忆、上次登录 uid、闲置时间戳、密码提示
   function clearLocalDataKeys() {
+    if(preview){
+      if(!spaceOwner||activeOwner()!==spaceOwner||localStorage.getItem(prefix+'plan_calendar_pending_v1')||localStorage.getItem(prefix+'cos_calendar_recovery_v1'))throw Error('仍有待同步内容，请先同步或选择保留数据退出。');
+      for(const k of Object.keys(localStorage))if(k.startsWith(prefix+'plan_calendar_'))localStorage.removeItem(k);
+      return;
+    }
     try {
       Object.keys(localStorage).forEach(function (k) {
         if (k.indexOf('plan_calendar_') === 0 && CAL_KEEP_KEYS.indexOf(k) < 0) { localStorage.removeItem(k); return; }
@@ -519,6 +544,10 @@
 
   // 换账号检测：上次在本机登录的是另一个账号且本机有数据时，提示清空（默认清空）
   function guardAccountSwitch(uid, clearFn) {
+    if(preview){
+      if(uid&&spaceOwner!==uid){location.reload();return 'switched'}
+      return 'none';
+    }
     const last = lsGet(LAST_UID_KEY, '');
     if (!last || !uid || last === uid) { if (uid) lsSet(LAST_UID_KEY, uid); return 'none'; }
     const lastAcc = lsGet(LAST_ACC_KEY, '');
@@ -608,9 +637,10 @@
     authBroadcast('logout_keep');
   }
   async function logoutClearData() {
+    if(preview)clearLocalDataKeys();
     const had = loggedIn();
     if (had) { const tk = acc.access; api('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () {}); }
-    clearLocalDataKeys();
+    if(!preview)clearLocalDataKeys();
     acc = null;
     lsSet(PRIVACY_LOCK_KEY, '1');
     lsDel(ACC_KEY);
@@ -944,8 +974,8 @@
       finishPanelLogout('keep');
     };
     pa$('paLogoutClear').onclick = async function () {
-      await logoutClearData();
-      finishPanelLogout('clear');
+      try{await logoutClearData();finishPanelLogout('clear')}
+      catch(e){paMsg(friendly(e))}
     };
 
     pa$('paQaSelect').addEventListener('change', function () {
@@ -1207,6 +1237,7 @@
   // 目的是切页时命中缓存、不必再走一次国内到 GitHub Pages 的建连（实测建连 ~21s）。
   // 省流量模式下跳过；WebView 也可能因低内存/省电自行跳过，所以加载遮罩与按钮保底逻辑仍然保留。
   (function prefetchSiblings() {
+    if(trial)return;
     var pages = ['/', '/calendar/index.html', '/mua/index.html', '/note/index.html'];
     function run() {
       try {

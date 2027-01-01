@@ -12,8 +12,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos日历">
-<script src="/common.js?v=20261220"></script>
-<script src="/sync.js?v=20261221"></script>
+<script>
+if(new URLSearchParams(location.search).get('plan')==='trial'){
+  const flag=document.createElement('meta');
+  flag.name='cos-plan-trial';document.head.append(flag);
+  const policy=document.createElement('meta');
+  policy.httpEquiv='Content-Security-Policy';
+  policy.content="connect-src 'self' https://*.amap.com; object-src 'none'; base-uri 'none'; form-action 'none'";
+  document.head.append(policy);
+  document.documentElement.classList.add('planTrial');
+}
+</script>
+<script src="/common.js?v=20270101plan"></script>
+<script src="/sync.js?v=20270101plan"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
 *{box-sizing:border-box}
@@ -926,6 +937,17 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
 </style>
 </head>
 <body>
+<div id="planTrialNotice" hidden style="background:#fff2da;color:#663c10;text-align:center;padding:8px 12px;font:14px/1.5 sans-serif">画饼计划试用版 · 仅限示例资料，保存在本机，清理网页数据会丢失　<a style="color:inherit" href="/">返回正式版</a></div>
+<script>
+if(document.documentElement.classList.contains('planTrial')){
+  document.getElementById('planTrialNotice').hidden=false;
+  if(!window.CalSpace?.trial||!window.CalPlan?.enabled||!CalPlan.validateSnapshot){
+    location.replace(location.pathname+'?plan=unavailable');
+    document.body.textContent='试用资源未加载完整，请稍后刷新。';
+    window.stop();
+  }
+}
+</script>
 <div class="sidefloat" id="sideFloat">
   <button class="tbtn sidefloat-btn" id="undoFloatBtn" disabled title="撤回上一步操作" aria-label="撤回上一步操作"><span class="sf-ico">↩</span>撤回</button>
   <button class="tbtn sidefloat-btn" id="redoFloatBtn" disabled title="恢复刚撤回的操作" aria-label="恢复刚撤回的操作"><span class="sf-ico">↪</span>恢复</button>
@@ -987,6 +1009,14 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
     </div>
     <button class="mobileSideBtn" id="mobileSideBtn" type="button" aria-label="打开画饼清单">☰ 清单</button>
   </div>
+  <nav id="planNav" hidden aria-label="画饼计划">
+    <button type="button" class="tbtn" data-tab="events">活动</button>
+    <button type="button" class="tbtn" data-tab="route">地图行程</button>
+    <button type="button" class="tbtn" data-tab="notes">笔记</button>
+    <button type="button" class="tbtn" data-tab="people">资料库</button>
+    <button type="button" class="tbtn" data-tab="media">媒体</button>
+    <small id="planStatus" role="status"></small>
+  </nav>
   <div class="guestBar" id="guestBar" hidden>
     <span class="guestBar-text">没登录，计划只存在本机。清缓存或换设备会丢。登录可云端同步，也可导出文本自己留着。</span>
     <button class="tbtn" id="guestLoginBtn" type="button">登录 / 注册</button>
@@ -1182,6 +1212,7 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
   </div>
   <div class="ep-err" id="deErr"></div>
   <div class="qa-actions">
+    <button class="tbtn" type="button" id="planDetailBtn" hidden>行程与资料</button>
     <button class="tbtn" type="button" id="deNoteBtn" title="给这条计划写笔记，并自动关联">写笔记</button>
     <button class="tbtn qa-del" type="button" id="deDel" title="删除这条活动；删除后可用「撤回上一步」恢复">删除活动</button>
     <button class="tbtn" type="button" id="deCancel">取消</button>
@@ -1647,9 +1678,12 @@ html.dark #shareMask select,html.dark #shareMask input{color-scheme:dark}
 </div>
 
 <script>
+const isPlanTrial=document.documentElement.classList.contains('planTrial');
+if(isPlanTrial&&(!window.CalSpace?.trial||!window.CalPlan?.validateSnapshot))throw Error('试用资源未就绪');
+if(isPlanTrial)document.querySelector('.homeLogo').href='/?plan=trial';
 const WEEK = ["一","二","三","四","五","六","日"];
 // 笔记只在 App 内开放（2026-12-14）：网页端一律不露出「写笔记」入口
-const NOTE_IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const NOTE_IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) && !isPlanTrial;
 
 // ===== 节日标注：农历 1900-2100 数据表 + 公历节日 + 清明天文计算 =====
 const LUNAR_INFO=[
@@ -1784,10 +1818,11 @@ const TYPE_DEFAULT=[
 ];
 const TYPE_AUTO_WORDS=[["团建","t-team"],["团片","t-shoot"]];
 let autoTagCount=0; // 首次升级自动归类的条数，启动后提示一次
-const KEY = "plan_calendar_v13";
-const SEED_KEY = "plan_calendar_seeded_v1"; // 只标记「已注入过一次当前数据」，之后默认状态始终空白
+const planPrefix=window.CalSpace?.prefix||'';
+const KEY = planPrefix+"plan_calendar_v13";
+const SEED_KEY = planPrefix+"plan_calendar_seeded_v1"; // 只标记「已注入过一次当前数据」，之后默认状态始终空白
 // ===== 侧栏尺寸调节（独立保存，不进活动数据/撤回栈） =====
-const UI_KEY="plan_calendar_ui_v1";
+const UI_KEY=planPrefix+"plan_calendar_ui_v1";
 function loadUi(){
   try{
     const s=JSON.parse(localStorage.getItem(UI_KEY));
@@ -1801,14 +1836,14 @@ let inCustomUi=false, customHistBefore=null; // 自定义界面模式：进入�
 let _effMonths=null; // 有效月份集合缓存，render 与筛选集合变动时失效
 // 日间配色统一为樱花粉：本机保存过的旧浅色主题一律迁移（夜间深色主题不受影响）
 try{
-  if(!localStorage.getItem("plan_calendar_theme_migrated_v1")){
+  if(!localStorage.getItem(planPrefix+"plan_calendar_theme_migrated_v1")){
     if(ui.theme&&luminance(ui.theme.bg||"#ffffff")>=0.36){
       if(ui.theme.accent!=="#e91e63"||ui.theme.bg!=="#fff0f5"){
         ui.theme.accent="#e91e63"; ui.theme.bg="#fff0f5";
         localStorage.setItem(UI_KEY,JSON.stringify(ui));
       }
     }
-    localStorage.setItem("plan_calendar_theme_migrated_v1","1");
+    localStorage.setItem(planPrefix+"plan_calendar_theme_migrated_v1","1");
   }
 }catch(e){}
 function saveUi(){ try{ localStorage.setItem(UI_KEY,JSON.stringify(ui)); }catch(e){} }
@@ -2820,16 +2855,40 @@ function initState(){
 }
 let loadedCalendarRaw=null;
 function load(){
-  try{ const s=loadedCalendarRaw=localStorage.getItem(KEY); if(s) return normalize(JSON.parse(s)); }catch(e){}
+  try{
+    const s=loadedCalendarRaw=localStorage.getItem(KEY);
+    if(s){
+      const v=JSON.parse(s);
+      if(planPrefix)CalPlan.validateState(v);
+      return normalize(v);
+    }
+  }catch(e){
+    if(planPrefix){document.body.textContent='本机计划读取失败。已保留原数据并停止同步，请勿清空存储。';throw e}
+  }
   return null;
 }
-// 一次性迁移：清空旧版本注入的示例数据与本机活动，从零开始（只执行一次）
+// 初始化标志缺失不能视为可以删除现有日历。
+function verifyRestored(raw,saves,settings){
+  const data=JSON.parse(raw);
+  CalPlan.validateSnapshot({state:data,saves:saves===null?[]:JSON.parse(saves)});
+  if(settings!==null){
+    const ui=JSON.parse(settings);
+    if(!ui||typeof ui!=='object'||Array.isArray(ui))throw Error('界面设置无效');
+  }
+  const count=autoTagCount;
+  try{normalize(CalPlan.clone(data))}finally{autoTagCount=count}
+  return data;
+}
+try{window.CalPlan?.recover(()=>verifyRestored(localStorage.getItem(KEY),
+  localStorage.getItem(planPrefix+'plan_calendar_saves_v1'),localStorage.getItem(UI_KEY)))}catch(e){
+  document.body.textContent="恢复尚未完成，已暂停写入与同步。请在原账号恢复空间后重试。";
+  throw e;
+}
 try{
-  if(!localStorage.getItem("plan_calendar_wiped_v1")){
-    localStorage.removeItem(KEY);
-    localStorage.removeItem("plan_calendar_saves_v1");
+  if(!localStorage.getItem(planPrefix+"plan_calendar_wiped_v1")){
+    // 保护历史存档和已存在的用户计划。
     localStorage.setItem(SEED_KEY,"1");
-    localStorage.setItem("plan_calendar_wiped_v1","1");
+    localStorage.setItem(planPrefix+"plan_calendar_wiped_v1","1");
   }
 }catch(e){}
 let storageWarnAt=0;
@@ -2856,9 +2915,10 @@ let undoStack = [];
 let redoStack = [];
 // 撤回栈持久化（2026-12-01）：刷新后仍可撤回。步数从 100 降到 30 —— 每步是整份数据快照，
 // localStorage 一般只有 5MB，100 步会把正常存档也挤爆。写满时丢最旧一半再写。
-const UKEY = "plan_calendar_undo_v1";
+const UKEY = planPrefix+"plan_calendar_undo_v1";
 // 游客撤销记录只归本标签页，按原始存储快照校验，避免撤销其他页的修改。
 function guestHistory(){
+  if(isPlanTrial)return true;
   const account=localStorage.getItem("plan_calendar_account_v1");
   return !account||account==="null";
 }
@@ -3161,7 +3221,8 @@ function computeColors(){
   _colorMap=assigned;
 }
 
-function placeMove(dk, text, color, days, orig, fixedColor, gid, types){
+function placeMove(dk, text, color, days, orig, fixedColor, gid, types, source){
+  const activityId=source&&CalPlan.aid(source)||newId();
   // 多天活动共用一个组标识，拖动时才能整组迁移
   const ids=[];
   const G = gid || (days>1 ? newId() : null);
@@ -3171,7 +3232,13 @@ function placeMove(dk, text, color, days, orig, fixedColor, gid, types){
     const dt=new Date(y,m-1,d+i);
     const ndk=dkey(dt.getFullYear(),dt.getMonth()+1,dt.getDate());
     if(!state.moved[ndk]) state.moved[ndk]=[];
-    const o={text:text, color:color, id:newId(), span:days, orig:orig, fixedColor:fixedColor||null, gid:G};
+    const o={text:text, color:color, id:newId(), span:days, orig:orig, fixedColor:fixedColor||null, gid:G,activityId};
+    if(source){
+      if(source.rid&&i===0)o.rid=source.rid;
+      if(source.note&&source.id)o.note=source.note;
+      if(source.star)o.star=true;
+      if(source.alarm&&source.id)o.alarm=JSON.parse(JSON.stringify(source.alarm));
+    }
     if(tps.length) o.types=tps.slice();
     state.moved[ndk].push(o);
     ids.push(o.id);
@@ -3212,7 +3279,7 @@ function activityToPending(d){
     state.deletedBase[bk]=true;
     if(state.baseNote) delete state.baseNote[bk];
     if(state.baseTypes) delete state.baseTypes[bk];
-    state.items.push(Object.assign({text:state.baseName[bk]||cleanText(ev[2]), period:null}, tps.length?{types:tps}:{}, bnote?{note:bnote}:{}));
+    state.items.push(Object.assign({text:state.baseName[bk]||cleanText(ev[2]), period:null,activityId:newId(),rid:newId()}, tps.length?{types:tps}:{}, bnote?{note:bnote}:{}));
     return true;
   }
   if(d.type==="moved"){
@@ -3223,7 +3290,7 @@ function activityToPending(d){
     const tps=tidyTypes(it.types||[]);
     removeMovedGroupAll(it);
     if(it.orig) state.deletedBase[it.orig]=true;
-    state.items.push(Object.assign({text:cleanText(it.text), period:null}, tps.length?{types:tps}:{}, it.note?{note:it.note}:{}));
+    state.items.push(Object.assign({text:cleanText(it.text), period:null,activityId:CalPlan.aid(it),rid:it.rid||newId(),...(it.star?{star:true}:{}),...(it.alarm?{alarm:it.alarm}:{})}, tps.length?{types:tps}:{}, it.note?{note:it.note}:{}));
     return true;
   }
   return false;
@@ -3286,15 +3353,16 @@ function groupByBaseKey(bk){ return collectDoneGroups().find(g=>g.baseKeys.index
 function groupById(id){ return collectDoneGroups().find(g=>g.ids.indexOf(id)>=0)||null; }
 function collectDoneGroups(){
   const groups=[];
-  // 用户活动和预置活动统一收集，按「同名 + 日期相邻」合并成一条
+  // 新版按场次编号分组，两个相邻的同名活动独立编辑。
   const byText=new Map();
   const pushDay=(text,o)=>{
-    if(!byText.has(text)) byText.set(text,[]);
-    byText.get(text).push(o);
+    const bucket=planPrefix&&o.session?'session:'+o.session:'name:'+text;
+    if(!byText.has(bucket))byText.set(bucket,[]);
+    byText.get(bucket).push({...o,text});
   };
   Object.keys(state.moved).forEach(dk=>{
     (state.moved[dk]||[]).forEach(it=>{
-      pushDay(it.text||"",{dk:dk,id:it.id});
+      pushDay(it.text||"",{dk:dk,id:it.id,session:window.CalPlan?.aid(it)});
     });
   });
   Object.keys(BASE_EVENTS).forEach(mk=>{
@@ -3306,11 +3374,12 @@ function collectDoneGroups(){
       for(let d=ev[0];d<=ev[1];d++) pushDay(t,{dk:dkey(y,m,d),bk:bk});
     });
   });
-  byText.forEach((arr,text)=>{
+  byText.forEach(arr=>{
+    const text=arr[0].text;
     arr.sort((a,b)=>_dayVal(a.dk)-_dayVal(b.dk));
     let cur=null, prevDk=null;
     arr.forEach(o=>{
-      const cont=cur&&prevDk!==null&&(_dayVal(o.dk)-_dayVal(prevDk))===1&&cur.dks.indexOf(o.dk)<0;
+      const cont=cur&&prevDk!==null&&((planPrefix&&o.session)||(_dayVal(o.dk)-_dayVal(prevDk))===1)&&cur.dks.indexOf(o.dk)<0;
       if(cont){
         cur.dks.push(o.dk);
         if(o.id&&cur.ids.indexOf(o.id)<0) cur.ids.push(o.id);
@@ -3448,7 +3517,7 @@ function alarmFmtDue(min){
 // 内置节日（纯预置）两种提醒都不参与；提前提醒不提醒已结束，循环提醒一直循环到手动关
 function alarmOnceEnabled(g){ return !isPureBuiltin(g)&&!g.ended; }
 function alarmRepeatEnabled(g){ return !isPureBuiltin(g); }
-const ALARM_FIRED_KEY="plan_calendar_alarm_fired_v1";
+const ALARM_FIRED_KEY=planPrefix+"plan_calendar_alarm_fired_v1";
 function loadAlarmFired(){ try{ const o=JSON.parse(localStorage.getItem(ALARM_FIRED_KEY)); if(o&&typeof o==="object") return o; }catch(e){} return {}; }
 function saveAlarmFired(o){ try{ localStorage.setItem(ALARM_FIRED_KEY,JSON.stringify(o)); }catch(e){} }
 // 提前提醒沿用老指纹（老已弹记录继续有效）；循环指纹与活动日期/备注无关，改起始日或间隔才重置
@@ -3566,15 +3635,51 @@ document.getElementById("alarmOkBtn").addEventListener("click",closeAlarms);
 document.getElementById("alarmCloseBtn").addEventListener("click",closeAlarms);
 document.getElementById("alarmMask").addEventListener("click",e=>{ if(e.target.id==="alarmMask") closeAlarms(); });
 setInterval(checkAlarms,3*60*1000); // 页面开着时每 3 分钟查一次
-function findDoneGroup(key){ return collectDoneGroups().find(g=>g.key===key)||null; }
+function planSource(g){
+  if(!g)return null;
+  const rows=Object.values(state.moved).flat().filter(x=>g.ids.includes(x.id));
+  if(window.CalPlan?.enabled&&rows.length&&(g.baseKeys.length||new Set(rows.map(CalPlan.aid)).size>1)){
+    alert("这行有多场活动，请在月历点选具体场次");return false;
+  }
+  return rows[0]||null;
+}
+function findDoneGroup(key){
+  if(key.startsWith('session:')){
+    const a=CalPlan.activities(state).get(key.slice(8));
+    if(!a||!a.days.length)return null;
+    const g={key,text:a.name,ids:a.items.map(x=>x.id),dks:a.days.map(CalPlan.key),baseKeys:[]};
+    g.star=isGroupStar(g);return g;
+  }
+  return collectDoneGroups().find(g=>g.key===key)||null;
+}
+// 按实际保留的每日记录整体平移，删除过的日期留空，保留每日编号与备注。
+function shiftMovedDays(dk,ids){
+  const rows=[];
+  for(const [date,list] of Object.entries(state.moved)){
+    for(const it of list)if(ids.has(it.id))rows.push([dkSerial(date),it]);
+  }
+  if(!rows.length)return;
+  const delta=dkSerial(dk)-Math.min(...rows.map(([n])=>n));
+  for(const [,it] of rows)removeMoveById(it.id);
+  for(const [n,it] of rows){
+    const d=new Date((n+delta)*86400000);
+    const date=dkey(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate());
+    it.span=rows.length;
+    if(it.orig)state.deletedBase[it.orig]=true;
+    (state.moved[date]??=[]).push(it);
+  }
+}
 function moveDoneTo(dk,key){
   const g=findDoneGroup(key); if(!g) return;
+  const source=planSource(g); if(source===false)return;
+  if(source&&source.gid&&!g.baseKeys.length&&g.ids.length>1){
+    pushHistory();shiftMovedDays(dk,new Set(g.ids));save();render();return;
+  }
   const gc=groupColorOf(g), gn=groupNote(g), gt=groupTypes(g), gal=groupAlarm(g);
   pushHistory();
   g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; if(state.baseAlarm) delete state.baseAlarm[k]; });
   g.ids.forEach(id=>removeMoveById(id));
-  placeMove(dk,g.text,"moved",Math.max(1,g.dks.length),null,(gc&&gc!=="auto")?gc:null,null,gt);
-  const gg=collectDoneGroups().find(x=>x.text===g.text&&x.dks.indexOf(dk)>=0);
+  const gg={ids:placeMove(dk,g.text,"moved",Math.max(1,g.dks.length),null,(gc&&gc!=="auto")?gc:null,null,gt,source),baseKeys:[]};
   if(gg){ if(gn) setGroupNote(gg,gn); if(gal) setGroupAlarm(gg,gal); }
   save(); render();
 }
@@ -3731,7 +3836,7 @@ function noteCount(){ const el=document.getElementById("deNoteCount"); if(el) el
 function setNote(v){ const el=document.getElementById("deNote"); if(el){ el.value=String(v||""); noteCount(); } }
 document.getElementById("deNote").addEventListener("input",noteCount);
 function openDoneEdit(key, el){
-  const g=findDoneGroup(key); if(!g) return;
+  const g=findDoneGroup(key); if(!g||planSource(g)===false) return;
   closeQuickAdd(); closePendPick();
   deCtx={src:"done", key:key};
   document.getElementById("deTitle").textContent="编辑已定活动";
@@ -3789,6 +3894,10 @@ function confirmDoneEdit(){
   const name=document.getElementById("deName").value.trim();
   if(!name){ document.getElementById("deErr").textContent="请填活动名称"; return; }
   const c=deCtx, err=document.getElementById("deErr");
+  const source=c.src==="pend"?state.items[c.idx]:planSource(findDoneGroup(c.key));
+  if(source===false)return;
+  const identity={activityId:source&&CalPlan.aid(source)||newId(),rid:source?.rid||newId(),...(source?.star?{star:true}:{}),...(source?.alarm?{alarm:source.alarm}:{})};
+  let edited=null;
   const note=String(document.getElementById("deNote").value||"").trim().slice(0,NOTE_MAX);
   const tps=getTypeSel("de");
   const alarmInfo=readAlarmCfg();
@@ -3803,7 +3912,7 @@ function confirmDoneEdit(){
       if(it){ it.text=name; it.period=null; writePendNote(it); writePendTypes(it); writePendAlarm(it); }
     }else{
       evRemoveSource(c);
-      state.items.push(Object.assign({text:name,period:null}, tps.length?{types:tps.slice()}:{}, note?{note:note}:{}));
+      state.items.push(Object.assign(identity,{text:name,period:null}, tps.length?{types:tps.slice()}:{}, note?{note:note}:{}));
     }
   }else if(evMode==="month"){
     const r=readPeriodPick("de");
@@ -3815,7 +3924,7 @@ function confirmDoneEdit(){
       if(it){ it.text=name; it.period=r.period; writePendNote(it); writePendTypes(it); writePendAlarm(it); }
     }else{
       evRemoveSource(c);
-      state.items.push(Object.assign({text:name,period:r.period}, tps.length?{types:tps.slice()}:{}, note?{note:note}:{}));
+      state.items.push(Object.assign(identity,{text:name,period:r.period}, tps.length?{types:tps.slice()}:{}, note?{note:note}:{}));
     }
   }else{
     const y=+document.getElementById("deY").value, m=+document.getElementById("deM").value;
@@ -3829,10 +3938,11 @@ function confirmDoneEdit(){
     pushHistory();
     if(c.src==="pend"){
       const it=state.items[c.idx];
-      if(it){ state.items.splice(c.idx,1); placeMove(dk,name,"moved",days,null,null,null,tps); }
+      if(it){ state.items.splice(c.idx,1); edited={ids:placeMove(dk,name,"moved",days,null,null,null,tps,it),baseKeys:[]}; }
     }else{
       const g=findDoneGroup(c.key);
       if(g){
+        edited=g;
         const same=g.dks[0]===dk&&g.dks.length===days;
         if(same){
           g.baseKeys.forEach(k=>{ state.baseName[k]=name; });
@@ -3842,12 +3952,12 @@ function confirmDoneEdit(){
         }else{
           g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; if(state.baseAlarm) delete state.baseAlarm[k]; });
           g.ids.forEach(id=>removeMoveById(id));
-          placeMove(dk,name,"moved",days,null,(deColor==="auto"?null:deColor),null,tps);
+          edited={ids:placeMove(dk,name,"moved",days,null,(deColor==="auto"?null:deColor),null,tps,source),baseKeys:[]};
         }
       }
     }
     // 编辑已定活动时，星标与备注随「确定」一起生效（改名/改期后按新日期+名称重新定位该组）
-    const gg=collectDoneGroups().find(x=>x.text===name&&x.dks.indexOf(dk)>=0);
+    const gg=edited;
     if(gg){
       if(c.src==="done") setGroupStar(gg,deStarOn());
       setGroupNote(gg,note);
@@ -3868,6 +3978,7 @@ function renameMovedIds(ids,name){
 function delDoneGroup(key){
   const g=findDoneGroup(key); if(!g) return;
   if(!g.ids.length&&!g.baseKeys.length) return;
+  if(planSource(g)===false)return;
   pushHistory();
   g.ids.forEach(id=>removeMoveById(id));
   g.baseKeys.forEach(k=>{ state.deletedBase[k]=true; if(state.baseNote) delete state.baseNote[k]; if(state.baseTypes) delete state.baseTypes[k]; if(state.baseAlarm) delete state.baseAlarm[k]; });
@@ -4211,7 +4322,7 @@ function addFromForm(){
   if(!confirmPastPeriodPick("new")) return false;
   pushHistory();
   const tps=getTypeSel("new");
-  const item={text:name, period:pick.period};
+  const item={text:name, period:pick.period,activityId:newId()};
   if(tps.length) item.types=tps.slice();
   state.items.push(item);
   document.getElementById("newName").value="";
@@ -4309,10 +4420,10 @@ function performDrop(z,d){
       if(idx>=0&&idx<state.items.length){
         pushHistory();
         const it=state.items.splice(idx,1)[0];
-        placeMove(dk, it.text, "moved", 1, null, null, null, it.types);
+        const ids=placeMove(dk, it.text, "moved", 1, null, null, null, it.types,it);
         if(it.note||it.alarm){
-          const gg=collectDoneGroups().find(x=>x.text===it.text&&x.dks.indexOf(dk)>=0);
-          if(gg){ if(it.note) setGroupNote(gg,it.note); if(it.alarm) setGroupAlarm(gg,it.alarm); }
+          if(it.note)setGroupNote({ids},it.note);
+          if(it.alarm)setGroupAlarm({ids},it.alarm);
         }
       }
     }else if(d.type==="base"){
@@ -4336,11 +4447,8 @@ function performDrop(z,d){
         const [ty,tm,td]=parseDk(dk);
         if(!(sy===ty&&sm===tm&&sd===td)){
           pushHistory();
-          const mnote=it.note;
-          removeMovedGroupAll(it);
-          if(it.orig) state.deletedBase[it.orig]=true;
-          placeMove(dk, it.text, it.color, it.span||1, it.orig, it.fixedColor, it.gid, it.types);
-          if(mnote){ const gg=collectDoneGroups().find(x=>x.text===it.text&&x.dks.indexOf(dk)>=0); if(gg) setGroupNote(gg,mnote); }
+          const group=it.gid?Object.values(state.moved).flat().filter(x=>x.gid===it.gid):[it];
+          shiftMovedDays(dk,new Set(group.map(x=>x.id)));
         }
       }
     }else if(d.type==="done"){
@@ -5169,7 +5277,8 @@ document.addEventListener("click",e=>{
             const fresh=document.querySelector('.chip[data-drag="'+CSS.escape(before)+'"]');
             if(fresh&&fresh!==chipEl) chipEl=fresh;
           }
-          openDoneEdit(g.key, chipEl);
+          const item=p[0]==="moved"?state.moved[p[1]]?.[+p[2]]:null;
+          openDoneEdit(item&&window.CalPlan?.enabled?'session:'+CalPlan.aid(item):g.key, chipEl);
         }
       }
       return;
@@ -5524,13 +5633,13 @@ document.getElementById("batchClearSel").addEventListener("click",()=>{ batchSel
 document.getElementById("batchSelectAll").addEventListener("click",()=>{ if(hasPlanFilter()) batchSel.clear(); visibleBatchKeys().forEach(k=>batchSel.add(k)); updateBatchBar(); render(); });
 
 // ===== 存档 / 载入存档（独立存储，最多 10 条） =====
-const SAVE_KEY="plan_calendar_saves_v1";
+const SAVE_KEY=planPrefix+"plan_calendar_saves_v1";
 const MAX_SAVES=10;
 // 存档批量删除：选择模式、选中集合、待确认删除的 id
 let saveBatch=false, saveSel=new Set(), pendingSaveDel=null;
-const AUTO_KEY="plan_calendar_autosave_v1";       // 自动存档开关
-const AUTO_INT_KEY="plan_calendar_autosave_int_v1"; // 间隔分钟
-const AUTO_LAST_KEY="plan_calendar_autosave_last_v1"; // 上次自动存档时间
+const AUTO_KEY=planPrefix+"plan_calendar_autosave_v1";       // 自动存档开关
+const AUTO_INT_KEY=planPrefix+"plan_calendar_autosave_int_v1"; // 间隔分钟
+const AUTO_LAST_KEY=planPrefix+"plan_calendar_autosave_last_v1"; // 上次自动存档时间
 function autoSaveEnabled(){ try{ return localStorage.getItem(AUTO_KEY)==="1"; }catch(e){ return false; } }
 function getAutoInterval(){
   let n=NaN;
@@ -5552,7 +5661,7 @@ function _autoSortObj(o){
 }
 function autoCore(st){
   return JSON.stringify({
-    types:(st&&st.types)||[],
+    planner:st?.planner||null,types:(st&&st.types)||[],
     items:(st&&st.items)||[],
     moved:_autoSortObj(st&&st.moved),
     deleted:_autoSortObj(st&&st.deletedBase),
@@ -5786,7 +5895,16 @@ function loadSlot(id){
   if(batchMode) exitBatchMode();
   if(inCustomUi) customHistBefore=null; // 模式内载入存档：界面已随存档变化，退出不再按进入前快照入栈
   pushHistory();
+  const liveLibrary=state.planner;
   state=normalize(JSON.parse(JSON.stringify(s.state)));
+  if(liveLibrary){
+    const archived=state.planner||CalPlan.empty();
+    state.planner={...liveLibrary,events:archived.events,media:{...archived.media,...liveLibrary.media}};
+    for(const entry of Object.values(archived.events))for(const r of Object.values(entry.rows||{})){
+      if(!liveLibrary.people[r.person])r.person='';
+      if(!liveLibrary.places[r.place])r.place='';
+    }
+  }
   if(s.ui){
     // 恢复存档里的界面设定：外观、排序、自动定位、侧栏与日历尺寸、列数、隐藏状态
     const _su=JSON.parse(JSON.stringify(s.ui));
@@ -5826,7 +5944,7 @@ const BACKUP_KEYS=[KEY,SEED_KEY,UI_KEY,SAVE_KEY,AUTO_KEY,AUTO_INT_KEY,AUTO_LAST_
 const BACKUP_MAGIC="plan_calendar_backup_v1";
 function buildBackupPayload(){
   const payload={magic:BACKUP_MAGIC, time:timeStamp(), data:{}};
-  BACKUP_KEYS.forEach(k=>{ try{ const v=localStorage.getItem(k); if(v!==null) payload.data[k]=v; }catch(e){} });
+  BACKUP_KEYS.forEach(k=>{ try{ const v=localStorage.getItem(k); if(v!==null) payload.data[k.slice(planPrefix.length)]=v; }catch(e){} });
   return payload;
 }
 function showExportToast(txt){
@@ -6299,36 +6417,7 @@ async function aiParseApi(text){
   }catch(e){ return {error:"AI 整理超时或服务不可用，请稍后再试"}; }
   finally{ if(timer) clearTimeout(timer); }
 }
-// 记录一次解析。kind: readable | free | json；r 为 parseBackupText 的结果对象
-function recordParse(kind, raw, r){
-  if(!loggedIn()||!r) return;
-  try{
-    const plan=r.readable?r.plan:null;
-    const payload={
-      action:"write",
-      kind:kind,
-      raw:String(raw||"").slice(0,30000),
-      process:plan&&plan.trace?plan.trace:[],
-      result:{
-        addDone:plan?plan.addDone.length:0,
-        addPend:plan?plan.addPend.length:0,
-        skipDone:plan?plan.skipDone.length:0,
-        skipPend:plan?plan.skipPend.length:0,
-        detail:plan?{
-          addDone:plan.addDone.map(x=>({date:x.label||"",text:x.text})),
-          addPend:plan.addPend.map(x=>({period:x.period?x.period.label:"未定时段",text:x.text}))
-        }:null
-      },
-      applied:false
-    };
-    parseLogApi(payload).then(j=>{ if(j&&j.id) r.logId=j.id; }).catch(()=>{});
-  }catch(e){}
-}
-function markParseApplied(r){
-  if(!r||!r.logId||!loggedIn()) return;
-  parseLogApi({action:"applied",id:r.logId}).catch(()=>{});
-}
-
+// 导入内容仅在本机解析，不再将原文、处理轨迹或结果写入诊断日志。
 // —— 解析日志管理页（仅管理员）——
 let logRows=[], logOffset=0, logDone=false, logOpenDetail=new Set();
 function logAdminUiOn(){ return isLogAdmin() && !!(window.Cal&&Cal.adminModeActive&&Cal.adminModeActive()); }
@@ -6675,7 +6764,10 @@ function parseBackupText(text){
   }
   let obj;
   try{ obj=JSON.parse(raw.trim()); }catch(e){ obj=null; }
-  if(obj&&obj.magic===BACKUP_MAGIC&&obj.data&&typeof obj.data==="object") return {obj, _kind:"json", _raw:raw};
+  if(obj&&obj.magic===BACKUP_MAGIC&&obj.data&&typeof obj.data==="object"){
+    if(planPrefix)obj.data=Object.fromEntries(BACKUP_KEYS.filter(k=>Object.hasOwn(obj.data,k.slice(planPrefix.length))).map(k=>[k,obj.data[k.slice(planPrefix.length)]]));
+    return {obj, _kind:"json", _raw:raw};
+  }
   // 自由输入：一行一个计划（含"写年份=已定/不写=待定"规则），按追加处理
   const plan=parseFreePlan(raw);
   if(plan) return {readable:true, plan, _kind:"free", _raw:raw};
@@ -6814,7 +6906,7 @@ function parseFreePlan(text){
 function applyReadablePlan(plan){
   pushHistory();
   plan.addDone.forEach(a=>placeMove(a.dk, a.text, "moved", 1, null, null));
-  plan.addPend.forEach(p=>state.items.push({text:p.text, period:p.period}));
+  plan.addPend.forEach(p=>state.items.push({text:p.text, period:p.period,activityId:newId()}));
   save(); render();
   clearPrivacyLock();
   cloudMarkDirty(); // 走正常同步：以本地现有数据为基础追加后上传，不整包强制覆盖
@@ -6918,7 +7010,6 @@ function handleIcsFile(file){
 }
 function showImportConfirm(r){
   pendingBackup=r;
-  recordParse(r._kind||"json", r._raw||"", r); // 解析日志记录原文+过程+结果，失败静默
   if(r.readable){
     const p=r.plan, nAdd=p.addDone.length+p.addPend.length, nSkip=p.skipDone.length+p.skipPend.length;
     document.getElementById("importWarn").textContent=
@@ -6972,7 +7063,8 @@ function confirmImport(){
     let restored;
     try{
       restored=JSON.parse(raw);
-      if(!Array.isArray(restored.items)||!restored.moved||typeof restored.moved!=="object") throw Error();
+      CalPlan.validateState(restored);
+      if(!planPrefix&&restored.planner)throw Error('请在试用版中恢复');
       restored=normalize(restored);
     }catch(e){alert("冲突副本格式错误");return;}
     if(!confirm("仅替换当前游客日历计划，保留存档和设置。请确认已备份现有计划。")) return;
@@ -6988,13 +7080,27 @@ function confirmImport(){
     }).catch(()=>warnStorage());
     return;
   }
-  // 先清掉可选键，避免备份里没有的旧界面设置、旧存档残留在本机
-  [UI_KEY,SAVE_KEY,AUTO_KEY,AUTO_INT_KEY,AUTO_LAST_KEY].forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
-  BACKUP_KEYS.forEach(k=>{ if(k in d){ try{ localStorage.setItem(k,d[k]); }catch(e){} } });
-  // 标记本地为新：已登录时刷新后自动把导入内容推上云端，避免被旧云端数据覆盖
-  clearPrivacyLock(); // 用户主动导入：解除「禁止上行」，否则导入的内容无法同步
-  try{ localStorage.setItem(LOCAL_AT_KEY,String(Date.now())); }catch(e){}
-  if(CLOUD_ON){ try{ localStorage.setItem(FORCE_PUSH_KEY,"1"); }catch(e){} } // 未登录也先标记，登录后以本地为准
+  try{
+    const changes={};
+    for(const k of BACKUP_KEYS){
+      if(!Object.hasOwn(d,k))continue; // 老备份允许省略可选设置，不据此删除现有存档。
+      if(typeof d[k]!=='string')throw Error('备份字段无效');
+      changes[k]=d[k];
+    }
+    const restored=verifyRestored(changes[KEY],changes[SAVE_KEY]??null,changes[UI_KEY]??null);
+    if(!planPrefix&&restored.planner)throw Error('请在画饼计划试用版中导入新版备份');
+    if(state.planner&&!restored.planner)throw Error('旧备份缺少新版资料，不能覆盖当前计划');
+    changes[KEY]=JSON.stringify(restored);
+    changes[LOCAL_AT_KEY]=String(Date.now());
+    changes[PENDING_KEY]=newId();
+    changes[PRIVACY_LOCK_KEY]=null;
+    changes[FORCE_PUSH_KEY]=null;
+    changes[UKEY]=null;
+    CalPlan.validate(restored.planner);
+    if(guestPending||pendingEdit!==readPendingEdit()||(acc?.uid||'')!==CalPlan.account()||localStorage.getItem(KEY)!==guestBase||pushing)throw Error('请先核对未保存的修改');
+    if(loggedIn())changes[SYNC_KEY]=JSON.stringify({...syncMeta,reviewImport:true});
+    CalPlan.commit(changes,{verifyOnOpen:true});
+  }catch(e){alert("恢复未完成，已停止上传。请检查存储空间和备份内容。"+e.message);return}
   pendingBackup=null;
   location.reload();
 }
@@ -7128,8 +7234,8 @@ function openImportConfirm2(){
 function closeImportConfirm2(){ document.getElementById("impMask2").hidden=true; }
 document.getElementById("impMask2Go").addEventListener("click",()=>{
   closeImportConfirm2();
-  if(pendingBackup && pendingBackup.readable){ markParseApplied(pendingBackup); applyReadablePlan(pendingBackup.plan); closeImportModal(); pendingBackup=null; }
-  else { if(pendingBackup) markParseApplied(pendingBackup); confirmImport(); }
+  if(pendingBackup && pendingBackup.readable){ applyReadablePlan(pendingBackup.plan); closeImportModal(); pendingBackup=null; }
+  else confirmImport();
 });
 document.getElementById("impMask2Cancel").addEventListener("click",closeImportConfirm2);
 document.getElementById("impMask2X").addEventListener("click",closeImportConfirm2);
@@ -7195,7 +7301,9 @@ function doReset(){
   closeResetConfirm();
   if(batchMode) exitBatchMode();
   pushHistory();
+  const previous=state.planner;
   state=initState();
+  if(previous)state.planner={...previous,events:{}};
   syncRangeSelects();
   save();
   render();
@@ -7310,21 +7418,21 @@ setTimeout(restoreScrollPos,80);
 // 两个常量留空时，账号入口自动隐藏，程序完全按本地模式运行
 const SUPABASE_URL="https://mlscnlvzzwqbrnulgchr.supabase.co"; // 项目根地址，不要带 /rest/v1/
 const SUPABASE_KEY="sb_publishable_Qqgv6G3Kj_IVGndu5bEEFA_IZ_fC8OU"; // 公开的 publishable key，可放进网页源码
-const CLOUD_ON=!!SUPABASE_URL&&!!SUPABASE_KEY;
-const ACC_KEY="plan_calendar_account_v1";
-const SYNC_KEY="plan_calendar_sync_v1";
-const LOCAL_AT_KEY="plan_calendar_local_at_v1";
-const PENDING_KEY="plan_calendar_pending_v1";
+const CLOUD_ON=!isPlanTrial&&!!SUPABASE_URL&&!!SUPABASE_KEY;
+const ACC_KEY=(isPlanTrial?planPrefix:"")+"plan_calendar_account_v1";
+const SYNC_KEY=planPrefix+"plan_calendar_sync_v1";
+const LOCAL_AT_KEY=planPrefix+"plan_calendar_local_at_v1";
+const PENDING_KEY=planPrefix+"plan_calendar_pending_v1";
 function readPendingEdit(){ try{ return localStorage.getItem(PENDING_KEY)||""; }catch(e){ return ""; } }
 let pendingEdit=readPendingEdit();
-const HINT_KEY="plan_calendar_hint_v1";
-const FORCE_PUSH_KEY="plan_calendar_force_push_v1"; // 导入备份后置位：刷新时直接上传本地，避免被旧云端覆盖
+const HINT_KEY=(isPlanTrial?planPrefix:"")+"plan_calendar_hint_v1";
+const FORCE_PUSH_KEY=planPrefix+"plan_calendar_force_push_v1"; // 导入备份后置位：刷新时直接上传本地，避免被旧云端覆盖
 function forcePushPending(){ try{ return localStorage.getItem(FORCE_PUSH_KEY)==="1"; }catch(e){ return false; } }
 function clearForcePush(){ try{ localStorage.removeItem(FORCE_PUSH_KEY); }catch(e){} }
 // —— 退出清本地：仅保留账号名、上次导出时间、锁定标记、闲置时间戳，其余全清 ——
-const LAST_ACC_KEY="plan_calendar_last_account_v1";       // 上次登录的账号名（只为登录框自动填）
-const LAST_EXPORT_KEY="plan_calendar_last_export_v1";      // 上次导出时间（纯数字，不含计划内容）
-const PRIVACY_LOCK_KEY="plan_calendar_privacy_lock_v1";    // 清空后禁止上行：拉到云端数据前绝不把空本地传上去
+const LAST_ACC_KEY=(isPlanTrial?planPrefix:"")+"plan_calendar_last_account_v1";       // 上次登录的账号名（只为登录框自动填）
+const LAST_EXPORT_KEY=planPrefix+"plan_calendar_last_export_v1";      // 上次导出时间（纯数字，不含计划内容）
+const PRIVACY_LOCK_KEY=planPrefix+"plan_calendar_privacy_lock_v1";    // 清空后禁止上行：拉到云端数据前绝不把空本地传上去
 const EXPORT_REMIND=7*24*60*60*1000;                       // 超过 7 天没导出就提醒
 function privacyLocked(){ try{ return localStorage.getItem(PRIVACY_LOCK_KEY)==="1"; }catch(e){ return false; } }
 function setPrivacyLock(){ try{ localStorage.setItem(PRIVACY_LOCK_KEY,"1"); }catch(e){} }
@@ -7398,6 +7506,7 @@ async function tokenLogin(name,pass){
 
 // —— 网络请求 ——
 async function api(path,opt){
+  if(isPlanTrial)throw Error('试用版不连接正式账号');
   opt=opt||{};
   const ctl=new AbortController();
   const tid=setTimeout(()=>ctl.abort(),15000);
@@ -7449,6 +7558,7 @@ function friendly(e){
 // —— 登录 / 注册 / 退出 ——
 // 换账号时清空上一账号的同步基准，避免把 A 的数据写进 B 的云端
 function resetSyncIfAccountChanged(uid){
+  if(planPrefix&&(uid!==CalSpace.owner||syncMeta.uid===uid))return;
   if(syncMeta.uid===uid&&syncMeta.lastPushAt) return;
   syncMeta={lastPushAt:0,lastPullAt:0,uid:uid};
   localModifiedAt=0;
@@ -7575,6 +7685,7 @@ function clearLocalData(){
   fillLastAccount();
 }
 async function finishLogout(){
+  if(planPrefix&&window.Cal?.logoutKeepData){await Cal.logoutKeepData();location.reload();return}
   // 不等待注销请求，避免网络慢时卡住退出；失败也不影响本机清空
   if(loggedIn()){ const tk=acc.access; api("/auth/v1/logout",{method:"POST",headers:{Authorization:"Bearer "+tk}}).catch(()=>{}); }
   clearLocalData();
@@ -7595,7 +7706,7 @@ async function logout(){
 }
 
 // —— 每日云端备份 ——
-const BACKUP_LAST_PREFIX="plan_calendar_backup_last_v1::";
+const BACKUP_LAST_PREFIX=(isPlanTrial?planPrefix:"")+"plan_calendar_backup_last_v1::";
 function todayStr(){
   const d=new Date();
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -7896,7 +8007,7 @@ async function pullCloud(){
 }
 function cloudPayload(){ return {state:snapshot(),ui:uiSnapshot(),saves:loadSaves(),at:Date.now()}; }
 // —— 上传限流：每个账号每分钟最多 10 次，超限排队自动补传 ——
-const PUSH_LIMIT=10, PUSH_WINDOW=60000, RATE_KEY="plan_calendar_push_rate_v1";
+const PUSH_LIMIT=10, PUSH_WINDOW=60000, RATE_KEY=(isPlanTrial?planPrefix:"")+"plan_calendar_push_rate_v1";
 let rateTipEl=null, rateTipTimer=null, rateRetryTimer=null;
 function rateAll(){
   try{ return JSON.parse(localStorage.getItem(RATE_KEY))||{}; }catch(e){ return {}; }
@@ -7946,12 +8057,18 @@ function baseMatches(row){
   // 首次升级时只有毫秒时间戳。遇到已升级的云端版本不能推定双方相同。
   return !!(row && !row.data._rev && syncMeta.lastPushAt && Date.parse(row.updated_at)===syncMeta.lastPushAt);
 }
-function confirmCalendarVersion(version, edit){
+function confirmCalendarVersion(version, edit, confirmed){
   if(pendingEdit!==readPendingEdit()) return; // 其他标签页已经接管了本机副本
+  if(window.CalPlan?.enabled){
+    if(confirmed?.state)syncMeta.planBase={state:confirmed.state,saves:confirmed.saves||[]};
+    else delete syncMeta.planBase;
+  }
+  delete syncMeta.reviewImport;
   syncMeta.version=version;
   syncMeta.lastPushAt=Date.parse(version.stamp);
   syncMeta.uid=acc.uid;
-  saveSync();
+  if(window.CalPlan?.enabled) localStorage.setItem(SYNC_KEY,JSON.stringify(syncMeta));
+  else saveSync();
   if(edit!==pendingEdit) return; // 请求期间又有输入
   pendingEdit="";
   localModifiedAt=0;
@@ -7963,7 +8080,9 @@ function confirmCalendarVersion(version, edit){
 }
 async function pushCloud(confirmedRow){
   if(privacyLocked() || syncPaused || !loggedIn()) return false;
+  if(planPrefix&&(CalSpace.owner!==acc.uid||CalPlan.account()!==acc.uid||localStorage.getItem(KEY)!==guestBase||guestBase!==JSON.stringify(state)))throw Error('账号或本机副本有变化，请刷新后同步');
   if(pushing){ pushPending=true; return false; }
+  if(syncMeta.reviewImport&&confirmedRow===undefined)throw Error('恢复的版本等待核对，请点立即同步');
   if(acc&&acc.uid){
     const hist=ratePrune();
     if(hist.length>=PUSH_LIMIT){ // 超过每分钟次数：不发请求，排队等窗口腾出位置后补传
@@ -7989,6 +8108,7 @@ async function pushCloud(confirmedRow){
     const edit=pendingEdit;
     if(edit!==readPendingEdit()) throw new Error("其他页面修改了日历，请刷新后同步");
     const p=cloudPayload();
+    if(planPrefix&&(CalPlan.account()!==user||localStorage.getItem(KEY)!==guestBase))throw Error('账号或计划已变化，暂停上传');
     const version=await CalSync.commitCalendar(api,user,p,base);
     if(!loggedIn() || acc.uid!==user || privacyLocked()) return false;
     if(!version){
@@ -7998,10 +8118,10 @@ async function pushCloud(confirmedRow){
         openConflict(Date.parse(row.updated_at),localModifiedAt,row);
         return false;
       }
-      confirmCalendarVersion(CalSync.calendarVersion(row),edit);
+      confirmCalendarVersion(CalSync.calendarVersion(row),edit,row.data);
       return !localDirtySincePush();
     }
-    confirmCalendarVersion(version,edit);
+    confirmCalendarVersion(version,edit,p);
     rateRecord();
     ensureDailyBackup(p).catch(function(){});
     return !localDirtySincePush();
@@ -8015,6 +8135,15 @@ async function pushCloud(confirmedRow){
 }
 function applyCloudData(d){
   if(!d) return;
+  if(planPrefix){
+    if(!Array.isArray(d.state?.items)||!d.state.moved||!Array.isArray(d.saves||[])||!loggedIn()||CalPlan.account()!==acc.uid||
+      pendingEdit!==readPendingEdit()||localStorage.getItem(KEY)!==guestBase)throw Error('本机版本、账号或云端内容异常，已停止覆盖');
+    CalPlan.validateSnapshot(d,syncMeta.planBase||cloudPayload());
+    const normalized=normalize(CalPlan.clone(d.state));
+    const changes={[KEY]:JSON.stringify(normalized),[SAVE_KEY]:JSON.stringify(d.saves||[]),[UKEY]:null};
+    CalPlan.commit(changes);
+    d={...d,state:normalized,saves:d.saves||[]};
+  }
   sharePanel.close();
   if(batchMode) exitBatchMode();
   if(inCustomUi) customHistBefore=null; // 模式内云恢复：同上，退出不再按进入前快照入栈
@@ -8036,7 +8165,7 @@ function applyCloudData(d){
       applyTheme(); syncThemeUI(); applyUi(); applyCalCols(); syncViewToggles(); applySortBtn();
       const aj=document.getElementById("autoJumpChk"); if(aj) aj.checked=ui.autoJump!==false;
     }
-    if(Array.isArray(d.saves)) persistSaves(d.saves);
+    if(!planPrefix&&Array.isArray(d.saves)) persistSaves(d.saves);
     if(Array.isArray(ui.fMonths)) ui.fMonths=Array.from(fMonths);
     ui.fYears=Array.from(fYears);
     if(Array.isArray(ui.fTypes)) ui.fTypes=Array.from(fTypes);
@@ -8048,13 +8177,22 @@ function applyCloudData(d){
 // 登录后对齐数据：内容一致直接通过；只有一个方向有新改动时自动处理，两边不同才弹窗
 async function afterLogin(){
   if(!loggedIn() || pushing || syncPaused) return false;
+  if(planPrefix&&(CalSpace.owner!==acc.uid||CalPlan.account()!==acc.uid))throw Error('账号已变化');
   const user=acc.uid;
   const baseline=syncMeta.version;
   const row=await pullCloud();
   if(!loggedIn() || acc.uid!==user || pushing || syncPaused || baseline!==syncMeta.version) return false;
+  if(planPrefix&&(CalPlan.account()!==user||localStorage.getItem(KEY)!==guestBase||guestBase!==JSON.stringify(state)))throw Error('本机副本有修改，请核对后刷新');
   if(pendingEdit!==readPendingEdit()) throw new Error("其他页面修改了日历，请刷新后同步");
+  if(planPrefix&&row)CalPlan.validateSnapshot(row.data,syncMeta.planBase||cloudPayload());
   clearPrivacyLock();
+  if(syncMeta.uid&&syncMeta.uid!==user)throw Error('本机副本属于其他账号，已暂停同步');
   syncMeta.lastPullAt=Date.now(); syncMeta.uid=user; saveSync();
+  if(syncMeta.reviewImport){
+    if(row){openConflict(Date.parse(row.updated_at),localModifiedAt,row);return false}
+    if(!confirm('恢复的计划尚未上传。确认将这份本机数据发送到当前空白账号？'))return false;
+    return pushCloud(null);
+  }
   if(row && row.data) ensureDailyBackup(row.data).catch(function(){});
   if(forcePushPending()) return pushCloud(row);
   if(!row){
@@ -8064,16 +8202,16 @@ async function afterLogin(){
   const version=CalSync.calendarVersion(row);
   if(localDirtySincePush() && baseMatches(row)) return pushCloud(row);
   if(sameContent(cloudPayload(),row.data)){
-    confirmCalendarVersion(version,pendingEdit);
+    confirmCalendarVersion(version,pendingEdit,row.data);
     return true;
   }
   const hasMoved=Object.values(state.moved||{}).some(items=>items.length);
-  const localEmpty=!(state.items||[]).length && !hasMoved && !loadSaves().length;
+  const localEmpty=!(state.items||[]).length && !hasMoved && !state.planner && !loadSaves().length;
   if(!localDirtySincePush() && (localEmpty || syncMeta.lastPushAt)){
     // 同一版本内容不同也不能丢弃本机副本（旧版未标记的修改）。
     if(!baseMatches(row)){
       applyCloudData(row.data);
-      confirmCalendarVersion(version,pendingEdit);
+      confirmCalendarVersion(version,pendingEdit,row.data);
       return true;
     }
   }
@@ -8093,7 +8231,7 @@ function _normAlarm(a){
   return o;
 }
 function _normTypes(ts){ return (ts||[]).slice().sort(); }
-function _normItem(it){ return {id:it.id||"",text:it.text||"",star:!!it.star,color:it.color||"",note:String(it.note||""),period:_normPeriod(it.period),types:_normTypes(it.types),alarm:_normAlarm(it.alarm)}; }
+function _normItem(it){ return {activityId:it.activityId||"",id:it.id||"",text:it.text||"",star:!!it.star,color:it.color||"",note:String(it.note||""),period:_normPeriod(it.period),types:_normTypes(it.types),alarm:_normAlarm(it.alarm)}; }
 function _sortItems(a){ return a.sort(function(x,y){ return (x.id+x.text).localeCompare(y.id+y.text); }); }
 function _sortObj(o){
   const r={};
@@ -8111,7 +8249,7 @@ function _normState(st){
   Object.keys(st.baseAlarm||{}).sort().forEach(function(k){ const v=_normAlarm(st.baseAlarm[k]); if(v) baseAlarm[k]=v; });
   const types=(st.types||[]).map(function(t){ return {id:t.id||"",name:t.name||"",color:t.color||"",mark:t.mark||""}; })
     .sort(function(a,b){ return (a.id||"").localeCompare(b.id||""); });
-  return {items:items,moved:moved,deleted:_sortObj(st.deletedBase),baseName:_sortObj(st.baseName),baseColor:_sortObj(st.baseColor),baseStar:_sortObj(st.baseStar),baseNote:_sortObj(st.baseNote),
+  return {planner:st.planner||null,items:items,moved:moved,deleted:_sortObj(st.deletedBase),baseName:_sortObj(st.baseName),baseColor:_sortObj(st.baseColor),baseStar:_sortObj(st.baseStar),baseNote:_sortObj(st.baseNote),
     types:types,baseTypes:baseTypes,baseAlarm:baseAlarm};
 }
 function _normSaves(saves){
@@ -8190,7 +8328,77 @@ function dataSummary(d){
 }
 let conflictInfo=null;
 function updateSyncWarn(){ const el=document.getElementById("syncWarn"); if(el) el.hidden=!syncPaused; }
+// 只有同一账号、同一个已确认版本的快照可以作为共同基准。
+function reconcilePlan(row){
+  if(!window.CalPlan?.enabled||!row?.data?.state||!loggedIn()||!localDirtySincePush()||
+     !syncMeta.planBase||syncMeta.uid!==acc.uid||baseMatches(row)||forcePushPending()||syncMeta.reviewImport)return false;
+  const user=acc.uid, edit=pendingEdit, local=cloudPayload(), base=syncMeta.planBase;
+  const disk=localStorage.getItem(KEY), meta=localStorage.getItem(SYNC_KEY), saves=localStorage.getItem(SAVE_KEY);
+  const result=CalPlan.merge(base,local,row.data);
+  function accept(data){
+    if(!loggedIn()||privacyLocked()||acc.uid!==user||CalPlan.account()!==user||pendingEdit!==edit||
+       readPendingEdit()!==edit||localStorage.getItem(KEY)!==disk||disk!==JSON.stringify(local.state)||
+       localStorage.getItem(SYNC_KEY)!==meta||localStorage.getItem(SAVE_KEY)!==saves||syncMeta.planBase!==base||
+       !sameContent(local,cloudPayload()))throw Error('其他页面、账号或当前计划已变化，请重新同步');
+    if(data.conflicts.length)throw Error('还有未处理的差异');
+    const next=normalize(data.state), version=CalSync.calendarVersion(row), now=Date.now(), id=newId();
+    const updated={...syncMeta,version,lastPushAt:Date.parse(version.stamp),planBase:{state:row.data.state,saves:row.data.saves||[]}};
+    const raw=JSON.stringify(next);
+    CalPlan.commit({[KEY]:raw,[SAVE_KEY]:JSON.stringify(data.saves),[SYNC_KEY]:JSON.stringify(updated),
+      [PENDING_KEY]:id,[LOCAL_AT_KEY]:String(now),[UKEY]:null});
+    state=next;guestBase=raw;pendingEdit=id;localModifiedAt=now;syncMeta=updated;
+    undoStack.length=0;redoStack.length=0;updateUndoBtn();lastDataSig=dataCoreSig();
+    _effMonths=null;syncRangeSelects();render();closeConflict();conflictInfo=null;conflictRow=null;
+    clearTimeout(dirtyTimer);dirtyTimer=setTimeout(()=>{dirtyTimer=null;pushWithRetry()},150);
+    setSyncInfo('已合并到本机，等待云端确认');
+  }
+  if(!result.conflicts.length){accept(result);return true}
+  conflictRow=row;conflictInfo={row,cloudAt:Date.parse(row.updated_at),localAt:localModifiedAt};
+  syncPaused=true;updateSyncWarn();
+  const host=document.getElementById('cfText');
+  host.textContent='有 '+result.conflicts.length+' 处需要你选择。独立修改会一起保留。稍后处理可从同步提醒重新打开。';
+  const labels={people:'人员',places:'地点',notes:'笔记',media:'媒体',text:'名称',dates:'活动日期',rows:'预约',note:'备注',body:'正文',tasks:'清单',name:'名称'};
+  const choices=Object.create(null);
+  const format=v=>v===undefined?'已删除或未填写':typeof v==='string'?v:JSON.stringify(v,null,2);
+  for(const c of result.conflicts){
+    const field=document.createElement('fieldset'), legend=document.createElement('legend');
+    const [tab,id]=c.path;
+    const title=tab==='活动'?CalPlan.activities(local.state).get(id)?.name||CalPlan.activities(row.data.state).get(id)?.name:local.state.planner?.[tab]?.[id]?.name||row.data.state.planner?.[tab]?.[id]?.name;
+    legend.textContent=c.path.map((k,i)=>i===1&&title?title:labels[k]||k).join(' · ');
+    const old=document.createElement('p');old.textContent='上次一致时 · '+format(c.base);
+    field.append(legend,old);field.style.minWidth='0';
+    for(const [side,label,v] of [['local','保留本机',c.local],['cloud','保留云端',c.remote]]){
+      const option=document.createElement('label'),radio=document.createElement('input'),detail=document.createElement('pre');
+      radio.type='radio';radio.name=c.token;radio.onchange=()=>choices[c.token]=side;
+      detail.textContent=format(v);detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:10em;overflow:auto';
+      option.append(radio,label,detail);field.append(option);
+    }
+    const extra=tab==='notes'&&c.path[2]==='body'?['both','保留本机正文，云端另存一篇']:
+      tab==='活动'&&c.path.length===2&&(!c.local||!c.remote)?['copy','保留删除，另存为待定活动（不继承提醒和预约承诺）']:null;
+    if(extra){
+      const option=document.createElement('label'),radio=document.createElement('input');
+      radio.type='radio';radio.name=c.token;radio.onchange=()=>choices[c.token]=extra[0];
+      option.append(radio,extra[1]);field.append(option);
+    }
+    host.append(field);
+  }
+  const btn=document.createElement('button'),msg=document.createElement('p');
+  btn.textContent='保存选择并同步';btn.className='tbtn';
+  btn.onclick=()=>{
+    try{
+      if(Object.keys(choices).length!==result.conflicts.length)throw Error('请逐项选择要保留的内容');
+      accept(CalPlan.merge(base,local,row.data,choices));
+    }catch(e){msg.textContent=e.message}
+  };
+  host.append(btn,msg);host.style.cssText='max-height:55vh;overflow:auto';
+  for(const key of ['cfUseCloud','cfUseLocal'])document.getElementById(key).hidden=true;
+  document.getElementById('conflictMask').hidden=false;
+  return true;
+}
 function openConflict(cloudAt,localAt,row){
+  if(reconcilePlan(row))return;
+  for(const key of ['cfUseCloud','cfUseLocal'])document.getElementById(key).hidden=false;
+  document.getElementById('cfText').style.cssText='';
   clearTimeout(dirtyTimer); dirtyTimer=null;
   clearTimeout(dirtyRetryTimer); dirtyRetryTimer=null;
   clearTimeout(rateRetryTimer); rateRetryTimer=null;
@@ -8211,6 +8419,13 @@ function closeConflict(){
   // 关弹窗就把暂停一起解除：否则用户点「取消」后 syncPaused 一直是 true，
   // 顶部「自动同步已暂停」永久挂着，界面看着像坏了（2026-12-14 补）
   syncPaused=false; updateSyncWarn();
+}
+function deferPlanConflict(){
+  if(window.CalPlan?.enabled&&conflictInfo){
+    document.getElementById('conflictMask').hidden=true;
+    syncPaused=true;updateSyncWarn();return;
+  }
+  closeConflict();
 }
 
 // —— 先持久化本次修改标记，再等 5 秒合并上传 ——
@@ -8253,7 +8468,7 @@ async function pushWithRetry(){
 let lastDataSig=null;
 function dataCoreSig(){
   return JSON.stringify({
-    items:state.items||[], moved:state.moved||{}, deleted:state.deletedBase||{},
+    planner:state.planner||null,items:state.items||[], moved:state.moved||{}, deleted:state.deletedBase||{},
     baseName:state.baseName||"", baseColor:state.baseColor||{}, baseStar:state.baseStar||{}, baseNote:state.baseNote||{},
     types:state.types||[], baseTypes:state.baseTypes||{}, baseAlarm:state.baseAlarm||{}
   });
@@ -8308,7 +8523,7 @@ function guestConflict(raw){
   };
   bar.querySelector("span").textContent=kept?"保存冲突，副本仅在此标签页保留。请在关闭前导出，再核对计划。":"保存失败，请勿关页，立即导出副本。";
   bar.querySelector("button").onclick=()=>{
-    const url=URL.createObjectURL(new Blob([JSON.stringify({magic:BACKUP_MAGIC,conflictOnly:true,time:timeStamp(),data:{[KEY]:raw}})],{type:"application/json"}));
+    const url=URL.createObjectURL(new Blob([JSON.stringify({magic:BACKUP_MAGIC,conflictOnly:true,time:timeStamp(),data:{[KEY.slice(planPrefix.length)]:raw}})],{type:"application/json"}));
     const a=document.createElement("a");a.href=url;a.download="画饼日历冲突副本.json";a.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
@@ -8397,9 +8612,32 @@ try{
   const oSave=save, oSaveUi=saveUi, oPersist=persistSaves;
   lastDataSig=dataCoreSig();
   // 只有活动数据真的变了才触发上传；界面设置（主题、布局、月份范围、滚动）只存本机，但下次上传时会一起带上
-  save=function(){ if(!loggedIn()&&!applyingCloud) return saveGuest(); const r=oSave.apply(this,arguments); guestBase=JSON.stringify(state); const sig=dataCoreSig(); if(sig!==lastDataSig){ lastDataSig=sig; cloudMarkDirty(); } return r; };
+  save=function(){
+    if(!loggedIn()&&!applyingCloud)return saveGuest();
+    const sig=dataCoreSig();
+    if(planPrefix&&!applyingCloud){
+      if(privacyLocked()||CalSpace.owner!==acc.uid||CalPlan.account()!==acc.uid||localStorage.getItem(KEY)!==guestBase||readPendingEdit()!==pendingEdit){
+        setSyncInfo('其他页面已有修改，本页尚未保存，请核对');return false;
+      }
+      const next=JSON.stringify(state),changed=sig!==lastDataSig,id=newId(),now=Date.now();
+      try{
+        const changes={[KEY]:next};
+        if(changed)Object.assign(changes,{[PENDING_KEY]:id,[LOCAL_AT_KEY]:String(now)});
+        CalPlan.commit(changes);
+        guestBase=next;lastDataSig=sig;_effMonths=null;
+        if(changed){
+          pendingEdit=id;localModifiedAt=now;
+          clearTimeout(dirtyTimer);dirtyTimer=setTimeout(()=>{dirtyTimer=null;pushWithRetry()},5000);
+        }
+        return true;
+      }catch(e){warnStorage();setSyncInfo('本机保存失败，请保留页面并导出副本');return false}
+    }
+    const r=oSave.apply(this,arguments);guestBase=JSON.stringify(state);
+    if(sig!==lastDataSig){lastDataSig=sig;cloudMarkDirty()}
+    return r;
+  };
   saveUi=function(){ return oSaveUi.apply(this,arguments); };
-  persistSaves=function(){ const r=oPersist.apply(this,arguments); cloudMarkDirty(); return r; };
+  persistSaves=function(){const r=oPersist.apply(this,arguments);if(r)cloudMarkDirty();return r};
 })();
 
 // —— 切回页面时检查云端是否有更新（不做定时轮询）——
@@ -8422,6 +8660,7 @@ window.addEventListener("focus",()=>{ checkCloudOnReturn(); });
 function setAccMsg(t,err,ok){ const el=document.getElementById("accMsg"); if(!el) return; el.textContent=t||""; el.className="acc-msg"+(err?" err":ok?" ok":""); }
 function setAccMsg2(t,err,ok){ const el=document.getElementById("accMsg2"); if(!el) return; el.textContent=t||""; el.className="acc-msg"+(err?" err":ok?" ok":""); }
 function setSyncInfo(extra){
+  if(planPrefix)window.dispatchEvent(new CustomEvent('plan-sync',{detail:extra}));
   const el=document.getElementById("accSyncInfo"); if(!el) return;
   if(syncPaused){ el.textContent="存在未解决的数据差异，自动同步已暂停"; return; }
   const bits=[];
@@ -8520,6 +8759,7 @@ async function accSubmit(){
       saveHint(name,hint);
       if(acc&&acc.uid) await upsertProfile(acc.uid,username);
       const qaOk=await setSecurityQA(qaQ,qaA);
+      if(planPrefix){location.reload();return}
       updateAccView(); // 账号已创建，先把界面切到已登录，避免后续上传失败被误认为注册失败
       try{
         if(!await pushCloud()) throw new Error("尚未收到上传确认");
@@ -8529,6 +8769,7 @@ async function accSubmit(){
       }
     }else{
       await doLogin(name,pass);
+      if(planPrefix){location.reload();return}
       if(window.Cal&&Cal.guardAccountSwitch){
         const _uid=acc&&acc.uid;
         const _sw=Cal.guardAccountSwitch(_uid,clearLocalData);
@@ -8727,7 +8968,7 @@ document.getElementById("cfUseCloud").addEventListener("click",()=>{
   if(!row || pendingEdit!==readPendingEdit()) return setSyncInfo("其他页面已有改动，请刷新后同步");
   closeConflict(); syncPaused=false; updateSyncWarn();
   if(row&&row.data) applyCloudData(row.data);
-  confirmCalendarVersion(CalSync.calendarVersion(row),pendingEdit);
+  confirmCalendarVersion(CalSync.calendarVersion(row),pendingEdit,row.data);
   setSyncInfo("已用云端数据覆盖本地");
 });
 document.getElementById("cfUseLocal").addEventListener("click",async()=>{
@@ -8736,9 +8977,9 @@ document.getElementById("cfUseLocal").addEventListener("click",async()=>{
   try{ if(await pushCloud(row)) setSyncInfo("已用本地数据覆盖云端"); }
   catch(e){ setSyncInfo("上传失败："+friendly(e)); }
 });
-document.getElementById("cfCancel").addEventListener("click",()=>{ closeConflict(); setSyncInfo(); updateSyncWarn(); });
-document.getElementById("cfCloseBtn").addEventListener("click",()=>{ closeConflict(); setSyncInfo(); updateSyncWarn(); });
-document.getElementById("conflictMask").addEventListener("click",e=>{ if(e.target.id==="conflictMask"){ closeConflict(); setSyncInfo(); updateSyncWarn(); } });
+document.getElementById("cfCancel").addEventListener("click",()=>{ deferPlanConflict(); setSyncInfo(); updateSyncWarn(); });
+document.getElementById("cfCloseBtn").addEventListener("click",()=>{ deferPlanConflict(); setSyncInfo(); updateSyncWarn(); });
+document.getElementById("conflictMask").addEventListener("click",e=>{ if(e.target.id==="conflictMask"){ deferPlanConflict(); setSyncInfo(); updateSyncWarn(); } });
 document.getElementById("syncWarnBtn").addEventListener("click",()=>{ if(conflictInfo) openConflict(conflictInfo.cloudAt,conflictInfo.localAt,conflictInfo.row); });
 
 // —— 启动 ——
@@ -8760,9 +9001,1196 @@ if(window.CalSync){
   setTimeout(function(){ CalSync.ensureDailyBackup({}).catch(function(){}); },3000);
 }
 try{
-  const _bc=new BroadcastChannel("cos_data_changed_v1");
+  const _bc=new BroadcastChannel(planPrefix+"cos_data_changed_v1");
   _bc.onmessage=function(){ location.reload(); };
 }catch(e){}
+</script>
+<style>
+#planNav{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0 10px}
+#planNav[hidden],#planDesk [hidden]{display:none!important}
+#planNav small{font-size:12px;margin-left:auto}
+#planDesk{--ink:#382b3a;--muted:#725768;--paper:#fffafd;--line:#e9d7e0;--card:white;--rose:#982e57;--tint:#f8e8ef;
+ width:min(820px,96vw);max-width:96vw;max-height:92dvh;padding:0;border:0;border-radius:18px;background:var(--paper);color:var(--ink);font:15px/1.65 "Microsoft YaHei",sans-serif;overflow:auto;overscroll-behavior:contain}
+#planDesk::backdrop{background:#24152c70}
+html.dark #planDesk{--paper:#1e2031;--card:#2b3046;--ink:#fff;--muted:#c7cde0;--line:#494e66;--rose:#ffbed5;--tint:#473247;color-scheme:dark}
+#planDesk :is(button,select,input,textarea){font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 11px;background:var(--card);max-width:100%;min-width:0}
+#planDesk :is(input:not([type=checkbox]),textarea,select){width:100%;display:block}
+#planDesk textarea{min-height:104px;resize:vertical}
+#planDesk button{cursor:pointer;font-size:14px}
+#planDesk button:is(:hover,.current){background:var(--tint);color:var(--rose)}
+#planDesk button.strong{background:#992955;color:#fff;border-color:#992955}
+#planDesk .barP,#planDesk .flexP{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#planDesk .barP{position:sticky;top:0;background:var(--paper);border-bottom:1px solid var(--line);padding:12px 18px;z-index:1}
+#planDesk .barP strong{flex:1;font-size:19px}
+#planDesk .canvasP{padding:18px;overflow-wrap:anywhere}
+#planDesk .gridP{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
+#planDesk .boxP{margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+#planDesk :is(h3,p){margin:6px 0 10px}
+#planDesk :is(label,small){display:block;font-size:14px;color:var(--muted)}
+#planDesk .warnP{color:var(--rose);font-weight:bold}
+#planDesk .spacerP{flex:1}
+#planDesk input[type=checkbox]{accent-color:#982e57;vertical-align:middle;width:17px;height:17px}
+#planDesk .noteP{white-space:pre-wrap}
+#planDesk :is(video,img){max-width:100%;max-height:55vh;border-radius:10px}
+#planDesk a{color:var(--rose)}
+@media(max-width:600px){#planDesk .gridP{grid-template-columns:1fr}#planDesk .barP,#planDesk .canvasP{padding:12px}#planDesk .barP strong{font-size:16px}#planNav .tbtn{font-size:12px;padding:6px 9px}#planNav small{width:100%}}
+</style>
+<dialog id="planDesk" aria-label="画饼计划"></dialog>
+<script>
+// 四个视图共用同一份日历。弹窗里的表单只在确认后写入。
+if(window.CalPlan?.enabled) (function planner(P){
+  const desk=document.getElementById('planDesk'), nav=document.getElementById('planNav');
+  nav.hidden=false;document.title='画饼计划';
+  document.querySelector('.htitle h1').textContent='画饼计划';
+  const $=id=>desk.querySelector('#'+id), safe=x=>esc(x??'');
+  const templates={
+    '空白笔记':[], '出 COS 准备':['服装','假发','道具','鞋子','应急用品'],
+    '团片策划':['角色分配','人员安排','集合时间','场地','动作参考'],
+    '约妆记录':['角色','妆面要求','参考图','实际效果'],
+    '场地评价':['交通','环境','灯光','费用','注意事项'],
+    '拍摄复盘':['满意之处','待改进','返图记录']
+  };
+  const kinds={people:'人员',places:'地点',notes:'笔记'};
+  const views={events:'活动',route:'地图',notes:'笔记',people:'资料库',media:'媒体'};
+  const tabs={events:'活动清单',route:'我的行程',people:'人员',places:'地点',notes:'笔记',media:'媒体库'};
+  const db=()=>state.planner||P.empty(), acts=()=>P.activities(state);
+  let current,stack=[],owner,raw,actions=[],editing=false,urls=[];
+  const get=k=>$(k).value.trim();
+  const text=(k,label,v='',type='text',more='')=>'<label>'+label+'<input id="'+k+'" type="'+type+'" value="'+safe(v)+'" maxlength="160" '+more+'></label>';
+  const area=(k,label,v='')=>'<label>'+label+'<textarea id="'+k+'" maxlength="12000">'+safe(v)+'</textarea></label>';
+  const check=(k,label,yes=false)=>'<label><input id="'+k+'" type="checkbox" '+(yes?'checked':'')+'> '+safe(label)+'</label>';
+  const select=(k,label,opts,v='')=>'<label>'+label+'<select id="'+k+'">'+Object.entries(opts).map(([i,n])=>'<option value="'+safe(i)+'" '+(i===v?'selected':'')+'>'+safe(n)+'</option>').join('')+'</select></label>';
+  const names=type=>Object.fromEntries(Object.entries(db()[type]).map(([k,v])=>[k,v.name+(v.kind?' · '+v.kind:'')+(v.area?' · '+v.area:'')]));
+  const flex=h=>'<div class="flexP">'+h+'</div>',grid=h=>'<div class="gridP">'+h+'</div>';
+  const box=h=>'<div class="boxP">'+h+'</div>';
+  const gap='<span class="spacerP"></span>';
+  const none=s=>'<p><small>'+safe(s)+'</small></p>';
+  function button(label,fn,css=''){
+    return '<button type="button" class="'+css+'" data-run="'+(actions.push(fn)-1)+'">'+safe(label)+'</button>';
+  }
+  function status(){
+    const el=document.getElementById('planStatus');
+    el.textContent=!loggedIn()?'游客 · 仅保存在本机':syncPaused?'需要核对同步冲突':!navigator.onLine?'当前离线，已保存的修改稍后同步':pushing?'正在同步':localDirtySincePush()?'本机已保存 · 待同步':syncMeta.version?'计划已同步 · 原件仅本机':'本机记录';
+  }
+  function checkOwner(){
+    if(CalSpace.owner!==owner||P.account()!==owner||owner!==(acc?.uid||''))throw Error('账号已变化，请刷新');
+  }
+  function mutate(fn){
+    checkOwner();
+    if(raw!==JSON.stringify(state)||guestPending||document.getElementById('guestConflict'))throw Error('日历已变化，请重新打开后再修改');
+    const prev=snapshot(),next=snapshot(),p=next.planner??=P.empty();
+    fn(p,next);
+    P.validate(p);
+    if(JSON.stringify(next)===raw)return;
+    if(localStorage.getItem(KEY)!==guestBase)throw Error('其他页面已有改动，请先刷新核对');
+    pushHistory();
+    state=next;
+    try{
+      if(!loggedIn()){
+        if(calendarAccountOnDisk())throw Error('请刷新账号状态');
+        localStorage.setItem(KEY,JSON.stringify(next));
+        guestBase=localStorage.getItem(KEY);
+        if(guestBase!==JSON.stringify(next))throw Error('保存校验失败');
+        saveHist();
+      }else{
+        if(privacyLocked()||pendingEdit!==readPendingEdit())throw Error('账号或其他页面已变化，暂停保存');
+        const edit=P.id(),ts=Date.now();
+        P.commit({[KEY]:JSON.stringify(next),[PENDING_KEY]:edit,[LOCAL_AT_KEY]:String(ts)});
+        guestBase=JSON.stringify(next);
+        localModifiedAt=ts;pendingEdit=edit;
+        clearTimeout(dirtyTimer);dirtyTimer=setTimeout(()=>{dirtyTimer=null;pushWithRetry()},5000);
+      }
+    }catch(e){state=prev;undoStack.pop();saveHist();updateUndoBtn();throw Error('本机未保存，请保留当前页面。'+e.message)}
+    lastDataSig=dataCoreSig();raw=JSON.stringify(state);
+    render();status();editing=false;
+  }
+  function go(type,id='',args={},replace=false){
+    if(desk.open&&!replace)stack.push({...current,scroll:desk.scrollTop});
+    current={type,id,args};draw();
+  }
+  function exit(){
+    if(editing&&!confirm('放弃尚未保存的修改？'))return;
+    editing=false;
+    if(stack.length){current=stack.pop();draw();desk.scrollTop=current.scroll||0}
+    else desk.close();
+  }
+  function start(type,id='',args={}){
+    owner=acc?.uid||'';stack=[];go(type,id,args,true);
+  }
+  function release(){stopMap?.();urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
+  desk.onclose=()=>{release();desk.replaceChildren();actions=[];stack=[];editing=false};
+  desk.oncancel=e=>{e.preventDefault();exit()};
+  desk.oninput=e=>{if(e.target.closest('[data-edit]'))editing=true};
+  desk.onclick=async e=>{
+    const b=e.target.closest('[data-run]');if(!b||b.disabled)return;
+    b.disabled=true;
+    try{checkOwner();await actions[b.dataset.run]()}
+    catch(ex){if($('errP')){$('errP').textContent=ex.message;$('errP').scrollIntoView({block:'nearest'})}}
+    finally{b.disabled=false}
+  };
+  window.addEventListener('storage',e=>{
+    if(desk.open&&(e.key===ACC_KEY||e.key===null)&&P.account()!==owner)desk.close();
+  });
+  Cal.registerSwipeBack(()=>{if(!desk.open)return false;exit();return true});
+  nav.onclick=e=>{if(e.target.dataset.tab)start(e.target.dataset.tab)};
+  window.addEventListener('plan-sync',e=>{
+    status();if(e.detail)document.getElementById('planStatus').textContent=e.detail;
+  });
+  window.addEventListener('online',status);window.addEventListener('offline',status);
+  function draw(){
+    checkOwner();P.validate(state.planner);
+    release();actions=[];editing=false;raw=JSON.stringify(state);
+    const {type,id,args}=current;
+    let title=tabs[type]||({event:'活动详情',schedule:'编辑活动',row:'行程安排',edit:'编辑资料',share:'生成行程',new:'新建计划',links:'关联活动',preview:'查看媒体',migration:'导入原有标记'})[type]||'画饼计划';
+    let head='<div class="barP">'+(stack.length?button('‹ 返回',exit):'')+'<strong>'+title+'</strong>'+button('关闭',()=>{if(!editing||confirm('放弃未保存的修改？'))desk.close()})+'</div>';
+    let content='';
+    if(tabs[type])content=flex(Object.entries(tabs).map(([k,v])=>button(v,()=>{stack=[];go(k,'',{},true)},type===k?'current':'')).join(''));
+    let onload;
+    if(type==='events'){
+      content+=box(grid(select('filterPerson','人员',{'':'全部人员',...names('people')},args.person)+select('filterPlace','地点',{'':'全部地点',...names('places')},args.place))+flex(button('筛选',()=>go('events','',{person:get('filterPerson'),place:get('filterPlace')},true))+gap+button('＋ 新建活动',()=>go('new'),'strong')));
+      const found=[...acts().values()].filter(g=>{
+        const rows=Object.values(db().events[g.id]?.rows||{});
+        return (!args.person||rows.some(r=>r.person===args.person))&&(!args.place||rows.some(r=>r.place===args.place));
+      }).sort((a,b)=>(a.days[0]||'9999').localeCompare(b.days[0]||'9999'));
+      content+=found.map(g=>box(flex('<b>'+safe(g.name)+'</b>'+gap+button('查看安排',()=>go('event',g.id)))+none(dateRange(g))+rowCards(g.id,false))).join('')||none('还没有符合条件的活动，可以先记一个待定计划。');
+    }else if(type==='new'){
+      content+='<div data-edit>'+text('newP','活动名称','','text','maxlength="40"')+grid(text('dayP','日期，留空则待定',args.day,'date')+text('spanP','持续天数',1,'number','min="1" max="31"'))+
+        button('保存并安排',()=>{
+          const name=get('newP'),day=get('dayP'),n=+get('spanP'),event=P.id();
+          if(!name||name.length>40||!Number.isInteger(n)||n<1||n>31)throw Error('请填写不超过 40 字的名称，持续 1～31 天');
+          if(day&&!/^\d{4}-\d\d-\d\d$/.test(day))throw Error('请核对年份');
+          mutate((p,s)=>{
+            if(day){
+              for(let i=0;i<n;i++){
+                const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);
+                (s.moved[P.key(d.toISOString().slice(0,10))]??=[]).push({activityId:event,id:P.id(),rid:P.id(),text:name,color:'moved',span:n,gid:n>1?event:null,orig:null,fixedColor:null});
+              }
+            }else s.items.push({activityId:event,rid:P.id(),text:name,period:null});
+            if(args.place||args.person)addLink(p,event,args);
+          });
+          go('event',event,{},true);
+        },'strong')+'</div>';
+    }else if(type==='schedule'){content+=editSchedule(id)}
+    else if(type==='event'){
+      const g=acts().get(id);
+      if(!g)content+=none('活动已移除，可关闭后撤回。');
+      else{
+        const d=db().events[id]||{};
+        content+='<h3>'+safe(g.name)+'</h3>'+none(dateRange(g))+(g.items[0].note?none(g.items[0].note):'')+flex(button('编辑或改期',()=>go('schedule',id))+button('＋ 地点或人员',()=>go('row','',{event:id}),'strong')+button('生成行程',()=>go('share',id))+button('复制为待定',()=>{
+          const event=P.id();
+          mutate((p,s)=>{
+            s.items.push({activityId:event,text:g.name,rid:P.id(),period:null});
+            const dupe=P.clone(d);dupe.rows=Object.fromEntries(Object.values(d.rows||{}).map(r=>[P.id(),{...r,day:'',endDay:'',status:'意向'}]));p.events[event]=dupe;
+          });go('event',event,{},true);
+        }))+rowCards(id,true)+related('events',id)+attachments('events',id);
+      }
+    }else if(type==='row'){content+=rowForm(id,args);onload=bindRow}
+    else if(type==='route'){
+      const list=P.timeline(state).filter(r=>r.status!=='已取消');
+      const day=args.day||list.find(x=>x.day)?.day||new Date().toISOString().slice(0,10);
+      content+=box(text('routeDay','行程日期',day,'date')+flex(button('查看当天',()=>go('route','',{day:get('routeDay')},true))+button('＋ 当天活动',()=>go('new','',{day:get('routeDay')}))+button('我的标记',()=>go('places'))));
+      const rows=list.filter(r=>r.day===day);
+      content+=mapPanel(rows);
+      content+=rows.map(r=>rowCard(r,false,true)).join('')||none('当天还没有已定行程。');
+      if(list.some(r=>!r.day))content+='<h3>未定日期</h3>'+list.filter(r=>!r.day).map(r=>rowCard(r,false,true)).join('');
+    }else if(type==='share'){content+=shareForm(id);onload=bindShare}
+    else if(kinds[type])content+=library(type,args);
+    else if(type==='links'){
+      content+=button('＋ 新建关联计划',()=>go('new','',args),'strong')+
+        [...acts().values()].map(g=>box(flex(safe(g.name)+' · '+safe(dateRange(g))+gap+button('关联',()=>{
+          mutate(p=>addLink(p,g.id,args));go('event',g.id,{},true);
+        })))).join('');
+    }else if(type==='edit'){content+=editCard(id,args);onload=()=>bindCard(id,args)}
+    else if(type==='media'){content+=mediaHome(args);onload=loadMedia}
+    else if(type==='migration'){onload=importMarkers}
+    desk.innerHTML=head+'<div class="canvasP">'+content+'<div class="warnP" id="errP" role="alert"></div></div>';
+    if(!desk.open)desk.showModal();
+    desk.scrollTop=0;
+    if($('qP'))$('qP').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)go(type,'',{q:get('qP')},true)};
+    if($('routeDay'))$('routeDay').onchange=()=>go('route','',{day:get('routeDay')},true);
+    if(onload)Promise.resolve(onload()).catch(e=>{if($('errP'))$('errP').textContent=e.message});
+  }
+  function editSchedule(id){
+    const g=acts().get(id);
+    if(!g)return none('活动已移除');
+    const first=g.items[0],rows=Object.values(db().events[id]?.rows||{});
+    return '<div data-edit>'+text('renameP','活动名称',g.name,'text','maxlength="100"')+
+      grid(text('dateP','开始日 · 清空转为待定',g.days[0],'date')+text('lengthP','持续天数',g.days.length||1,'number','min="1" max="31"'))+
+      area('activityMemoP','活动备注',first.note)+check('starP','星标',first.star)+
+      none('改期不会移动已登记的预约。请与相关人员确认后再单独改时间。')+
+      flex(button('保存修改',()=>{
+        const name=get('renameP'),day=get('dateP'),n=Number(get('lengthP')),note=get('activityMemoP'),star=$('starP').checked;
+        if(!name||name.length>100||note.length>NOTE_MAX||!Number.isInteger(n)||n<1||n>31)throw Error('请填写名称、1～31 天和不超过 '+NOTE_MAX+' 字的备注');
+        const dates=[];
+        if(day){
+          if(!/^\d{4}-\d\d-\d\d$/.test(day))throw Error('请核对日期');
+          for(let i=0;i<n;i++)dates.push(new Date(Date.parse(day)+i*86400000).toISOString().slice(0,10));
+        }
+        const change=day!==(g.days[0]||'')||!!day&&n!==g.days.length;
+        const affected=rows.filter(r=>r.day&&r.status!=='已取消'&&!dates.includes(r.day));
+        if(change&&affected.length&&!confirm('有 '+affected.length+' 条安排在新日期之外，保留原时间并标记为待核对？'))return;
+        const apply=x=>{
+          x.activityId=id;x.text=name;
+          if(note)x.note=note;else delete x.note;
+          if(star)x.star=true;else delete x.star;
+        };
+        mutate((p,s)=>{
+          if(!change){P.all(s).filter(x=>P.aid(x)===id).forEach(apply);return}
+          s.items=s.items.filter(x=>P.aid(x)!==id);
+          for(const k of Object.keys(s.moved)){
+            s.moved[k]=s.moved[k].filter(x=>P.aid(x)!==id);
+            if(!s.moved[k].length)delete s.moved[k];
+          }
+          if(!day){
+            const pending={rid:first.rid||P.id(),period:null,types:first.types||[]};
+            if(first.alarm)pending.alarm=P.clone(first.alarm);
+            apply(pending);s.items.push(pending);
+          }else dates.forEach((d,i)=>{
+            const old=g.items[i];
+            const item={...P.clone(old||first),id:old?.id||P.id(),rid:old?.rid||P.id(),color:first.color||'moved',gid:n>1?id:null,span:n};
+            delete item.period;apply(item);
+            (s.moved[P.key(d)]??=[]).push(item);
+          });
+        });
+        editing=false;exit();
+      },'strong')+button('删除活动',()=>{
+        if(!confirm('删除「'+g.name+'」和 '+rows.length+' 条安排？保留笔记、资料和本机原件。'))return;
+        mutate((p,s)=>{
+          s.items=s.items.filter(x=>P.aid(x)!==id);
+          for(const k of Object.keys(s.moved)){
+            s.moved[k]=s.moved[k].filter(x=>P.aid(x)!==id);
+            if(!s.moved[k].length)delete s.moved[k];
+          }
+          delete p.events[id];
+          for(const note of Object.values(p.notes))if(note.refs)delete note.refs['events:'+id];
+        });
+        stack=[];go('events','',{},true);
+      }))+'</div>';
+  }
+  function dateRange(g){return g.days.length?g.days[0]+(g.days.length>1?' 至 '+g.days.at(-1):''):'日期待定'}
+  function addLink(p,event,args){
+    const rows=((p.events[event]??={}).rows??={});
+    if(Object.values(rows).some(r=>args.person?r.person===args.person:r.place===args.place))return;
+    const a=p.people[args.person],b=p.places[args.place];
+    rows[P.id()]={type:a?.kind||'活动地点',person:args.person||'',who:a?.name||'',place:args.place||'',where:b?.name||'',address:b?.address||'',...(coords(b)?{lng:b.lng,lat:b.lat}:{}),day:args.day||'',status:'意向'};
+  }
+  function rowCards(id,edit){return P.timeline(state).filter(r=>r.event===id).map(r=>rowCard(r,edit,false)).join('')}
+  function rowCard(r,edit,jump){
+    const warn=P.timeline(state).filter(other=>other.id!==r.id&&P.overlap(r,other));
+    const label=[r.day||'日期待定',r.start||'时间待定',r.end?(r.endDay&&r.endDay!==r.day?r.endDay+' ':'')+r.end:''].filter(Boolean).join(' ');
+    const loc=[r.where,r.address].filter(Boolean).join(' · ');
+    return box(flex('<b>'+safe(r.type)+'</b> '+safe([r.who,r.role,r.client,r.status].filter(Boolean).join(' · '))+gap+
+      (edit?button('编辑',()=>go('row',r.id,{event:r.event})):jump?button(r.eventName,()=>go('event',r.event)):'') )+
+      none(label)+(loc?'<div>'+safe(loc)+'　<a rel="noreferrer noopener" target="_blank" href="https://uri.amap.com/'+(coords(r)?'marker?position='+coords(r).join(','):'search?keyword='+encodeURIComponent(r.address||r.where))+'">地图查看</a></div>':'')+
+      (r.review?'<div class="warnP">日期与活动不一致，需核对</div>':'')+
+      (r.status!=='已取消'&&(!r.start||!r.end)?none('起止时间不全，暂不能判断冲突。'):'')+
+      (warn.length?'<div class="warnP">时间重叠 · '+safe(warn.map(w=>w.eventName+' '+w.start).join('、'))+'</div>':'')+(edit&&r.memo?none(r.memo):''));
+  }
+  function coords(obj){
+    if(!obj||obj.lng==null||obj.lat==null||obj.lng===''||obj.lat==='')return null;
+    const x=Number(obj.lng),y=Number(obj.lat);
+    return Math.abs(x)<=180&&Math.abs(y)<=90?[x,y]:null;
+  }
+  // 仅在独立沙箱里执行。只传坐标，点选和搜索结果必须由主页面上的用户操作确认。
+  function isolatedMap(key,sec,points,editable){
+    const send=(kind,data)=>parent.postMessage({kind,data},'*');
+    window._AMapSecurityConfig={securityJsCode:sec};
+    const loader=document.createElement('script');
+    loader.src='https://webapi.amap.com/maps?v=2.0&key='+key;
+    loader.onerror=()=>send('failed');
+    loader.onload=()=>{
+      try{
+        const map=new AMap.Map('map',{zoom:13,center:points[0]||[116.397,39.908]});
+        const pins=points.map((position,i)=>{
+          const pin=new AMap.Marker({position,map,title:String(i+1)});
+          pin.on('click',()=>send('jump',i));return pin;
+        });
+        if(pins.length>1)map.setFitView(pins);
+        if(editable){
+          let pin;
+          const select=loc=>{
+            const a=[loc.getLng(),loc.getLat()];
+            if(pin)pin.setMap(null);
+            pin=new AMap.Marker({position:a,map});
+            map.setCenter(a);send('pick',a);
+          };
+          map.on('click',e=>select(e.lnglat));
+          const form=document.querySelector('form');form.hidden=false;
+          form.onsubmit=e=>{
+            e.preventDefault();
+            const q=document.querySelector('input').value.trim();if(!q)return;
+            AMap.plugin('AMap.Geocoder',()=>new AMap.Geocoder().getLocation(q,(s,r)=>{
+              if(s==='complete'&&r.geocodes?.length)select(r.geocodes[0].location);
+              else send('miss');
+            }));
+          };
+        }
+        send('ready');
+      }catch{send('failed')}
+    };
+    document.head.append(loader);
+  }
+  let stopMap;
+  function mapPanel(items,edit=false){
+    if(window.Capacitor?.isNativePlatform?.())return none('安卓壳保留文字行程，可使用外部导航。');
+    const list=items.filter(x=>coords(x));
+    return flex(button(edit?'地图选点':'查看地图 · '+list.length+' 个坐标',async()=>{
+      if(!confirm('打开在线高德地图？将向地图服务发送地图坐标和主动搜索的内容。'))return;
+      const host=$('mapHostP'),here=current;
+      const source=await fetch('/mua/index.html',{credentials:'omit',cache:'no-store'}).then(r=>r.text());
+      if(here!==current||!host?.isConnected)return;
+      const key=source.match(/const AMAP_KEY='([\w-]+)'/)?.[1],sec=source.match(/const AMAP_SEC='([\w-]+)'/)?.[1];
+      if(!key||!sec)throw Error('暂时无法打开在线地图，请手动填写');
+      stopMap?.();
+      const frame=document.createElement('iframe'),hint=document.createElement('p'),apply=document.createElement('button');
+      frame.title='在线地图';frame.sandbox='allow-scripts';frame.referrerPolicy='no-referrer';
+      frame.style.cssText='width:100%;height:320px;border:0;border-radius:12px';
+      hint.textContent='地图加载中…';apply.hidden=true;
+      host.replaceChildren(frame,hint,apply);
+      const fail=()=>hint.textContent='地图暂时不可用，仍可手动填地址或查看行程。';
+      const timer=setTimeout(fail,12000);
+      function reply(e){
+        if(e.source!==frame.contentWindow||e.origin!=='null'||!host.isConnected||!e.data)return;
+        const {kind,data}=e.data;
+        if(kind==='ready'){clearTimeout(timer);hint.textContent=edit?'点击地图或回车搜索，再确认坐标。':'点击标记后可查看详情。'}
+        if(kind==='failed')fail();
+        if(kind==='miss')hint.textContent='找不到地址，请补充城市和街道。';
+        if(kind==='pick'&&edit&&Array.isArray(data)&&data.length===2&&data.every(Number.isFinite)&&coords({lng:data[0],lat:data[1]})){
+          const a=data.map(v=>v.toFixed(6));
+          hint.textContent='选中 '+a.join('，');apply.textContent='使用该坐标';apply.hidden=false;
+          apply.onclick=()=>{$('lngP').value=a[0];$('latP').value=a[1];editing=true;stopMap();host.replaceChildren()};
+        }
+        if(kind==='jump'&&!edit&&Number.isInteger(data)&&list[data]){
+          const r=list[data];
+          hint.textContent=r.where||r.name||r.address||'查看详情';apply.hidden=false;apply.textContent=r.event?'查看活动':'查看地点';
+          apply.onclick=()=>r.event?go('event',r.event):go('edit',r.key,{table:'places'});
+        }
+      }
+      window.addEventListener('message',reply);
+      stopMap=()=>{clearTimeout(timer);window.removeEventListener('message',reply);frame.remove();stopMap=null};
+      frame.srcdoc='<!doctype html><meta charset="utf-8"><style>body{margin:0}#map{height:100vh}form{position:absolute;top:6px;left:8px;z-index:300}input,button{font-size:16px;padding:6px}</style><div id="map"></div><form hidden><input placeholder="城市、地址"><button>搜索</button></form><script>('+isolatedMap.toString()+')('+[key,sec,list.map(coords),edit].map(v=>JSON.stringify(v)).join(',')+')<\/script>';
+    }))+'<div id="mapHostP"></div>';
+  }
+  function positionFields(obj){
+    return '<details><summary>地图坐标 · 选填</summary>'+grid(text('lngP','高德经度',obj.lng)+text('latP','高德纬度',obj.lat))+mapPanel([obj],true)+'</details>';
+  }
+  function readPoint(obj){
+    const lng=get('lngP'),lat=get('latP');
+    delete obj.lng;delete obj.lat;
+    if(!lng&&!lat)return;
+    if(!coords({lng,lat}))throw Error('请核对经度和纬度，或同时留空');
+    obj.lng=Number(lng);obj.lat=Number(lat);
+  }
+  function rowForm(id,{event}){
+    const g=acts().get(event),r=db().events[event]?.rows?.[id]||{};
+    return '<div data-edit><h3>'+safe(g.name)+'</h3>'+none(dateRange(g))+
+      grid(text('typeP','安排类型',r.type||'约妆','text','list="rowTypes"')+
+      select('statusP','预约状态',Object.fromEntries(['意向','待确认','已约','已取消'].map(v=>[v,v])),r.status))+
+      '<datalist id="rowTypes"><option>约妆</option><option>拍摄</option><option>集合</option><option>聚餐</option><option>活动地点</option></datalist>'+
+      grid(text('dayP','日期',r.day??g.days[0],'date')+text('endDayP','结束日期 · 跨天时填写',r.endDay,'date')+
+      text('startP','开始时间',r.start,'time')+text('endP','结束时间',r.end,'time'))+
+      grid(select('personP','常用人员',{'':'临时填写',...names('people')},r.person)+text('whoP','本次人员',r.who)+text('roleP','角色',r.role)+text('clientP','服务对象',r.client))+
+      grid(select('placeP','选择地点',{'':'临时填写',...names('places')},r.place)+text('whereP','本次地点',r.where))+
+      '<div id="usualP"></div>'+text('addressP','本次实际地址',r.address)+positionFields(r)+area('memoP','私人备注',r.memo)+
+      flex(button('保存安排',()=>{
+        const fields=['type','day','endDay','start','end','status','person','who','role','client','place','where','address','memo'];
+        const value=Object.fromEntries(fields.map(f=>[f,get(f+'P')]));
+        readPoint(value);
+        if(!value.type)throw Error('请填写安排类型');
+        if((value.start&&!value.day)||value.end&&!value.start||value.endDay&&!value.end)throw Error('请核对起止日期与时间');
+        if(value.type==='约妆'&&[value.start,value.end].some(v=>v&&Number(v.slice(-2))%5))throw Error('约妆时间以五分钟为一档');
+        P.interval(value);
+        const clashes=P.timeline(state).filter(other=>other.id!==id&&P.overlap(value,other));
+        if(clashes.length&&!confirm('与「'+clashes[0].eventName+'」的人员时间重叠，仍要保存吗？'))return;
+        mutate(p=>{const d=p.events[event]??={};(d.rows??={})[id||P.id()]=value});exit();
+      },'strong')+(id?button('移除安排',()=>{mutate(p=>delete p.events[event].rows[id]);exit()}):''))+'</div>';
+  }
+  function bindRow(){
+    const usePlace=()=>{
+      const loc=db().places[get('placeP')];
+      $('lngP').value=loc?.lng??'';$('latP').value=loc?.lat??'';
+      $('whereP').value=loc?.name||'';$('addressP').value=loc?.address||'';
+    };
+    const usual=()=>{
+      const person=db().people[get('personP')];
+      $('usualP').innerHTML=flex(Object.keys(person?.places||{}).filter(k=>db().places[k]).map(k=>button('常用 · '+db().places[k].name,()=>{
+        $('placeP').value=k;usePlace();editing=true
+      })).join(''));
+    };
+    $('personP').onchange=()=>{$('whoP').value=db().people[get('personP')]?.name||'';usual()};
+    $('addressP').oninput=()=>{$('lngP').value='';$('latP').value=''};
+    $('placeP').onchange=usePlace;usual();
+    const step=()=>{for(const t of ['startP','endP'])$(t).step=get('typeP')==='约妆'?300:60};
+    $('typeP').oninput=step;step();
+  }
+  function shareForm(id){
+    const rows=P.timeline(state).filter(x=>x.event===id&&x.status!=='已取消');
+    return box(rows.map(r=>check('inc'+r.id,[r.day,r.start,r.type].filter(Boolean).join(' '),true)).join('')+
+      flex(check('shPerson','人员姓名')+check('shPlace','地点名称')+check('shAddr','精确地址')))+
+      area('shareP','分享前请核对，默认隐藏姓名、地址与私人备注')+flex(button('复制行程',async()=>{
+        await navigator.clipboard.writeText($('shareP').value);$('errP').textContent='已复制';
+      },'strong')+button('导出所选定时安排 ICS',()=>{
+        const fmt=(day,t)=>new Date(day+'T'+t+':00+08:00').toISOString().replace(/[-:]/g,'').replace('.000','');
+        const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//COS//Planner//CN'];
+        for(const r of rows){
+          if(!$('inc'+r.id).checked||!r.day||!r.start||!r.end)continue;
+          lines.push('BEGIN:VEVENT','UID:'+icsUid(r.id),'DTSTAMP:'+icsStampStr(),'SUMMARY:'+icsEsc(r.eventName+' · '+r.type),
+            'DTSTART:'+fmt(r.day,r.start),'DTEND:'+fmt(r.endDay||r.day,r.end),'END:VEVENT');
+        }
+        if(lines.length===3)throw Error('请先选中起止时间完整的安排');
+        lines.push('END:VCALENDAR');
+        download(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}),'行程.ics');
+      }));
+  }
+  function bindShare(){
+    function preview(){
+      $('shareP').value=P.share(state,current.id,{person:$('shPerson').checked,place:$('shPlace').checked,address:$('shAddr').checked,
+        only:P.timeline(state).filter(x=>$('inc'+x.id)?.checked).map(x=>x.id)});
+    }
+    desk.querySelectorAll('input').forEach(el=>el.onchange=preview);preview();
+  }
+  function related(type,id){
+    return '<h3>相关笔记</h3>'+flex(button('＋ 写笔记',()=>go('edit','',{table:'notes',ref:type+':'+id}))+
+      Object.entries(db().notes).filter(([k,n])=>n.refs?.[type+':'+id]).map(([k,n])=>button(n.name,()=>go('edit',k,{table:'notes'}))).join(''));
+  }
+  function library(type,args){
+    const records=Object.entries(db()[type]).filter(([,v])=>!args.q||[v.name,v.kind,v.area,v.body,v.address].some(x=>x?.includes(args.q)))
+      .sort((a,b)=>Number(!!b[1].star)-Number(!!a[1].star));
+    return (type==='places'?mapPanel(records.map(([key,v])=>({...v,key}))):'')+box(grid(text('qP','按名称、类别、地区或正文查找',args.q)+flex(button('查找',()=>go(type,'',{q:get('qP')},true))+button('＋ 添加'+kinds[type],()=>go('edit','',{table:type}),'strong')))+
+      (type==='places'&&loggedIn()?button('预览旧地图标记与预约',()=>go('migration')):''))+
+      (records.map(([k,v])=>{
+        const g=P.timeline(state).filter(r=>(type==='people'?r.person:r.place)===k);
+        const ids=new Set(g.map(r=>r.event));
+        const history=new Set(g.filter(r=>r.status==='已约'&&r.day&&(r.endDay||r.day)<new Date(Date.now()+28800000).toISOString().slice(0,10)).map(r=>r.event));
+        return box(flex('<b>'+(v.star?'★ ':'')+safe(v.name)+'</b> '+safe(v.kind)+gap+button('编辑',()=>go('edit',k,{table:type})))+
+          (v.address?none([v.area,v.address].filter(Boolean).join(' · ')):'')+
+          (v.body?'<p class="noteP">'+safe(v.body)+'</p>':'')+
+          (type==='notes'?Object.entries(v.tasks||{}).map(([i,x])=>flex(button((x.done?'☑ ':'☐ ')+x.text,()=>{
+            mutate(p=>p.notes[k].tasks[i].done=!x.done);draw();
+          },x.done?'current':''))).join('')+
+            flex(Object.keys(v.refs||{}).map(s=>{
+              const [table,ref]=s.split(':');
+              const name=table==='events'?acts().get(ref)?.name:db()[table]?.[ref]?.name;
+              return name?button(name,()=>table==='events'?go('event',ref):go('edit',ref,{table})):none('原关联已移除');
+            }).join('')):
+            none('关联 '+ids.size+' 场 · 过去已约 '+history.size+' 场')+
+            flex(button('关联计划',()=>go('links','',{[type==='places'?'place':'person']:k}))+[...ids].map(i=>button(acts().get(i).name,()=>go('event',i))).join(''))+
+            related(type,k))+attachments(type,k));
+      }).join('')||none('暂无符合条件的'+kinds[type]));
+  }
+  function editCard(id,args){
+    const t=args.table,v=db()[t][id]||{},note=t==='notes';
+    const links={};
+    if(note){
+      for(const [k,g] of acts())links['events:'+k]=g.name+' · '+dateRange(g);
+      for(const type of ['people','places'])for(const [k,r] of Object.entries(db()[type]))links[type+':'+k]=r.name;
+    }else if(t==='people')Object.assign(links,names('places'));
+    args.refs=Object.keys(links);
+    const refs=v.refs||v.places||{};
+    return '<div data-edit><h3>'+(id?'修改':'新增')+kinds[t]+'</h3>'+
+      (note&&!id?select('templateP','选择模板',Object.fromEntries(Object.keys(templates).map(v=>[v,v]))):'')+
+      text('nameP',note?'标题':'名称',v.name)+check('favP','星标',v.star)+
+      (note?'':grid(text('kindP','种类 · 可直接输入新种类',v.kind,'text','list="kindList"')+text('areaP','地区',v.area))+
+        '<datalist id="kindList">'+[...new Set([...(t==='people'?['妆娘','摄影','后勤','同行']:['摄影棚','外景地','漫展地点','酒店']),...Object.values(db()[t]).map(x=>x.kind)])].map(x=>'<option>'+safe(x)+'</option>').join('')+'</datalist>')+
+      (t==='places'?text('addrP','详细地址',v.address)+positionFields(v):'')+
+      area('bodyP',note?'正文':'私人备注',v.body)+
+      (note?area('tasksP','准备清单 · 每行一项',Object.values(v.tasks||{}).map(x=>x.text).join('\n')):'')+
+      (args.refs.length?box('<b>'+(note?'关联到':'常用地点')+'</b>'+args.refs.map((k,i)=>check('ref'+i,links[k],refs[k]||args.ref===k)).join('')):'')+
+      flex(button('保存',()=>{
+        const name=get('nameP');if(!name)throw Error('请先填写名称或标题');
+        const selected=Object.fromEntries(args.refs.filter((k,i)=>$('ref'+i).checked).map(k=>[k,true]));
+        const data={...v,name,star:$('favP').checked,body:get('bodyP')};
+        if(note){
+          data.refs=selected;
+          const prev=Object.entries(v.tasks||{});
+          data.tasks={};
+          for(const str of get('tasksP').split('\n').map(x=>x.trim()).filter(Boolean)){
+            const i=prev.findIndex(([,x])=>x.text===str);
+            const [k,x]=i<0?[P.id(),{text:str,done:false}]:prev.splice(i,1)[0];
+            data.tasks[k]=x;
+          }
+        }else{
+          data.kind=get('kindP');data.area=get('areaP');
+          if(t==='places'){data.address=get('addrP');readPoint(data)}else data.places=selected;
+        }
+        mutate(p=>p[t][id||P.id()]=data);exit();
+      },'strong')+(id?button('删除'+kinds[t],()=>{
+        const affected=P.timeline(state).filter(r=>r.person===id||r.place===id);
+        if(!confirm('删除「'+v.name+'」？涉及 '+affected.length+' 条安排，保留当次文字和所有媒体原件。'))return;
+        mutate(p=>{
+          delete p[t][id];
+          for(const d of Object.values(p.events))for(const r of Object.values(d.rows||{})){
+            if(t==='people'&&r.person===id)r.person='';
+            if(t==='places'&&r.place===id)r.place='';
+          }
+          for(const n of Object.values(p.notes))if(n.refs)delete n.refs[t+':'+id];
+          if(t==='places')for(const person of Object.values(p.people))if(person.places)delete person.places[id];
+        });exit();
+      }):''))+'</div>';
+  }
+  function bindCard(){
+    if($('addrP'))$('addrP').oninput=()=>{$('lngP').value='';$('latP').value=''};
+    if($('templateP'))$('templateP').onchange=()=>{
+      if(get('tasksP')&&!confirm('用模板替换当前清单？'))return;
+      $('tasksP').value=templates[get('templateP')].join('\n');
+      if(!get('nameP'))$('nameP').value=get('templateP');
+    };
+  }
+  function download(blob,name){
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  // 每次操作都打开所属空间，事务完成才显示成功。原件不进日历、日志和云端。
+  function supported(){
+    return !window.Capacitor?.isNativePlatform?.()&&!!window.indexedDB&&
+      detectDeviceClass()==="pc"&&!navigator.userAgentData?.mobile&&!/Android|iPad|iPhone/.test(navigator.userAgent);
+  }
+  async function storeMedia(mode,fn){
+    checkOwner();
+    const space=owner||'guest';
+    const con=await openLibrary();
+    try{
+      checkOwner();
+      if(space!==(owner||'guest'))throw Error('账号已变化');
+      return await new Promise((ok,no)=>{
+        const tx=con.transaction('local',mode),st=tx.objectStore('local');
+        const all=st.getAll(IDBKeyRange.bound([space,''],[space,'\uffff']));
+        let value,fail;
+        all.onsuccess=()=>{
+          try{
+            checkOwner();
+            if(space!==(owner||'guest'))throw Error('账号已变化');
+            value=fn(all.result,x=>st.put({...x,space}),k=>st.delete([space,k]));
+          }catch(e){fail=e;tx.abort()}
+        };
+        tx.oncomplete=()=>ok(value);tx.onabort=()=>no(fail||tx.error||Error('文件未保存'));
+      });
+    }finally{con.close()}
+  }
+  async function folderSetting(value){
+    checkOwner();
+    const space=owner||'guest',con=await openLibrary();
+    try{
+      return await new Promise((ok,no)=>{
+        checkOwner();
+        const tx=con.transaction('folders',value===undefined?'readonly':'readwrite');
+        const store=tx.objectStore('folders');
+        if(value!==undefined)store.put(value,space);
+        const r=store.get(space);
+        tx.oncomplete=()=>ok(r.result||null);
+        tx.onabort=()=>no(Error('目录设置未保存'));
+      });
+    }finally{con.close()}
+  }
+  async function chooseFolder(){
+    const here=current,scope=owner;
+    if(!confirm('仅影响以后手动加入的原件。将创建新的专用子目录。请选本机私密位置，避免网盘同步。原有文件不搬移。'))return;
+    const parent=await window.showDirectoryPicker({mode:'readwrite'});
+    checkOwner();
+    if(scope!==owner||here!==current||!desk.open)return;
+    const folder=await parent.getDirectoryHandle('COS-'+P.id(),{create:true});
+    await folderSetting({folder});
+    if(here===current&&desk.open)draw();
+  }
+  async function inFolder(file,record,folder){
+    if(await folder.queryPermission({mode:'readwrite'})!=='granted')throw Error('请先重新授权目录，未切换到其他位置');
+    const extension={'image/jpeg':'jpg','image/png':'png','image/bmp':'bmp','image/gif':'gif','image/webp':'webp','image/avif':'avif','video/webm':'webm','video/mp4':'mp4','video/quicktime':'mov'}[file.type];
+    const name=record.id+'.'+extension;
+    try{await folder.getFileHandle(name);throw Error('目标已存在，未覆盖')}catch(e){if(e.name!=='NotFoundError')throw e}
+    const handle=await folder.getFileHandle(name,{create:true});
+    const stream=await handle.createWritable();
+    try{await file.stream().pipeTo(stream)}catch(e){await stream.abort().catch(()=>{});throw e}
+    const saved=await handle.getFile();
+    if(!await identical(saved,file))throw Error('目录副本未通过核验，请检查所选位置');
+    return {...record,blob:undefined,handle,folder,filename:name,mime:file.type,modified:saved.lastModified};
+  }
+  async function readLibrary(){
+    const list=await storeMedia('readonly',rows=>rows);
+    for(const f of list)if(f.handle){
+      try{
+        if(await f.handle.queryPermission({mode:'read'})!=='granted')throw Error('请重新授权原目录');
+        const file=await f.handle.getFile();
+        if(file.size!==f.size||file.lastModified!==f.modified)throw Error('原件已被外部改动，暂停使用');
+        f.blob=new File([file],f.name,{type:f.mime});
+      }catch(e){f.issue=e.name==='NotFoundError'?'文件或目录已移走':e.message}
+    }
+    return list;
+  }
+
+  function attachments(table,k){
+    const ids=Object.keys(db()[table][k]?.media||{});
+    return flex(button('图片视频 · '+ids.length,()=>go('media','',{table,k})));
+  }
+  function nativeReady(){
+    return !!(window.Capacitor?.isNativePlatform?.()&&window.CosPlanFiles?.postMessage&&owner);
+  }
+  async function nativeCall(action,id){
+    checkOwner();
+    if(!nativeReady())throw Error('请登录并更新安卓应用');
+    const uid=owner;
+    await ensureToken();
+    checkOwner();
+    if(uid!==owner)throw Error('账号已变化');
+    const bridge=window.CosPlanFiles;
+    if(bridge.onmessage)throw Error('请完成上一次文件操作');
+    const rid=P.id();
+    return new Promise((resolve,reject)=>{
+      const finish=(value,err)=>{
+        clearTimeout(timer);bridge.onmessage=null;
+        if(err)reject(err);else resolve(value);
+      };
+      const timer=setTimeout(()=>finish(null,Error('尚未收到文件确认。请返回媒体库核对后再操作。')),180000);
+      bridge.onmessage=e=>{
+        try{
+          const m=JSON.parse(e.data);if(m.rid!==rid)return;
+          checkOwner();
+          if(uid!==owner)throw Error('账号已变化');
+          if(m.error)throw Error(m.error);
+          finish(m.result);
+        }catch(err){finish(null,err)}
+      };
+      try{bridge.postMessage(JSON.stringify({rid,action,id,owner:uid,access:acc.access,apiKey:SUPABASE_KEY}))}
+      catch(err){finish(null,err)}
+    });
+  }
+  async function nativeList(){
+    const here=current,info=await nativeCall('list');
+    if(here!==current||!desk.open)return;
+    if(info?.version!==1||!Array.isArray(info.files))throw Error('需要升级应用后使用本机媒体');
+    const rows=info.files;
+    $('nativeFolderP').textContent=info.external?'新增原件存到所选专用目录':'新增原件存到应用私有目录';
+    const target=db()[here.args.table]?.[here.args.k],files=new Map(rows.map(x=>[x.id,x]));
+    const ids=[...new Set([...Object.keys(target?.media||{}),...files.keys(),...Object.keys(db().media)])];
+    $('nativeP').innerHTML=none(rows.length+' 份 · '+(rows.reduce((n,f)=>n+f.size,0)/1e6).toFixed(2)+' MB')+ids.map(id=>{
+      const file=files.get(id),linked=!!target?.media?.[id],title=db().media[id]?.name||file?.name||'关联文件';
+      const refs=references(id);
+      const head='<b>'+safe(title)+'</b>'+none('当前关联 '+refs.length+' 处 · '+refs.join('、'));
+      if(!file)return box(head+none('本机缺少原件。'));
+      if(file.missing)return box(head+none('文件或授权不可用，请检查原目录和存储卡。'));
+      const action=button(file.trash?'恢复':'移入回收站',async()=>{
+        await nativeCall(file.trash?'restore':'trash',id);
+        if(here===current&&desk.open)draw();
+      });
+      return box(head+(file.trash?none('已回收，保留关联。')+action:
+        flex(button('查看',()=>nativeCall('preview',id))+(here.args.table?button(linked?'解除关联':'关联到这里',()=>{linkFile(file,linked);draw()}):'')+action)));
+    }).join('');
+  }
+  function mediaHome(args){
+    if(nativeReady())return none('仅当前账号。访问前需联网核对账号。清除数据或卸载会丢失私有原件和目录索引。显示名随计划同步。')+
+      '<p id="nativeFolderP">正在核对存储位置…</p>'+flex(button('选择专用目录',async()=>{await nativeCall('folder');draw()})+
+      button('使用私有目录',async()=>{await nativeCall('private');draw()}))+
+      flex(button('＋ 选择图片或视频',async()=>{
+        const here=current,row=await nativeCall('pick');
+        if(current!==here||!desk.open)return;
+        linkFile(row);draw();
+      },'strong')+button('重新核对',draw))+'<div id="nativeP"></div>';
+    if(!supported())return none('当前设备仅保留媒体关联。请在支持的电脑浏览器查看原件，安卓需匹配的原生版本。');
+    return none((owner?'当前账号':'游客空间')+' · 清除网站数据可能丢失本机索引和浏览器内的原件。文件显示名会随计划同步。')+
+      '<div id="folderP"></div>'+(window.showDirectoryPicker?flex(button('选择专用目录',chooseFolder)+
+      button('改用浏览器存储',async()=>{if(confirm('仅切换以后加入的文件，原位置保持不变。')){await folderSetting({});draw()}})):'')+
+      (args.table?none('选择文件加入当前资料，移除关联不会删除原件。'):'')+
+      '<input id="pickFiles" type="file" accept="image/*,video/*" multiple hidden>'+
+      flex(button('＋ 选择图片或视频',()=>$('pickFiles').click(),'strong')+button('导出媒体 ZIP',exportMedia)+
+      button('从 ZIP 补原件',()=>$('pickZip').click()))+
+      box('<b>私人计划备份</b>'+none('包含私人内容。单场和日期范围只包含整场安排、必要人员地点信息及活动附件。全部包含笔记、资料库、存档与未关联原件，不含回收站、账号和界面设置。')+
+        select('zipOne','选择单场',Object.fromEntries([...acts()].map(([k,g])=>[k,g.name+' · '+dateRange(g)])),args.table==='events'?args.k:'')+
+        grid(text('zipFrom','起始日期','','date')+text('zipTo','结束日期','','date'))+
+        flex(button('备份单场',()=>exportMedia('one'))+button('按日期备份',()=>exportMedia('range'))+button('备份全部',()=>exportMedia('all'))+
+        button('恢复计划和原件',()=>$('pickBundle').click())+button('导出上次恢复前副本',()=>exportMedia('previous')))+
+        '<input id="pickBundle" type="file" accept=".zip" hidden>')+
+      '<input id="pickZip" type="file" accept=".zip" hidden><div id="usageP"></div>'+grid(text('fileQueryP','按文件名筛选')+select('fileKindP','文件类型或状态',{'':'全部',image:'图片',video:'视频',missing:'本机缺失',trash:'回收站',linked:'已关联'}))+'<div id="filesP"></div>';
+  }
+  function references(k){
+    const p=db(),out=[];
+    for(const t of ['events','notes','people','places'])for(const [id,obj] of Object.entries(p[t])){
+      if(obj.media?.[k])out.push(t==='events'?acts().get(id)?.name||'历史活动':obj.name);
+    }
+    return out;
+  }
+  function linkFile(row,remove=false){
+    const {table,k}=current.args;
+    if(!table)return;
+    mutate(p=>{
+      if(table==='events'?!acts().has(k):!p[table][k])throw Error('原关联已变化，请重新选择');
+      const item=p[table][k]??={};
+      if(remove){delete item.media[row.id];return}
+      p.media[row.id]={kind:row.kind,name:row.name,...(row.size?{size:row.size}:{}),...(row.crc===undefined?{}:{crc:row.crc})};
+      (item.media??={})[row.id]=true;
+    });
+  }
+  async function verifyFile(f){
+    const kind=f.type.split('/')[0];
+    if(!['image','video'].includes(kind)||!f.size||f.size>(kind==='image'?50000000:500000000))throw Error('仅支持图片 ≤ 50 MB 或视频 ≤ 500 MB');
+    const head=Array.from(new Uint8Array(await f.slice(0,12).arrayBuffer()),x=>x.toString(16).padStart(2,'0')).join('');
+    const ok={
+      'image/jpeg':/^ffd8ff/,'image/png':/^89504e470d0a1a0a/,'image/gif':/^47494638(37|39)61/,'image/bmp':/^424d/,
+      'image/webp':/^52494646.{8}57454250/,'image/avif':/^.{8}66747970617669/,
+      'video/webm':/^1a45dfa3/,'video/mp4':/^.{8}66747970/,'video/quicktime':/^.{8}(66747970|6d6f6f76|6d646174)/
+    };
+    if(!ok[f.type]?.test(head))throw Error('无法识别此格式，或内容和类型不一致');
+    return kind;
+  }
+  async function identical(a,b){
+    if(a.size!==b.size)return false;
+    for(let i=0;i<a.size;i+=262144){
+      const x=new Uint8Array(await a.slice(i,i+262144).arrayBuffer());
+      const y=new Uint8Array(await b.slice(i,i+262144).arrayBuffer());
+      if(x.some((v,k)=>v!==y[k]))return false;
+    }
+    return true;
+  }
+  async function addFile(file,scope){
+    const kind=await verifyFile(file),list=await readLibrary();
+    let row;
+    for(const r of list){
+      if(r.trash||r.name!==file.name)continue;
+      if(!r.blob)throw Error('同名原件暂不可读，请先核对目录');
+      if(await identical(file,r.blob)){row=r;break}
+    }
+    if(current!==scope||!desk.open)throw Error('已离开媒体库，停止添加');
+    const reused=!!row;
+    if(!row){
+      const folder=(await folderSetting())?.folder;
+      row={id:P.id(),kind,name:file.name,blob:file,time:Date.now(),size:file.size,crc:await crc(file)};
+      checkOwner();
+      if(current!==scope||!desk.open)throw Error('添加已取消');
+      if(folder)row=await inFolder(file,row,folder);
+      await storeMedia('readwrite',(_,put)=>put(row));
+    }
+    if(current!==scope||!desk.open)throw Error('已离开页面，请重新核对本机库');
+    linkFile(row);return reused?'已复用':'已保存';
+  }
+  async function loadMedia(){
+    if($('nativeP'))return nativeList();
+    if(!$('filesP'))return;
+    const here=current,container=$('filesP'),{table,k}=here.args;
+    $('pickFiles').onchange=async e=>{
+      const result=[];
+      for(const f of e.target.files){
+        try{result.push(f.name+' · '+await addFile(f,here))}catch(err){result.push(f.name+' · '+err.message)}
+      }
+      if(here===current&&desk.open){draw();$('errP').textContent=result.join('，')}
+    };
+    $('pickBundle').onchange=async e=>{
+      try{await restoreBundle(e.target.files[0],here)}
+      catch(err){if(here===current&&$('errP'))$('errP').textContent=err.message}
+      finally{e.target.value=''}
+    };
+    $('pickZip').onchange=async e=>{
+      try{const n=await restoreMedia(e.target.files[0],here);if(here===current){draw();$('errP').textContent='已补回 '+n+' 份原件，日历未修改'}}
+      catch(err){if(here===current&&$('errP'))$('errP').textContent=err.message}
+    };
+    const setting=await folderSetting();
+    const list=await readLibrary();
+    if(current!==here||!desk.open)return;
+    $('folderP').innerHTML=none(setting?.folder?'新增原件位置 · '+setting.folder.name:'新增原件位置 · 浏览器本机存储')+
+      (setting?.folder?button('重新授权',async()=>{await setting.folder.requestPermission({mode:'readwrite'});draw()}):'');
+    const target=table?db()[table][k]:null;
+    const files=new Map(list.map(f=>[f.id,f]));
+    const ids=[...new Set([...Object.keys(target?.media||{}),...files.keys(),...Object.keys(db().media)])];
+    $('usageP').textContent=list.length+' 份 · '+(list.reduce((n,f)=>n+(f.size||f.blob?.size||0),0)/1e6).toFixed(2)+' MB · 回收站 '+list.filter(f=>f.trash).length+' 份';
+    container.innerHTML=ids.map(mid=>{
+      const f=files.get(mid),linked=target?.media?.[mid],row=db().media[mid]||f;
+      if(!row)return '';
+      const refs=references(mid);
+      const header='<b>'+safe(row.name)+'</b>'+none('当前关联 '+refs.length+' 处 · '+refs.join('、'));
+      if(!f)return box(header+none('本机缺少原件，可从备份补回'));
+      if(f.issue)return box(header+none(f.issue)+button('核对授权',async()=>{await f.folder.requestPermission({mode:'read'});draw()}));
+      const toggle=button(f.trash?'恢复':'移入回收站',async()=>{
+        const history=loadSaves().filter(x=>collectMedia(x.state).has(mid));
+        const protectedCount=history.filter(x=>x.locked).length;
+        if(!f.trash&&protectedCount&&!confirm('另有 '+protectedCount+' 份锁定存档使用此原件，是否继续？'))return;
+        if(!f.trash&&!confirm('当前关联 '+refs.length+' 处，另有 '+history.length+' 份存档和 '+[...undoStack,...redoStack].filter(x=>collectMedia(x.st||x).has(mid)).length+' 份撤回记录使用。只标记已回收，磁盘文件原位保留，30 天后仅提醒。'))return;
+        await storeMedia('readwrite',(rows,put)=>{
+          const item=rows.find(x=>x.id===mid);if(!item||item.trash!==f.trash)throw Error('文件状态已变化');
+          put({...item,trash:f.trash?0:Date.now()});
+        });if(here===current)draw();
+      });
+      const preview=button('查看',()=>{
+        const url=URL.createObjectURL(f.blob);urls.push(url);
+        const el=document.createElement(f.kind==='video'?'video':'img');el.controls=true;el.alt='本机预览';el.src=url;
+        el.onerror=()=>{el.replaceWith(document.createTextNode('当前设备无法预览，原件仍保留'))};
+        document.getElementById('media-'+mid).replaceChildren(el);
+      });
+      return box(header+(f.trash?none(Date.now()-f.trash>=2592000000?'保留已满 30 天':'已在回收站')+toggle:
+        flex(preview+(table?button(linked?'解除关联':'关联到这里',()=>{linkFile(f,linked);draw()},linked?'':'strong'):'')+toggle)+
+        '<div id="media-'+safe(mid)+'"></div>'));
+    }).join('')||none('还没有本地媒体');
+    const filter=()=>{
+      const name=get('fileQueryP').toLowerCase(),kind=get('fileKindP');
+      [...container.children].forEach((el,i)=>{
+        const key=ids[i],f=files.get(key),row=db().media[key]||f;
+        if(!row)return;
+        const match=!kind||(kind==='missing'?!f||f.issue:kind==='trash'?f?.trash:kind==='linked'?references(key).length:kind===row.kind);
+        el.hidden=!match||!row.name.toLowerCase().includes(name);
+      });
+    };
+    $('fileQueryP').oninput=filter;$('fileKindP').onchange=filter;
+  }
+  // 仅写入和读取本工具的 STORE 格式。按 ZIP64 记录目录偏移，原件逐块处理。
+  const crcTable=Uint32Array.from({length:256},(_,i)=>{
+    for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);return i;
+  });
+  async function crc(file){
+    let value=-1;
+    for(let off=0;off<file.size;off+=1048576){
+      const data=new Uint8Array(await file.slice(off,off+1048576).arrayBuffer());
+      for(let i=0;i<data.length;i++)value=crcTable[(value^data[i])&255]^(value>>>8);
+    }
+    return (value^-1)>>>0;
+  }
+  function binary(...parts){
+    const bytes=[];
+    for(const [n,v] of parts){
+      if(!Number.isSafeInteger(v)||v<0||v>=2**(8*n))throw Error('备份字段超过支持范围');
+      for(let i=0;i<n;i++)bytes.push(Math.floor(v/2**(8*i))&255);
+    }
+    return Uint8Array.from(bytes);
+  }
+  function collectMedia(s){
+    const out=new Set();
+    for(const t of ['events','people','places','notes'])for(const row of Object.values(s?.planner?.[t]||{})){
+      for(const k of Object.keys(row.media||{}))out.add(k);
+    }
+    return out;
+  }
+  function backupData(scope){
+    if(scope==='files')return null;
+    if(scope==='all')return {scope,state:snapshot(),saves:loadSaves()};
+    const from=get('zipFrom'),to=get('zipTo');
+    if(scope==='range'&&(!from||!to||from>to))throw Error('请选择起止日期');
+    const ids=new Set([...acts().values()].filter(g=>scope==='range'?g.days.some(d=>from<=d&&d<=to):g.id===get('zipOne')).map(g=>g.id));
+    if(!ids.size)throw Error('未选中活动');
+    const p=P.empty(),s={planner:p,items:[],moved:{},types:[]};
+    const take=x=>ids.has(P.aid(x));
+    s.items=state.items.filter(take);
+    for(const [d,rows] of Object.entries(state.moved))if(rows.some(take))s.moved[d]=rows.filter(take);
+    const kinds=new Set(P.all(s).flatMap(x=>x.types||[]));
+    s.types=(state.types||[]).filter(x=>kinds.has(x.id));
+    for(const k of ids){
+      const info=db().events[k];if(!info)continue;
+      p.events[k]=info;
+      for(const r of Object.values(info.rows||{})){
+        for(const [t,id] of [['people',r.person],['places',r.place]])if(id){
+          const v=db()[t][id];
+          if(!v)throw Error('缺少关联资料');
+          p[t][id]={name:v.name,kind:v.kind||'',area:v.area||''};
+        }
+      }
+    }
+    for(const k of collectMedia(s))p.media[k]=db().media[k];
+    return P.clone({scope,state:s});
+  }
+  function zipRefs(data){
+    return new Set([data.state,...(data.saves||[]).map(x=>x.state)].flatMap(s=>[...collectMedia(s)]));
+  }
+  function checkBundle(data){
+    if(!data||!['all','range','one'].includes(data.scope)||!data.state||
+      (data.scope==='all'?!Array.isArray(data.saves):data.saves!==undefined))throw Error('计划包范围无效');
+    const plain=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+    const validId=x=>typeof x==='string'&&/^[\w-]{1,120}$/.test(x)&&!(x in Object.prototype);
+    const visit=(x,d=0)=>{
+      if(d>24)throw Error('数据层级异常');
+      if(x&&typeof x==='object')for(const [k,v] of Object.entries(x)){
+        if(k in Object.prototype)throw Error('无效字段');
+        visit(v,d+1);
+      }
+    };
+    visit(data);
+    for(const s of [data.state,...(data.saves||[]).map(x=>x.state)]){
+      if(!plain(s)||!Array.isArray(s.items)||!plain(s.moved)||!Array.isArray(s.types))throw Error('计划内容不完整');
+      for(const [day,rows] of Object.entries(s.moved)){
+        if(!/^\d{4}-\d{1,2}-\d{1,2}$/.test(day)||!Array.isArray(rows)||!Number.isFinite(Date.parse(P.iso(day)))||
+          new Date(P.iso(day)).toISOString().slice(0,10)!==P.iso(day))throw Error('日期无效');
+      }
+      for(const it of P.all(s)){
+        if(typeof it?.text!=='string'||!validId(P.aid(it))||[it.rid,it.id,it.gid].some(x=>x!=null&&!validId(x)))throw Error('活动记录有误');
+      }
+      for(const t of s.types)if(!validId(t.id)||typeof t.name!=='string')throw Error('种类有误');
+      P.validate(s.planner);
+      for(const k of collectMedia(s))if(!s.planner.media[k])throw Error('缺少媒体定义');
+      for(const r of P.timeline(s)){
+        if((r.person&&!s.planner.people[r.person])||(r.place&&!s.planner.places[r.place]))throw Error('缺少预约资料');
+        P.interval(r);
+      }
+    }
+  }
+  function combinedBackup(data){
+    if(data.scope==='all')return data.state;
+    const s=snapshot(),p=s.planner??=P.empty(),src=data.state;
+    for(const t of ['people','places','media','events']){
+      for(const [k,v] of Object.entries(src.planner[t])){
+        const old=p[t][k];
+        if(!old)p[t][k]=v;
+        else if(!Object.keys(v).every(f=>JSON.stringify(old[f])===JSON.stringify(v[f])))throw Error('已有同编号的不同资料，未覆盖。请核对 '+(v.name||k));
+      }
+    }
+    for(const v of src.types){
+      const old=s.types.find(x=>x.id===v.id);
+      if(!old)s.types.push(v);
+      else if(v.name!==old.name)throw Error('已有同编号的不同种类');
+    }
+    const target=P.activities(s),added=new Set();
+    for(const [id,g] of P.activities(src)){
+      if(!target.has(id))added.add(id);
+      else if(JSON.stringify(g)!==JSON.stringify(target.get(id)))throw Error('本机已有不同版本的「'+g.name+'」，已保留本机数据');
+    }
+    for(const it of src.items)if(added.has(P.aid(it)))s.items.push(it);
+    for(const [day,rows] of Object.entries(src.moved)){
+      for(const it of rows)if(added.has(P.aid(it)))(s.moved[day]??=[]).push(it);
+    }
+    return s;
+  }
+  async function restoreBundle(file,here){
+    const {list,data}=await readArchive(file);
+    checkBundle(data);
+    const ids=new Set(list.map(x=>x.id)),missing=[...zipRefs(data)].filter(x=>!ids.has(x));
+    if(data.scope==='all'&&missing.length)throw Error('全量包缺少原件，仅允许补媒体');
+    if(data.scope!=='all'&&list.some(x=>!zipRefs(data).has(x.id)))throw Error('存在无关媒体');
+    const full=data.scope==='all',next=combinedBackup(data),saves=localStorage.getItem(SAVE_KEY);
+    const verify=()=>{
+      checkOwner();
+      if(current!==here||!desk.open||JSON.stringify(state)!==raw||guestPending||localStorage.getItem(KEY)!==guestBase||
+        localStorage.getItem(SAVE_KEY)!==saves||pushing||privacyLocked()||syncPaused||pendingEdit!==readPendingEdit())throw Error('数据已变化或尚未同步，请核对后重试');
+    };
+    verify();
+    const existing=await readLibrary();
+    for(const x of list){
+      const old=existing.find(f=>f.id===x.id);
+      if(old&&(!old.blob||old.trash||!await identical(old.blob,x.blob)))throw Error('本机同编号文件已回收或内容不同，未覆盖');
+    }
+    const byType=s=>[P.activities(s),...['people','places','notes'].map(k=>new Map(Object.entries(s.planner?.[k]||{})))];
+    const original=byType(state);
+    const diff=byType(next).map((map,i)=>{
+      const old=original[i];
+      const add=[...map.keys()].filter(k=>!old.has(k)).length;
+      const change=[...map].filter(([k,x])=>old.has(k)&&JSON.stringify(old.get(k))!==JSON.stringify(x)).length;
+      return ['活动','人员','地点','笔记'][i]+' 新增 '+add+'，变更 '+change+'，移除 '+(old.size+add-map.size);
+    });
+    verify();
+    if(!confirm([full?'完整恢复会替换当前计划和全部存档，保留额外原件。':'合并选中活动，保留其他计划和存档。',...diff,
+      '原件 '+list.length+' 份，缺件 '+missing.length+' 份。请只恢复自己生成的可信备份。','恢复前将在本机保存当前计划和存档副本。'].join('\n')))return;
+    const recovery={scope:'all',state:snapshot(),saves:loadSaves()};
+    const token=P.id();
+    const changes={[KEY]:JSON.stringify(next),[UKEY]:null};
+    if(full)changes[SAVE_KEY]=JSON.stringify(data.saves);
+    if(loggedIn())Object.assign(changes,{[SYNC_KEY]:JSON.stringify({...syncMeta,reviewImport:true}),[PENDING_KEY]:token,[LOCAL_AT_KEY]:String(Date.now()),[FORCE_PUSH_KEY]:null});
+    const space=owner||'guest';
+    const index=await openLibrary();
+    try{
+      verify();
+      await new Promise((ok,no)=>{
+        const tx=index.transaction(['local','rollback'],'readwrite');
+        const files=tx.objectStore('local'),store=tx.objectStore('rollback');
+        tx.oncomplete=ok;tx.onabort=()=>no(Error('恢复点或文件写入失败，请检查磁盘和同名资料'));
+        store.put({space,recovery});
+        const read=store.get(space);
+        read.onsuccess=()=>{if(JSON.stringify(read.result?.recovery)!==JSON.stringify(recovery))tx.abort()};
+        for(const x of list)if(!existing.some(f=>f.id===x.id))files.add({...x,space,name:x.blob.name});
+      });
+      verify();
+      P.commit(changes);
+      location.reload();
+    }finally{index.close()}
+  }
+  function openLibrary(){
+    return new Promise((ok,no)=>{
+      const req=indexedDB.open(isPlanTrial?'cos-library-trial-v1':'cos-library-v1',3);
+      req.onupgradeneeded=()=>{
+        if(!req.result.objectStoreNames.contains('local'))req.result.createObjectStore('local',{keyPath:['space','id']});
+        if(!req.result.objectStoreNames.contains('rollback'))req.result.createObjectStore('rollback',{keyPath:'space'});
+        req.result.createObjectStore('folders');
+      };
+      req.onerror=()=>no(req.error);req.onsuccess=()=>ok(req.result);
+    });
+  }
+  async function previousBundle(){
+    const space=owner||'guest',con=await openLibrary();
+    try{
+      const data=await new Promise((ok,no)=>{
+        const req=con.transaction('rollback').objectStore('rollback').get(space);
+        req.onerror=()=>no(req.error);req.onsuccess=()=>ok(req.result?.recovery);
+      });
+      if(!data)throw Error('当前空间没有 ZIP 恢复前副本');
+      checkOwner();if(space!==(owner||'guest'))throw Error('账号已经变化');
+      return data;
+    }finally{con.close()}
+  }
+  async function writeArchive(stream,list,keep,data){
+    const enc=new TextEncoder(),entries=[],meta=[];
+    let offset=0;
+    async function emit(data){
+      keep();await stream.write(data);offset+=data.byteLength||0;
+    }
+    async function add(path,blob,digest){
+      const name=enc.encode(path),len=blob.size,at=offset;
+      const fields=binary([2,45],[2,0],[2,0],[2,0],[2,33],[4,digest],[4,len],[4,len],[2,name.length]);
+      entries.push({fields,name,at});
+      await emit(binary([4,0x04034b50]));await emit(fields);await emit(binary([2,0]));await emit(name);
+      for(let i=0;i<len;i+=1048576)await emit(await blob.slice(i,i+1048576).arrayBuffer());
+    }
+    for(const f of list){
+      keep();
+      const digest=await crc(f.blob);
+      if(f.crc!==undefined&&digest!==f.crc)throw Error('原件已被改动，未完成备份');
+      meta.push({id:f.id,name:f.name,type:f.blob.type,size:f.blob.size,crc:digest});
+      await add('media/'+f.id,f.blob,digest);
+    }
+    const summary={format:'cos-originals-1',files:meta};
+    if(data){
+      const backup=new Blob([JSON.stringify(data)]);
+      if(backup.size>8000000)throw Error('计划内容超过当前备份上限');
+      await add('backup.json',backup,await crc(backup));
+      Object.assign(summary,{format:'cos-bundle-1',scope:data.scope,bytes:meta.reduce((a,x)=>a+x.size,0),missing:[...zipRefs(data)].filter(k=>!list.some(x=>x.id===k))});
+    }
+    const manifest=new Blob([JSON.stringify(summary)]);
+    if(manifest.size>8000000)throw Error('备份清单过大');
+    await add('manifest.json',manifest,await crc(manifest));
+    const start=offset;
+    for(const {fields,name,at} of entries){
+      await emit(binary([4,0x02014b50],[2,45]));await emit(fields);
+      await emit(binary([2,12],[2,0],[2,0],[2,0],[4,0],[4,4294967295]));
+      await emit(name);await emit(binary([2,1],[2,8],[8,at]));
+    }
+    const end=offset,count=entries.length;
+    await emit(binary([4,0x06064b50],[8,44],[2,45],[2,45],[4,0],[4,0],[8,count],[8,count],[8,end-start],[8,start],
+      [4,0x07064b50],[4,0],[8,end],[4,1],[4,0x06054b50],[2,0],[2,0],[2,65535],[2,65535],[4,4294967295],[4,4294967295],[2,0]));
+  }
+  async function readArchive(file){
+    const parts=new Map(),entries=[];
+    let pos=0;
+    async function read(n){
+      if(pos+n>file.size)throw Error('备份不完整');
+      const v=new DataView(await file.slice(pos,pos+n).arrayBuffer());pos+=n;return v;
+    }
+    const u=(v,k)=>v.getUint32(k,true),w=(v,k)=>v.getUint16(k,true),q=(v,k)=>Number(v.getBigUint64(k,true));
+    while(true){
+      const at=pos,h=await read(30);
+      if(u(h,0)!==0x04034b50||w(h,6)||w(h,8)||w(h,28)||u(h,18)!==u(h,22)||w(h,26)>140||entries.length>=10002)throw Error('不支持的文件头或数量');
+      const name=new TextDecoder('utf8',{fatal:true}).decode(await read(w(h,26)));
+      const manifest=name==='manifest.json';
+      const n=u(h,18);
+      if(!manifest&&name!=='backup.json'&&!/^media\/[a-f0-9-]{36}$/.test(name)||parts.has(name)||n>(manifest||name==='backup.json'?8000000:500000000))throw Error('无效或重复条目');
+      const blob=file.slice(pos,pos+n);pos+=n;
+      if(blob.size!==n||await crc(blob)!==u(h,14))throw Error('备份校验失败');
+      parts.set(name,blob);entries.push({name,n,at,crc:u(h,14)});
+      if(manifest)break;
+    }
+    const start=pos;
+    for(const item of entries){
+      const h=await read(46);
+      if(u(h,0)!==0x02014b50||w(h,8)||w(h,10)||u(h,16)!==item.crc||u(h,20)!==item.n||u(h,24)!==item.n||w(h,28)!==item.name.length||w(h,30)!==12||w(h,32)||u(h,38)||u(h,42)!==4294967295)throw Error('目录不一致');
+      const name=new TextDecoder().decode(await read(w(h,28))),ext=await read(12);
+      if(name!==item.name||w(ext,0)!==1||w(ext,2)!==8||q(ext,4)!==item.at)throw Error('文件位置错误');
+    }
+    const end=pos,tail=await read(98);
+    if(pos!==file.size||u(tail,0)!==0x06064b50||q(tail,4)!==44||q(tail,24)!==entries.length||q(tail,32)!==entries.length||
+      q(tail,40)!==end-start||q(tail,48)!==start||u(tail,56)!==0x07064b50||q(tail,64)!==end||u(tail,76)!==0x06054b50||w(tail,96))throw Error('备份目录损坏');
+    const data=JSON.parse(await parts.get('manifest.json').text());
+    const bundle=parts.has('backup.json');
+    if(data.format!==(bundle?'cos-bundle-1':'cos-originals-1')||!Array.isArray(data.files)||data.files.length!==parts.size-(bundle?2:1))throw Error('无法识别媒体清单');
+    const out=[];
+    for(const [i,x] of data.files.entries()){
+      const entry=entries[i],blob=parts.get(entry.name);
+      if(entry.name!=='media/'+x.id||x.crc!==entry.crc||x.size!==entry.n||typeof x.name!=='string'||x.name.length>1024)throw Error('清单不一致');
+      const f=new File([blob],x.name,{type:x.type});
+      out.push({id:x.id,kind:await verifyFile(f),blob:f,time:Date.now(),crc:x.crc,size:f.size});
+    }
+    const backup=bundle?JSON.parse(await parts.get('backup.json').text()):null;
+    if(bundle&&(data.scope!==backup.scope||data.bytes!==out.reduce((a,x)=>a+x.blob.size,0)))throw Error('备份范围或字节数错误');
+    return {list:out,data:backup};
+  }
+  async function exportMedia(scope='files'){
+    const here=current;
+    const data=scope==='previous'?await previousBundle():backupData(scope);
+    if(data)checkBundle(data);
+    const ids=data&&zipRefs(data);
+    const list=(await readLibrary()).filter(f=>!f.trash&&(!data||data.scope==='all'||ids.has(f.id)));
+    if(list.some(f=>!f.blob))throw Error('有目录未授权或原件已变化，请核对后再备份');
+    const missing=ids?[...ids].filter(k=>!list.some(x=>x.id===k)).length:0;
+    if(!confirm((data?'私人计划 '+P.activities(data.state).size+' 场，含私人备注。缺件 '+missing+' 份。'+(missing&&data.scope==='all'?'此包无法完整恢复。':''):'仅原件，不含活动和笔记正文。')+'导出 '+list.length+' 份原件，可能含拍摄位置。ZIP 未加密，请选择新文件妥善保存。'))return;
+    const handle=window.showSaveFilePicker&&await window.showSaveFilePicker({suggestedName:(data?'COS计划-':'COS原件-')+Date.now()+'.zip'});
+    if(!list.length&&!data||list.length>10000)throw Error('请核对原件数量，上限 10000 件');
+    if(!handle&&list.reduce((n,f)=>n+f.blob.size,0)>64000000)throw Error('本浏览器不能流式保存，请使用支持选择文件的浏览器');
+    const keep=()=>{checkOwner();if(current!==here||!desk.open||raw!==JSON.stringify(state))throw Error('页面或数据已变化，导出已取消')};
+    keep();
+    const chunks=[];
+    if(handle&&(await handle.getFile()).size)throw Error('请选择新文件，避免覆盖现有备份');
+    const stream=handle?await handle.createWritable():{write:v=>chunks.push(v)};
+    try{
+      await writeArchive(stream,list,keep,data);keep();
+      if(handle)await stream.close();else download(new Blob(chunks,{type:'application/zip'}),data?'COS计划.zip':'COS原件.zip');
+      if(here===current)$('errP').textContent=data?'已输出计划包，请核验文件。':'已输出原件包，请核验文件。此包不含活动与笔记。';
+    }catch(err){if(handle)await stream.abort().catch(()=>{});throw err}
+  }
+  async function restoreMedia(file,here){
+    const {list}=await readArchive(file);
+    checkOwner();
+    if(here!==current||!desk.open)throw Error('已取消');
+    const refs=db().media;
+    const incoming=list.filter(x=>Object.hasOwn(refs,x.id)&&refs[x.id].kind===x.kind&&refs[x.id].size===x.size&&refs[x.id].crc===x.crc);
+    if(!confirm('共 '+list.length+' 份，匹配当前引用 '+incoming.length+' 份。只补本机缺失项，不覆盖已有或已回收文件。'))return 0;
+    return storeMedia('readwrite',(rows,put)=>{
+      if(here!==current||!desk.open||raw!==JSON.stringify(state))throw Error('当前页面已变化');
+      const existing=new Set(rows.map(x=>x.id));let count=0;
+      for(const x of incoming)if(!existing.has(x.id)){put({...x,name:refs[x.id].name});count++}
+      return count;
+    });
+  }
+  async function importMarkers(){
+    const here=current,uid=owner;
+    if(!uid)throw Error('请先登录');
+    const old=await CalSync.muaSnapshot();checkOwner();
+    if(current!==here||owner!==uid||!desk.open)return;
+    const host=desk.querySelector('.canvasP');
+    host.insertAdjacentHTML('afterbegin',none('按原标记编号补充资料，可逐项选择。未知种类保留待核对，不删除原记录。')+
+      old.entries.map((e,i)=>box(select('old'+i,safe(e.name)+' · '+safe(e.kind),{'':'暂不导入',people:'人员与常用地点',places:'地点'},
+        e.kind==='妆娘'?'people':['外景地','棚拍地','漫展地点'].includes(e.kind)?'places':''))).join('')+
+      old.bookings.map((r,i)=>box(select('book'+i,safe(r.meet_time)+' · '+safe(r.role_name||r.place),{'':'暂不导入',new:'独立活动',...Object.fromEntries([...acts()].map(([k,g])=>[k,g.name+' '+dateRange(g)]))}))).join('')+
+      button('导入选中资料',()=>{
+        mutate((p,s)=>{
+          old.entries.forEach((e,i)=>{
+            const type=get('old'+i),key='m-'+e.id;
+            if(!type)return;
+            const data={name:e.name,kind:e.kind,body:e.note,area:e.area,star:old.stars.some(x=>x.entry_id===e.id)};
+            if(type==='people')p.people[key]??={...data,places:e.addr?{[key]:true}:{}};
+            if(type==='places'||e.addr)p.places[key]??={...data,address:e.addr,lng:e.lng,lat:e.lat};
+          });
+          old.bookings.forEach((r,i)=>{
+            const target=get('book'+i),key='m-'+r.entry_id,k='b-'+r.id;
+            if(!target||Object.values(p.events).some(d=>d.rows?.[k]))return;
+            const match=String(r.meet_time).match(/^(\d{4}-\d\d-\d\d)(?:[ T](\d\d:\d\d)(?:-(\d\d:\d\d))?)?$/);
+            if(!match||!p.people[key]&&!p.places[key])throw Error('请选择对应的标记，并核对旧预约日期');
+            const [,day,start='',end='']=match;
+            const id=target==='new'?k:target;
+            if(target==='new'){
+              if(acts().has(k))throw Error('已存在同一预约，请手动关联');
+              (s.moved[P.key(day)]??=[]).push({id:P.id(),activityId:id,rid:P.id(),span:1,text:r.role_name||p.people[key]?.name||p.places[key].name,color:'moved'});
+            }
+            const info=p.events[id]??={};
+            (info.rows??={})[k]={type:p.people[key]?'约妆':'活动地点',day,start,end,endDay:end&&end<=start?new Date(Date.parse(day)+86400000).toISOString().slice(0,10):'',
+              role:r.role_name,memo:r.note,who:p.people[key]?.name||'',person:p.people[key]?key:'',place:!r.place&&!p.people[key]?key:'',
+              where:r.place||(!p.people[key]?p.places[key]?.name:'')||'',status:'待确认'};
+          });
+        });exit();
+      },'strong'));
+  }
+  const de=document.getElementById('planDetailBtn');
+  de.hidden=false;
+  de.addEventListener('click',()=>{
+    if(!deCtx)return;
+    const item=deCtx.src==='pend'?state.items[deCtx.idx]:planSource(findDoneGroup(deCtx.key));
+    if(!item){document.getElementById('deErr').textContent='内置活动请先转入用户计划';return}
+    const id=P.aid(item);
+    if(!id){document.getElementById('deErr').textContent='请先保存此活动';return}
+    start('event',id);
+  });
+  document.getElementById('deNoteBtn').hidden=true;
+  window.addEventListener('online',()=>checkCloudOnReturn());
+  status();
+  const target=location.hash.slice(1);
+  if(Object.hasOwn(tabs,target))start(target);
+})(CalPlan);
 </script>
 </body>
 </html>

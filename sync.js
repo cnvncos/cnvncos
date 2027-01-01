@@ -10,13 +10,14 @@
   const Cal = global.Cal;
   if (!Cal) return;
 
+  const prefix=global.CalSpace?.prefix||'';
   const K = {
-    CAL: 'plan_calendar_v13',
-    UI: 'plan_calendar_ui_v1',
-    SAVES: 'plan_calendar_saves_v1',
-    SYNC: 'plan_calendar_sync_v1',
-    LOCAL_AT: 'plan_calendar_local_at_v1',
-    PENDING: 'plan_calendar_pending_v1',
+    CAL: prefix+'plan_calendar_v13',
+    UI: prefix+'plan_calendar_ui_v1',
+    SAVES: prefix+'plan_calendar_saves_v1',
+    SYNC: prefix+'plan_calendar_sync_v1',
+    LOCAL_AT: prefix+'plan_calendar_local_at_v1',
+    PENDING: prefix+'plan_calendar_pending_v1',
     BACKUP_LAST: 'plan_calendar_backup_last_v1::',
     MUA_BACKUP_LAST: 'mua_backup_last_v1::'
   };
@@ -42,7 +43,7 @@
     return !!(s && s !== '[]' && s !== 'null');
   }
   function calendarDirty() {
-    if (lsGet(K.PENDING, '') || lsGet('plan_calendar_force_push_v1', '') === '1') return true;
+    if (lsGet(K.PENDING, '') || lsGet(prefix+'plan_calendar_force_push_v1', '') === '1') return true;
     const local = Number(lsGet(K.LOCAL_AT, '0')) || 0;
     const m = calMeta();
     const pushed = m.uid === uid() ? (m.lastPushAt || 0) : 0;
@@ -58,8 +59,14 @@
   }
   // 更新按读到的版本做条件写。首次创建只允许 INSERT，不能把另一台设备刚创建的行覆盖掉。
   async function commitCalendar(request, user, data, base) {
+    if(window.CalSpace?.trial)throw Error('试用版只保存在本机');
     const rev = base ? base.rev + 1 : 1;
     const record = { data: Object.assign({}, data, { _rev: rev }), updated_at: new Date().toISOString() };
+    if(data?.state?.planner){
+      if(!window.CalPlan?.enabled)throw Error('此计划需要新版客户端，请先升级');
+      CalPlan.validate(data.state.planner);
+      record.data._planWrite={schema:1,revision:rev};
+    }
     let path = '/rest/v1/calendars?select=updated_at';
     if (base) {
       path += '&user_id=eq.' + enc(user) + '&updated_at=eq.' + enc(base.stamp);
@@ -109,6 +116,20 @@
   }
   function writeCalendarLocal(data, version) {
     if (!data) return false;
+    if(window.CalPlan?.enabled){
+      if(!data.state||!Array.isArray(data.state.items)||!data.state.moved||!uid()||CalPlan.account()!==uid())throw Error('请先核对账号及日历数据');
+      CalPlan.validateSnapshot(data,calMeta().planBase||calendarSnapshot());
+      const saves=data.saves||[], meta={...calMeta(),uid:uid(),lastPullAt:Date.now(),version,lastPushAt:Date.parse(version.stamp),planBase:{state:data.state,saves}};
+      const changes={[K.CAL]:JSON.stringify(data.state),[K.SAVES]:JSON.stringify(saves),[K.SYNC]:JSON.stringify(meta),[K.LOCAL_AT]:null,[K.PENDING]:null,
+        [prefix+'plan_calendar_undo_v1']:null,[prefix+'plan_calendar_force_push_v1']:null,[prefix+'plan_calendar_privacy_lock_v1']:null};
+      if(data.ui){
+        const remote={...data.ui};
+        CAL_UI_LOCAL_ONLY.forEach(k=>delete remote[k]);
+        changes[K.UI]=JSON.stringify({...jget(K.UI,{}),...remote});
+      }
+      CalPlan.commit(changes);
+      return true;
+    }
     if (data.state) localStorage.setItem(K.CAL, JSON.stringify(data.state));
     if (data.ui) {
       const cur = jget(K.UI, {}) || {};
@@ -314,6 +335,7 @@
   const CAL_ITEM_FIELDS = [['text', '名称'], ['star', '星标'], ['color', '颜色'], ['note', '备注'], ['period', '时段']];
   function diffCalendar(cur, tgt) {
     const out = { add: [], chg: [], del: [] };
+    if(JSON.stringify(cur?.state?.planner||null)!==JSON.stringify(tgt?.state?.planner||null))out.chg.push('行程、资料、笔记或媒体关联有变化');
     const liftItems = function (d) {
       const st = (d && d.state) || {};
       const list = [];
@@ -598,6 +620,24 @@
         if (uid() !== p.user || localRevision() !== p.previous) throw new Error('本机数据已变化，请重新查看差异');
       };
       check();
+      if(global.CalPlan?.enabled){
+        if(!p.payload.cal||(p.payload.mua&&diffTotal(diffMua(await muaSnapshot(),p.payload.mua))))throw Error('旧地图与计划需分别核对，暂不支持一键跨库覆盖');
+        check();
+        if(calendarDirty()||CalPlan.account()!==p.user||!sameVersion(p.base,await pullCalendarRow()))throw Error('计划已变化或有未上传编辑，请先同步');
+        check();
+        const d=CalPlan.clone(p.payload.cal);
+        if(!Array.isArray(d.state?.items)||!d.state.moved||!Array.isArray(d.saves||[]))throw Error('备份不完整');
+        if(!d.state.planner&&p.curCal?.state?.planner)d.state.planner={...p.curCal.state.planner,events:{}};
+        CalPlan.validate(d.state.planner);
+        const rollback=prefix+'restore_point';
+        const copy=JSON.stringify(p.curCal);
+        localStorage.setItem(rollback,copy);
+        if(localStorage.getItem(rollback)!==copy)throw Error('未能保存恢复点');
+        check();
+        CalPlan.commit({[K.CAL]:JSON.stringify(d.state),[K.SAVES]:JSON.stringify(d.saves||[]),[K.SYNC]:JSON.stringify({...calMeta(),reviewImport:true}),
+          [K.PENDING]:CalPlan.id(),[K.LOCAL_AT]:String(Date.now()),[prefix+'plan_calendar_undo_v1']:null});
+        location.replace('/calendar/index.html');return;
+      }
       await ensureDailyBackup({ manual: true, calendar: p.curCal });
       check();
       started = true;
@@ -639,3 +679,307 @@
     diffMua: diffMua
   };
 })(window);
+
+// 画饼计划。正式启用前须验证服务端版本保护、跨端恢复和安卓权限。
+window.CalPlan=(()=>{
+  'use strict';
+  const {preview:enabled=false,prefix=''}=window.CalSpace||{};
+  const id=()=>crypto.randomUUID();
+  const clone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
+  const iso=k=>k.split('-').map(n=>n.padStart(2,'0')).join('-');
+  const key=iso=>iso.split('-').map(Number).join('-');
+  const all=s=>[...(s.items||[]),...Object.values(s.moved||{}).flat()];
+  const aid=x=>x.activityId||(x.gid?'g-'+x.gid:x.id?'d-'+x.id:x.rid?'r-'+x.rid:null);
+  function activities(s){
+    const list=new Map();
+    function add(it,day){
+      const a=aid(it); if(!a)return;
+      if(!list.has(a))list.set(a,{id:a,name:it.text,days:[],items:[]});
+      const g=list.get(a);g.items.push(it);
+      if(day)g.days.push(iso(day));
+    }
+    (s.items||[]).forEach(x=>add(x));
+    for(const [k,items] of Object.entries(s.moved||{}))items.forEach(x=>add(x,k));
+    for(const g of list.values())g.days.sort();
+    return list;
+  }
+  // 一份短期恢复记录保护跨键写入。先写旧值，逐项校验，最后解除保护。
+  const journal=prefix+'cos_calendar_recovery_v1';
+  function write(k,v){
+    if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);
+    if(localStorage.getItem(k)!==v)throw Error('写入未确认');
+  }
+  const allowed=new Set(['v13','seeded_v1','ui_v1','saves_v1','autosave_v1','autosave_int_v1','autosave_last_v1','pending_v1','local_at_v1','force_push_v1','privacy_lock_v1','sync_v1','undo_v1'].map(k=>prefix+'plan_calendar_'+k));
+  const account=()=>window.CalSpace?.trial?'':JSON.parse(localStorage.getItem('plan_calendar_account_v1')||'null')?.uid||'';
+  function recover(checkRestore){
+    const raw=localStorage.getItem(journal);if(!raw)return;
+    const j=JSON.parse(raw);
+    if(j.uid!==account()||!j.before||Object.keys(j.before).some(k=>!allowed.has(k)))throw Error('恢复记录需要原账号核对');
+    if(j.ready&&checkRestore){
+      let ok=false;
+      try{checkRestore();ok=true}catch{ /* 重新解析失败，恢复旧版本 */ }
+      if(ok){write(journal,null);return}
+    }
+    // 先释放新增占用，写满时也能回滚。恢复中断可再次执行。
+    const entries=Object.entries(j.before);
+    for(const [k,v] of entries)if((localStorage.getItem(k)?.length||0)>(v?.length||0))write(k,v);
+    for(const [k,v] of entries)if(localStorage.getItem(k)!==v)write(k,v);
+    write(journal,null);
+  }
+  function commit(changes,{verifyOnOpen=false}={}){
+    if(enabled&&account()!==window.CalSpace.owner)throw Error('账号已变化，暂停保存');
+    if(localStorage.getItem(journal))throw Error('存在未完成恢复，请先重新打开');
+    const before={};
+    for(const k in changes){
+      if(!allowed.has(k))throw Error('无法识别的恢复项');
+      before[k]=localStorage.getItem(k);
+    }
+    write(journal,JSON.stringify({uid:account(),before}));
+    try{
+      for(const [k,v] of Object.entries(changes))if(v!==before[k])write(k,v);
+      // 完整备份在重开校验后才释放旧版本，未写完的事务自动回滚。
+      write(journal,verifyOnOpen?JSON.stringify({uid:account(),before,ready:true}):null);
+    }catch(err){recover();throw err}
+  }
+  const empty=()=>({version:1,events:{},people:{},places:{},notes:{},media:{}});
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  function validate(p){
+    if(p===undefined)return;
+    if(!p||p.version!==1)throw Error('无法识别的计划版本，请先升级');
+    for(const table of ['events','people','places','notes','media']){
+      const t=p[table];
+      if(!t||Array.isArray(t)||typeof t!=='object')throw Error('计划资料不完整');
+      for(const [key,row] of Object.entries(t)){
+        if(!/^[a-zA-Z0-9_-]{1,120}$/.test(key)||key in Object.prototype||!row||typeof row!=='object'||Array.isArray(row))throw Error('资料编号或内容无效');
+      }
+    }
+    const plain=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+    const valid=k=>/^[\w-]{1,120}$/.test(k)&&!(k in Object.prototype);
+    const map=(v,test)=>{
+      if(v===undefined)return;
+      if(!plain(v)||Object.entries(v).some(([k,x])=>!test(k,x)))throw Error('资料或关联格式不正确');
+    };
+    const strings=(r,fields)=>fields.every(f=>r[f]==null||typeof r[f]==='string');
+    const ids=new Set();
+    for(const table of ['people','places','notes','events']){
+      for(const r of Object.values(p[table])){
+        if(!strings(r,['name','body','area','address','kind']))throw Error('资料文字有误');
+        map(r.media,(k,v)=>valid(k)&&v===true&&Object.hasOwn(p.media,k));
+        map(r.refs,(k,v)=>v===true&&/^(events|people|places):[\w-]+$/.test(k)&&valid(k.split(':')[1]));
+        map(r.tasks,(k,v)=>valid(k)&&plain(v)&&typeof v.text==='string'&&typeof v.done==='boolean');
+        map(r.places,(k,v)=>valid(k)&&v===true);
+        map(r.rows,(k,v)=>{
+          if(!valid(k)||ids.has(k)||!plain(v)||!strings(v,['type','memo','role','status','client','who','where','address','start','end','day','endDay']))return false;
+          ids.add(k);
+          for(const f of ['person','place'])if(v[f]&&!valid(v[f]))return false;
+          for(const f of ['start','end'])if(v[f]&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(v[f]))return false;
+          for(const f of ['day','endDay'])if(v[f]&&(!/^\d{4}-\d\d-\d\d$/.test(v[f])||!Number.isFinite(Date.parse(v[f]))||new Date(v[f]).toISOString().slice(0,10)!==v[f]))return false;
+          interval(v);return true;
+        });
+      }
+    }
+    for(const m of Object.values(p.media)){
+      if(!['image','video'].includes(m.kind)||typeof m.name!=='string'||m.name.length>1024||
+        m.size!==undefined&&(!Number.isSafeInteger(m.size)||m.size<1||m.size>(m.kind==='video'?500000000:50000000))||
+        m.crc!==undefined&&(!Number.isInteger(m.crc)||m.crc<0||m.crc>4294967295)||Object.keys(m).some(k=>!['name','kind','size','crc'].includes(k)))throw Error('媒体定义无效');
+    }
+  }
+  function validateState(s){
+    const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+    const item=x=>obj(x)&&typeof x.text==='string'&&(!x.types||Array.isArray(x.types))&&
+      (!x.period||obj(x.period)&&(!x.period.months||Array.isArray(x.period.months)));
+    if(!obj(s)||!Array.isArray(s.items)||!s.items.every(item)||!obj(s.moved))throw Error('活动格式异常');
+    for(const [day,rows] of Object.entries(s.moved)){
+      const date=iso(day);
+      if(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||
+        new Date(date).toISOString().slice(0,10)!==date||!Array.isArray(rows)||!rows.every(item))throw Error('活动日期或内容无效');
+    }
+    for(const k of ['baseTypes','baseName','baseNote','baseAlarm','deletedBase','baseColor','baseStar']){
+      if(s[k]!=null&&!obj(s[k]))throw Error('日历设置不完整');
+    }
+    if(s.types!=null&&(!Array.isArray(s.types)||!s.types.every(obj)))throw Error('活动种类无效');
+    validate(s.planner);
+  }
+  function validateSnapshot(d,base){
+    validateState(d?.state);
+    if(base?.state?.planner&&!d.state.planner)throw Error('云端缺少新版计划资料，已停止覆盖，请核对版本');
+    if((base?.saves?.length||d.saves!==undefined)&&!Array.isArray(d.saves))throw Error('存档数据不完整');
+    for(const save of d.saves||[])validateState(save?.state);
+  }
+  // 按场次聚合。把日期和每日实例一起移动，独立的备注、星标等可以另行比较。
+  function unpack(d){
+    const {items,moved,planner,...settings}=d.state;
+    validate(planner);
+    const library=clone(planner||empty());
+    for(const t of ['people','places','notes','events'])for(const v of Object.values(library[t]))v.media??={};
+    for(const v of Object.values(library.notes)){v.tasks??={};v.refs??={}}
+    for(const v of Object.values(library.people))v.places??={};
+    const records={}, groups=activities(d.state);
+    if(all(d.state).some(x=>!aid(x)))throw Error('缺少可核对的活动编号');
+    for(const [k,g] of groups){
+      if(!/^[\w-]+$/.test(k)||k in Object.prototype)throw Error('活动编号不正确');
+      const days=[];
+      for(const [date,entries] of Object.entries(moved))for(const x of entries)if(aid(x)===k)days.push([date,x]);
+      if(!days.length&&g.items.length!==1||days.length&&days.length!==g.items.length)throw Error('场次有歧义');
+      const rows=clone(days.length?days:[[null,g.items[0]]]);
+      const rec={dates:rows,info:library.events[k]||{media:{}}};
+      delete library.events[k];
+      for(const f of ['text','note','types','star','alarm']){
+        if(g.items.every(x=>same(x[f],g.items[0][f]))){
+          if(g.items[0][f]!==undefined)rec[f]=clone(g.items[0][f]);
+          for(const [,x] of rows)delete x[f];
+        }
+      }
+      records[k]=rec;
+    }
+    return {records,library,settings,saves:d.saves||[]};
+  }
+  function merge(base,local,remote,choices={}){
+    validateSnapshot(base);validateSnapshot(local,base);validateSnapshot(remote,base);
+    const B=unpack(base),L=unpack(local),R=unpack(remote);
+    const conflicts=[];
+    function pick(b,l,r,path,depth){
+      if(same(l,r)||same(b,r))return l;
+      if(same(b,l))return r;
+      if(depth>0&&[b,l,r].every(x=>x&&typeof x==='object'&&!Array.isArray(x))){
+        const out={};
+        for(const k of new Set([...Object.keys(l),...Object.keys(r),...Object.keys(b)])){
+          if(k in Object.prototype)throw Error('无效字段');
+          const field=pick(b[k],l[k],r[k],path.concat(k),depth-1);
+          if(field!==undefined)out[k]=field;
+        }
+        return out;
+      }
+      const token=JSON.stringify(path);
+      if(Object.hasOwn(choices,token))return choices[token]==='cloud'?r:l;
+      conflicts.push({token,path,base:b,local:l,remote:r});
+      return l;
+    }
+    // 只对已知结构拆分。预约时间和地址须整体决策，不能拼出不存在的预约。
+    const settings=pick(B.settings,L.settings,R.settings,['日历设置'],1);
+    const library={version:1};
+    for(const t of ['events','people','places','notes','media']){
+      const base=B.library[t], left=L.library[t], right=R.library[t];
+      library[t]=pick(base,left,right,[t],t==='notes'?3:t==='media'?1:2);
+    }
+    const result={...settings,items:[],moved:{},planner:library};
+    const copyNotes=[];
+    for(const c of Object.keys(choices)){
+      if(choices[c]!=='both')continue;
+      const [table,k,field]=JSON.parse(c);
+      if(table==='notes'&&field==='body'&&L.library.notes[k]&&R.library.notes[k]){
+        copyNotes.push({...clone(R.library.notes[k]),name:R.library.notes[k].name+'（云端副本）'});
+      }
+    }
+    for(const note of copyNotes)library.notes[id()]=note;
+    const idx=new Map();
+    for(const k of new Set([...Object.keys(L.records),...Object.keys(R.records),...Object.keys(B.records)])){
+      const b=B.records[k],l=L.records[k],r=R.records[k];
+      const path=['活动',k];
+      let rec;
+      if(b&&l&&r){
+        rec={};
+        for(const f of new Set([...Object.keys(l),...Object.keys(r),...Object.keys(b)])){
+          if(f in Object.prototype)throw Error('无效字段');
+          if(f==='info'){
+            const detail={};
+            for(const n of new Set([...Object.keys(l.info),...Object.keys(r.info),...Object.keys(b.info)])){
+              if(n in Object.prototype)throw Error('无效资料');
+              const v=pick(b.info[n]||{},l.info[n]||{},r.info[n]||{},path.concat(n),['media','notes','rows'].includes(n)?1:0);
+              if(v&&Object.keys(v).length)detail[n]=v;
+            }
+            rec.info=detail;
+          }else{
+            const v=pick(b[f],l[f],r[f],path.concat(f),0);
+            if(v!==undefined)rec[f]=v;
+          }
+        }
+      }else if(b&&(!l!==!r)){
+        const link='events:'+k;
+        const survivor=(l?L:R).library.notes;
+        const linked=Object.keys(survivor).filter(i=>survivor[i].refs?.[link]);
+        const addedNote=linked.some(i=>!B.library.notes[i]?.refs?.[link]);
+        // 删除活动时会连带移除旧引用。保留或另存时以幸存端为准，不复活主动解除的引用。
+        function restoreLinks(target){
+          for(const i of linked){
+            const note=library.notes[i];
+            if(note)(note.refs??={})['events:'+target]=true;
+          }
+        }
+        const token=JSON.stringify(path);
+        if(choices[token]==='copy'){
+          const fresh=id(),data=clone(l||r);
+          const info=data.info;
+          info.rows=Object.fromEntries(Object.values(info.rows||{}).map(v=>[id(),{...v,status:'意向',day:'',endDay:'',start:'',end:''}]));
+          result.items.push({activityId:fresh,rid:id(),text:(data.text||data.dates[0][1].text)+'（副本）',period:null,note:data.note||''});
+          library.events[fresh]=info;
+          restoreLinks(fresh);
+          for(const n of Object.values(library.notes))if(n.refs?.[link]){delete n.refs[link];n.refs['events:'+fresh]=true}
+        }else if(addedNote&&!choices[token]&&same(b,l||r)){
+          conflicts.push({token,path,base:b,local:l,remote:r});rec=l;
+        }else rec=pick(b,l,r,path,0);
+        if(addedNote&&choices[token]&&choices[token]!=='copy')rec=choices[token]==='cloud'?r:l;
+        if(rec&&choices[token])restoreLinks(k);
+        if(!rec&&choices[token])for(const n of Object.values(library.notes))if(n.refs)delete n.refs[link];
+      }else rec=pick(b,l,r,path,0);
+      if(!rec){
+        if(b)delete library.events[k];
+        continue;
+      }
+      const {dates,info,...values}=rec;
+      if(Object.keys(info).length)library.events[k]=info;
+      for(const [day,it] of dates){
+        const item={...it,...values};
+        if(day)(result.moved[day]??=[]).push(item);
+        else result.items.push(item);
+      }
+      idx.set(k,rec);
+    }
+    // 禁止因一端删资料而留下另一端新建的孤立引用。
+    for(const rec of idx.values()){
+      for(const r of Object.values(rec.info.rows||{})){
+        if((r.person&&!library.people[r.person])||(r.place&&!library.places[r.place]))throw Error('关联资料已删除，请核对双方版本');
+      }
+    }
+    const saves=pick(B.saves,L.saves,R.saves,['存档'],0);
+    if(![base,local,remote].some(x=>x.state.planner))delete result.planner;
+    if(!conflicts.length)validate(result.planner);
+    return {state:clone(result),saves:clone(saves),conflicts};
+  }
+  // 所有时段按北京时间的日历日期计算，区间右端不含。
+  function interval(r){
+    if(!r.day||!r.start||!r.end||r.status==='已取消')return null;
+    const a=Date.parse(r.day+'T'+r.start+':00+08:00');
+    const b=Date.parse((r.endDay||r.day)+'T'+r.end+':00+08:00');
+    if(!(a<b))throw Error('结束时间须晚于开始，跨日请选择结束日期');
+    return [a,b];
+  }
+  function overlap(a,b){
+    const x=interval(a),y=interval(b);
+    return !!(x&&y&&x[0]<y[1]&&y[0]<x[1]&&
+      ((a.person&&a.person===b.person)||(a.client&&a.client===b.client)));
+  }
+  function timeline(s){
+    const p=s.planner||empty(), list=[];
+    for(const g of activities(s).values()){
+      for(const [k,row] of Object.entries(p.events[g.id]?.rows||{})){
+        const r={...row,id:k,event:g.id,eventName:g.name};
+        r.review=!!(r.day&&!g.days.includes(r.day));
+        list.push(r);
+      }
+    }
+    return list.sort((a,b)=>(a.day||'9999').localeCompare(b.day||'9999')||(a.start||'99').localeCompare(b.start||'99'));
+  }
+  function share(s,event,opts={}){
+    const g=activities(s).get(event);
+    if(!g)throw Error('活动已变更，请重新打开');
+    const lines=[g.name,g.days.length?g.days.join('、'):'日期待定'];
+    for(const r of timeline(s).filter(r=>r.event===event&&r.status!=='已取消')){
+      if(opts.only&&!opts.only.includes(r.id))continue;
+      const time=(r.day||'日期待定')+' '+(r.start||'时间待定')+(r.end?'–'+(r.endDay&&r.endDay!==r.day?r.endDay+' ':'')+r.end:'');
+      lines.push([time,r.type,opts.person&&r.who,opts.place&&r.where,opts.address&&r.address,r.review&&'日期待核对'].filter(Boolean).join(' · '));
+    }
+    return lines.join('\n');
+  }
+  return {enabled,id,clone,iso,key,all,aid,activities,commit,recover,account,empty,validate,validateState,validateSnapshot,merge,interval,overlap,timeline,share};
+})();

@@ -23,6 +23,7 @@ if(new URLSearchParams(location.search).get('plan')==='trial'){
   document.documentElement.classList.add('planTrial');
 }
 </script>
+<meta name="cos-plan-client" content="1">
 <script src="/common.js?v=20270101plan"></script>
 <script src="/sync.js?v=20270101plan"></script>
 <script src="/pwa.js?v=20261215" defer></script>
@@ -2803,7 +2804,7 @@ function normalize(s){
     delete s.assigned;
   }
   delete s.pending; delete s.deletedSpan;
-  migrateMovedGid(s);
+  if(!window.CalSpace?.rollout)migrateMovedGid(s);
   // 笔记关联锚点：给每条计划补一个永久 rid（老数据加载时一次性补齐，之后固定不变）。
   // 不用 id 字段是因为部分待定项 id 为空；rid 独立，互不干扰现有数据。
   (function ensureRids(){
@@ -2904,6 +2905,18 @@ function warnStorage(){
   el._storageTimer=setTimeout(()=>{ el.classList.remove("show"); },6000);
 }
 function save(){ _effMonths=null; try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){ warnStorage(); } }
+let legacyResult;
+try{
+  if(window.CalSpace?.rollout){
+    legacyResult=CalPlan.stageLegacy(counts=>confirm(
+      '检测到'+(CalSpace.owner?'当前账号':'游客')+'的旧日历，共 '+counts.activities+' 场活动、'+counts.saves+' 份存档。复制到新版核对？原件保留，不会直接覆盖云端。取消后可刷新重试。'));
+    if(legacyResult==='cancelled')throw Error('已取消');
+    if(legacyResult==='copied')ui=loadUi();
+  }
+}catch(e){
+  document.body.textContent='尚未转入旧计划。原数据已保留，请核对账号、存储空间后刷新。'+e.message;
+  throw e;
+}
 let state = load() || initState();
 // 初次载入只在初始化或迁移时写入，避免无条件重写其他页的数据。
 try{
@@ -8064,6 +8077,7 @@ function confirmCalendarVersion(version, edit, confirmed){
     else delete syncMeta.planBase;
   }
   delete syncMeta.reviewImport;
+  delete syncMeta.migrated;
   syncMeta.version=version;
   syncMeta.lastPushAt=Date.parse(version.stamp);
   syncMeta.uid=acc.uid;
@@ -8107,6 +8121,17 @@ async function pushCloud(confirmedRow){
     if(!loggedIn() || acc.uid!==user || privacyLocked() || syncPaused) return false;
     const edit=pendingEdit;
     if(edit!==readPendingEdit()) throw new Error("其他页面修改了日历，请刷新后同步");
+    if(window.CalSpace?.rollout&&!state.planner){
+      if(confirmedRow?.data?.state?.planner||syncMeta.planBase?.state?.planner)
+        throw Error('本机旧副本缺少已升级的资料，请保留云端并单独核对旧副本');
+      const next=CalPlan.migrateState(state);
+      next.planner=CalPlan.empty();
+      if(localStorage.getItem(KEY)!==guestBase||JSON.stringify(state)!==guestBase||CalPlan.account()!==user)
+        throw Error('本机副本已变化，暂停升级');
+      const raw=JSON.stringify(next);
+      CalPlan.commit({[KEY]:raw});
+      state=next;guestBase=raw;lastDataSig=dataCoreSig();
+    }
     const p=cloudPayload();
     if(planPrefix&&(CalPlan.account()!==user||localStorage.getItem(KEY)!==guestBase))throw Error('账号或计划已变化，暂停上传');
     const version=await CalSync.commitCalendar(api,user,p,base);
@@ -8138,7 +8163,8 @@ function applyCloudData(d){
   if(planPrefix){
     if(!Array.isArray(d.state?.items)||!d.state.moved||!Array.isArray(d.saves||[])||!loggedIn()||CalPlan.account()!==acc.uid||
       pendingEdit!==readPendingEdit()||localStorage.getItem(KEY)!==guestBase)throw Error('本机版本、账号或云端内容异常，已停止覆盖');
-    CalPlan.validateSnapshot(d,syncMeta.planBase||cloudPayload());
+    CalPlan.validateSnapshot(d,syncMeta.planBase||(CalSpace.rollout?undefined:cloudPayload()));
+    if(CalSpace.rollout&&!d.state.planner)d=migrateCloudCopy(d);
     const normalized=normalize(CalPlan.clone(d.state));
     const changes={[KEY]:JSON.stringify(normalized),[SAVE_KEY]:JSON.stringify(d.saves||[]),[UKEY]:null};
     CalPlan.commit(changes);
@@ -8175,6 +8201,9 @@ function applyCloudData(d){
   }finally{ applyingCloud=false; }
 }
 // 登录后对齐数据：内容一致直接通过；只有一个方向有新改动时自动处理，两边不同才弹窗
+function migrateCloudCopy(d){
+  return {...d,state:CalPlan.migrateState(d.state),saves:(d.saves||[]).map(v=>({...v,state:CalPlan.migrateState(v.state)}))};
+}
 async function afterLogin(){
   if(!loggedIn() || pushing || syncPaused) return false;
   if(planPrefix&&(CalSpace.owner!==acc.uid||CalPlan.account()!==acc.uid))throw Error('账号已变化');
@@ -8184,11 +8213,18 @@ async function afterLogin(){
   if(!loggedIn() || acc.uid!==user || pushing || syncPaused || baseline!==syncMeta.version) return false;
   if(planPrefix&&(CalPlan.account()!==user||localStorage.getItem(KEY)!==guestBase||guestBase!==JSON.stringify(state)))throw Error('本机副本有修改，请核对后刷新');
   if(pendingEdit!==readPendingEdit()) throw new Error("其他页面修改了日历，请刷新后同步");
-  if(planPrefix&&row)CalPlan.validateSnapshot(row.data,syncMeta.planBase||cloudPayload());
+  if(planPrefix&&row){
+    CalPlan.validateSnapshot(row.data,syncMeta.planBase||(CalSpace.rollout?undefined:cloudPayload()));
+    if(CalSpace.rollout&&!row.data.state.planner)row.data=migrateCloudCopy(row.data);
+  }
   clearPrivacyLock();
   if(syncMeta.uid&&syncMeta.uid!==user)throw Error('本机副本属于其他账号，已暂停同步');
   syncMeta.lastPullAt=Date.now(); syncMeta.uid=user; saveSync();
   if(syncMeta.reviewImport){
+    if(row&&syncMeta.migrated&&sameContent(cloudPayload(),row.data)){
+      confirmCalendarVersion(CalSync.calendarVersion(row),pendingEdit,row.data);
+      return true;
+    }
     if(row){openConflict(Date.parse(row.updated_at),localModifiedAt,row);return false}
     if(!confirm('恢复的计划尚未上传。确认将这份本机数据发送到当前空白账号？'))return false;
     return pushCloud(null);
@@ -8197,6 +8233,7 @@ async function afterLogin(){
   if(forcePushPending()) return pushCloud(row);
   if(!row){
     if(syncMeta.version) throw new Error("云端日历已变化，请刷新后同步");
+    if(window.CalSpace?.rollout&&!readPendingEdit()&&!state.planner&&!CalPlan.all(state).length&&!loadSaves().length)return true;
     return pushCloud(null);
   }
   const version=CalSync.calendarVersion(row);
@@ -8396,8 +8433,11 @@ function reconcilePlan(row){
   return true;
 }
 function openConflict(cloudAt,localAt,row){
+  if(window.CalSpace?.rollout&&row)CalPlan.validateSnapshot(row.data,syncMeta.planBase);
   if(reconcilePlan(row))return;
   for(const key of ['cfUseCloud','cfUseLocal'])document.getElementById(key).hidden=false;
+  const legacyConflict=window.CalSpace?.rollout&&row.data.state.planner&&syncMeta.migrated;
+  if(legacyConflict)document.getElementById('cfUseLocal').hidden=true;
   document.getElementById('cfText').style.cssText='';
   clearTimeout(dirtyTimer); dirtyTimer=null;
   clearTimeout(dirtyRetryTimer); dirtyRetryTimer=null;
@@ -8409,7 +8449,7 @@ function openConflict(cloudAt,localAt,row){
   document.getElementById("cfText").innerHTML=
     "云端（更新于 "+esc(fmtTime(cloudAt))+"）："+esc(dataSummary(row.data))+"<br>"+
     "本地（更新于 "+esc(fmtTime(localAt||Date.now()))+"）："+esc(dataSummary(cloudPayload()))+"<br>"+
-    "两边内容不一致，请选择保留哪一份（不会自动合并）。"+
+    (legacyConflict?"云端已经升级。旧副本不能覆盖新版资料，请先导出本地副本再选择云端。":"两边内容不一致，请选择保留哪一份（不会自动合并）。")+
     (diffs.length?('<div class="cf-diff"><b>具体差异（'+diffs.length+' 处）</b><br>'+shown+more+'</div>'):'');
   document.getElementById("conflictMask").hidden=false;
   setSyncInfo();
@@ -9041,6 +9081,11 @@ html.dark #planDesk{--paper:#1e2031;--card:#2b3046;--ink:#fff;--muted:#c7cde0;--
 if(window.CalPlan?.enabled) (function planner(P){
   const desk=document.getElementById('planDesk'), nav=document.getElementById('planNav');
   nav.hidden=false;document.title='画饼计划';
+  if(legacyResult==='unverified'){
+    const msg=document.createElement('p');
+    msg.textContent='此设备留有其他账号或无法确认归属的旧资料，已单独保留。请用原账号打开核对。';
+    nav.after(msg);
+  }
   document.querySelector('.htitle h1').textContent='画饼计划';
   const $=id=>desk.querySelector('#'+id), safe=x=>esc(x??'');
   const templates={
@@ -9117,7 +9162,7 @@ if(window.CalPlan?.enabled) (function planner(P){
   function start(type,id='',args={}){
     owner=acc?.uid||'';stack=[];go(type,id,args,true);
   }
-  function release(){stopMap?.();urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
+  function release(){urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
   desk.onclose=()=>{release();desk.replaceChildren();actions=[];stack=[];editing=false};
   desk.oncancel=e=>{e.preventDefault();exit()};
   desk.oninput=e=>{if(e.target.closest('[data-edit]'))editing=true};
@@ -9281,7 +9326,7 @@ if(window.CalPlan?.enabled) (function planner(P){
     const loc=[r.where,r.address].filter(Boolean).join(' · ');
     return box(flex('<b>'+safe(r.type)+'</b> '+safe([r.who,r.role,r.client,r.status].filter(Boolean).join(' · '))+gap+
       (edit?button('编辑',()=>go('row',r.id,{event:r.event})):jump?button(r.eventName,()=>go('event',r.event)):'') )+
-      none(label)+(loc?'<div>'+safe(loc)+'　<a rel="noreferrer noopener" target="_blank" href="https://uri.amap.com/'+(coords(r)?'marker?position='+coords(r).join(','):'search?keyword='+encodeURIComponent(r.address||r.where))+'">地图查看</a></div>':'')+
+      none(label)+((loc||coords(r))?'<div>'+safe(loc)+'　<a rel="noreferrer noopener" target="_blank" href="'+(coords(r)?markerURL([coords(r)]):'https://uri.amap.com/search?keyword='+encodeURIComponent(r.address||r.where))+'">地图查看</a></div>':'')+
       (r.review?'<div class="warnP">日期与活动不一致，需核对</div>':'')+
       (r.status!=='已取消'&&(!r.start||!r.end)?none('起止时间不全，暂不能判断冲突。'):'')+
       (warn.length?'<div class="warnP">时间重叠 · '+safe(warn.map(w=>w.eventName+' '+w.start).join('、'))+'</div>':'')+(edit&&r.memo?none(r.memo):''));
@@ -9291,91 +9336,56 @@ if(window.CalPlan?.enabled) (function planner(P){
     const x=Number(obj.lng),y=Number(obj.lat);
     return Math.abs(x)<=180&&Math.abs(y)<=90?[x,y]:null;
   }
-  // 仅在独立沙箱里执行。只传坐标，点选和搜索结果必须由主页面上的用户操作确认。
-  function isolatedMap(key,sec,points,editable){
-    const send=(kind,data)=>parent.postMessage({kind,data},'*');
-    window._AMapSecurityConfig={securityJsCode:sec};
-    const loader=document.createElement('script');
-    loader.src='https://webapi.amap.com/maps?v=2.0&key='+key;
-    loader.onerror=()=>send('failed');
-    loader.onload=()=>{
-      try{
-        const map=new AMap.Map('map',{zoom:13,center:points[0]||[116.397,39.908]});
-        const pins=points.map((position,i)=>{
-          const pin=new AMap.Marker({position,map,title:String(i+1)});
-          pin.on('click',()=>send('jump',i));return pin;
-        });
-        if(pins.length>1)map.setFitView(pins);
-        if(editable){
-          let pin;
-          const select=loc=>{
-            const a=[loc.getLng(),loc.getLat()];
-            if(pin)pin.setMap(null);
-            pin=new AMap.Marker({position:a,map});
-            map.setCenter(a);send('pick',a);
-          };
-          map.on('click',e=>select(e.lnglat));
-          const form=document.querySelector('form');form.hidden=false;
-          form.onsubmit=e=>{
-            e.preventDefault();
-            const q=document.querySelector('input').value.trim();if(!q)return;
-            AMap.plugin('AMap.Geocoder',()=>new AMap.Geocoder().getLocation(q,(s,r)=>{
-              if(s==='complete'&&r.geocodes?.length)select(r.geocodes[0].location);
-              else send('miss');
-            }));
-          };
-        }
-        send('ready');
-      }catch{send('failed')}
-    };
-    document.head.append(loader);
+  // 高德官方多点标注每页最多十个点。名称和跳转留在本站，地图只收到坐标与序号。
+  function markerURL(points){
+    return 'https://uri.amap.com/marker?markers='+points.map((a,i)=>a.join(',')+','+(i+1)).join('|')+'&src=cnvn.top&callnative=0';
   }
-  let stopMap;
-  function mapPanel(items,edit=false){
+  function mapPanel(items){
     if(window.Capacitor?.isNativePlatform?.())return none('安卓壳保留文字行程，可使用外部导航。');
-    const list=items.filter(x=>coords(x));
-    return flex(button(edit?'地图选点':'查看地图 · '+list.length+' 个坐标',async()=>{
-      if(!confirm('打开在线高德地图？将向地图服务发送地图坐标和主动搜索的内容。'))return;
-      const host=$('mapHostP'),here=current;
-      const source=await fetch('/mua/index.html',{credentials:'omit',cache:'no-store'}).then(r=>r.text());
-      if(here!==current||!host?.isConnected)return;
-      const key=source.match(/const AMAP_KEY='([\w-]+)'/)?.[1],sec=source.match(/const AMAP_SEC='([\w-]+)'/)?.[1];
-      if(!key||!sec)throw Error('暂时无法打开在线地图，请手动填写');
-      stopMap?.();
-      const frame=document.createElement('iframe'),hint=document.createElement('p'),apply=document.createElement('button');
-      frame.title='在线地图';frame.sandbox='allow-scripts';frame.referrerPolicy='no-referrer';
-      frame.style.cssText='width:100%;height:320px;border:0;border-radius:12px';
-      hint.textContent='地图加载中…';apply.hidden=true;
-      host.replaceChildren(frame,hint,apply);
-      const fail=()=>hint.textContent='地图暂时不可用，仍可手动填地址或查看行程。';
-      const timer=setTimeout(fail,12000);
-      function reply(e){
-        if(e.source!==frame.contentWindow||e.origin!=='null'||!host.isConnected||!e.data)return;
-        const {kind,data}=e.data;
-        if(kind==='ready'){clearTimeout(timer);hint.textContent=edit?'点击地图或回车搜索，再确认坐标。':'点击标记后可查看详情。'}
-        if(kind==='failed')fail();
-        if(kind==='miss')hint.textContent='找不到地址，请补充城市和街道。';
-        if(kind==='pick'&&edit&&Array.isArray(data)&&data.length===2&&data.every(Number.isFinite)&&coords({lng:data[0],lat:data[1]})){
-          const a=data.map(v=>v.toFixed(6));
-          hint.textContent='选中 '+a.join('，');apply.textContent='使用该坐标';apply.hidden=false;
-          apply.onclick=()=>{$('lngP').value=a[0];$('latP').value=a[1];editing=true;stopMap();host.replaceChildren()};
-        }
-        if(kind==='jump'&&!edit&&Number.isInteger(data)&&list[data]){
-          const r=list[data];
-          hint.textContent=r.where||r.name||r.address||'查看详情';apply.hidden=false;apply.textContent=r.event?'查看活动':'查看地点';
-          apply.onclick=()=>r.event?go('event',r.event):go('edit',r.key,{table:'places'});
-        }
-      }
-      window.addEventListener('message',reply);
-      stopMap=()=>{clearTimeout(timer);window.removeEventListener('message',reply);frame.remove();stopMap=null};
-      frame.srcdoc='<!doctype html><meta charset="utf-8"><style>body{margin:0}#map{height:100vh}form{position:absolute;top:6px;left:8px;z-index:300}input,button{font-size:16px;padding:6px}</style><div id="map"></div><form hidden><input placeholder="城市、地址"><button>搜索</button></form><script>('+isolatedMap.toString()+')('+[key,sec,list.map(coords),edit].map(v=>JSON.stringify(v)).join(',')+')<\/script>';
-    }))+'<div id="mapHostP"></div>';
+    const list=items.filter(r=>coords(r));
+    if(!list.length)return none(items.length?'还没有坐标。可用地址查看地图，或在编辑时填写高德坐标。':'保存带坐标的地点或安排后，可在这里查看地图。');
+    const groups=[];
+    for(let start=0;start<list.length;start+=10){
+      const part=list.slice(start,start+10);
+      const label=list.length<=10?list.length+' 个坐标':(start+1)+'–'+(start+part.length)+' / '+list.length;
+      groups.push(button('查看地图 · '+label,()=>{
+        if(!confirm('打开在线高德地图？会向高德提供本组 '+part.length+' 个坐标，不发送人员、地点名称或备注。'))return;
+        const host=$('mapHostP'),frame=document.createElement('iframe'),links=document.createElement('div');
+        frame.title='高德行程地图';
+        frame.referrerPolicy='no-referrer';
+        frame.sandbox='allow-scripts allow-same-origin';
+        frame.allow="geolocation 'none'; camera 'none'; microphone 'none'";
+        frame.style.cssText='width:100%;height:clamp(360px,55vh,540px);border:0;border-radius:12px';
+        frame.src=markerURL(part.map(coords));
+        links.className='flexP';
+        part.forEach((r,i)=>{
+          const item=document.createElement('button');
+          item.type='button';
+          item.textContent=(i+1)+' · '+(r.where||r.name||r.address||'查看活动');
+          item.onclick=()=>r.event?go('event',r.event):go('edit',r.key,{table:'places'});
+          links.append(item);
+        });
+        const external=document.createElement('a');
+        external.href=frame.src;external.rel='noreferrer noopener';external.target='_blank';external.textContent='在高德打开本组';
+        const close=document.createElement('button');
+        close.type='button';close.textContent='收起地图';close.onclick=()=>host.replaceChildren();
+        links.append(external,close);
+        host.replaceChildren(frame,links);
+      }));
+    }
+    return flex(groups.join(''))+'<div id="mapHostP"></div>';
   }
   function positionFields(obj){
-    return '<details><summary>地图坐标 · 选填</summary>'+grid(text('lngP','高德经度',obj.lng)+text('latP','高德纬度',obj.lat))+mapPanel([obj],true)+'</details>';
+    return '<details><summary>地图坐标 · 选填</summary>'+grid(text('lngP','高德经度',obj.lng)+text('latP','高德纬度',obj.lat))+
+      none('也可将“经度,纬度”一起粘贴到经度栏。只有地址也能保存。')+'</details>';
   }
   function readPoint(obj){
-    const lng=get('lngP'),lat=get('latP');
+    let lng=get('lngP'),lat=get('latP');
+    if(!lat&&/[,，]/.test(lng)){
+      const parts=lng.split(/[,，]/).map(s=>s.trim());
+      if(parts.length!==2||!parts.every(Boolean))throw Error('请按经度、纬度的顺序粘贴一个坐标');
+      [lng,lat]=parts;
+    }
     delete obj.lng;delete obj.lat;
     if(!lng&&!lat)return;
     if(!coords({lng,lat}))throw Error('请核对经度和纬度，或同时留空');
@@ -9457,7 +9467,8 @@ if(window.CalPlan?.enabled) (function planner(P){
     const records=Object.entries(db()[type]).filter(([,v])=>!args.q||[v.name,v.kind,v.area,v.body,v.address].some(x=>x?.includes(args.q)))
       .sort((a,b)=>Number(!!b[1].star)-Number(!!a[1].star));
     return (type==='places'?mapPanel(records.map(([key,v])=>({...v,key}))):'')+box(grid(text('qP','按名称、类别、地区或正文查找',args.q)+flex(button('查找',()=>go(type,'',{q:get('qP')},true))+button('＋ 添加'+kinds[type],()=>go('edit','',{table:type}),'strong')))+
-      (type==='places'&&loggedIn()?button('预览旧地图标记与预约',()=>go('migration')):''))+
+      (type==='places'&&loggedIn()?button('预览旧地图标记与预约',()=>go('migration')):'')+
+      (type==='notes'&&loggedIn()&&CalSpace.rollout?button('预览旧笔记',importOldNotes):''))+
       (records.map(([k,v])=>{
         const g=P.timeline(state).filter(r=>(type==='people'?r.person:r.place)===k);
         const ids=new Set(g.map(r=>r.event));
@@ -9465,6 +9476,7 @@ if(window.CalPlan?.enabled) (function planner(P){
         return box(flex('<b>'+(v.star?'★ ':'')+safe(v.name)+'</b> '+safe(v.kind)+gap+button('编辑',()=>go('edit',k,{table:type})))+
           (v.address?none([v.area,v.address].filter(Boolean).join(' · ')):'')+
           (v.body?'<p class="noteP">'+safe(v.body)+'</p>':'')+
+          (v.legacyRefs||[]).filter(r=>!r.matched).map(r=>none('待重新关联 · '+(r.label||r.type))).join('')+
           (type==='notes'?Object.entries(v.tasks||{}).map(([i,x])=>flex(button((x.done?'☑ ':'☐ ')+x.text,()=>{
             mutate(p=>p.notes[k].tasks[i].done=!x.done);draw();
           },x.done?'current':''))).join('')+
@@ -10137,13 +10149,44 @@ if(window.CalPlan?.enabled) (function planner(P){
       return count;
     });
   }
+  async function readLegacyRows(table,fields,key='id'){
+    const user=owner,here=current,rows=[],seen=new Set();
+    checkOwner();
+    if(!user)throw Error('请先登录');
+    await ensureToken();
+    for(;;){
+      checkOwner();
+      const part=await api('/rest/v1/'+table+'?select='+fields+',user_id&user_id=eq.'+encodeURIComponent(user)+
+        '&order='+key+'.asc&limit=100&offset='+rows.length);
+      checkOwner();
+      if(current!==here||!desk.open)throw Error('预览已关闭');
+      if(!Array.isArray(part)||part.length>100)throw Error('旧资料读取不完整');
+      for(const row of part){
+        if(row.user_id!==user||!row[key]||seen.has(row[key]))throw Error('账号或旧资料已变化，停止导入');
+        seen.add(row[key]);rows.push(row);
+      }
+      if(part.length<100)return rows;
+    }
+  }
+  async function importOldNotes(){
+    const rows=await readLegacyRows('notes','id,data');
+    const preview=P.migrateNotes(snapshot(),rows);
+    if(!preview.added){alert('没有需要转入的笔记');return}
+    if(!confirm('将复制 '+preview.added+' 篇旧笔记，含 '+preview.unmatched+' 处待重新关联。建议先导入旧地图。保留原文和旧文件，不复制媒体原件。'))return;
+    mutate((p,s)=>P.migrateNotes(s,rows));draw();
+  }
   async function importMarkers(){
     const here=current,uid=owner;
     if(!uid)throw Error('请先登录');
-    const old=await CalSync.muaSnapshot();checkOwner();
+    const [entries,stars,bookings]=await Promise.all([
+      readLegacyRows('mua_entries','id,name,kind,area,addr,note,lng,lat,px,py'),
+      readLegacyRows('mua_stars','entry_id','entry_id'),
+      readLegacyRows('mua_bookings','id,entry_id,meet_time,place,role_name,note')
+    ]);
+    const old={entries,stars,bookings};checkOwner();
     if(current!==here||owner!==uid||!desk.open)return;
     const host=desk.querySelector('.canvasP');
-    host.insertAdjacentHTML('afterbegin',none('按原标记编号补充资料，可逐项选择。未知种类保留待核对，不删除原记录。')+
+    host.insertAdjacentHTML('afterbegin',none('旧标记 '+entries.length+' 个，旧预约 '+bookings.length+' 条。按原编号去重，未知种类请手动选择。不会删除原记录。')+
       old.entries.map((e,i)=>box(select('old'+i,safe(e.name)+' · '+safe(e.kind),{'':'暂不导入',people:'人员与常用地点',places:'地点'},
         e.kind==='妆娘'?'people':['外景地','棚拍地','漫展地点'].includes(e.kind)?'places':''))).join('')+
       old.bookings.map((r,i)=>box(select('book'+i,safe(r.meet_time)+' · '+safe(r.role_name||r.place),{'':'暂不导入',new:'独立活动',...Object.fromEntries([...acts()].map(([k,g])=>[k,g.name+' '+dateRange(g)]))}))).join('')+
@@ -10153,8 +10196,9 @@ if(window.CalPlan?.enabled) (function planner(P){
             const type=get('old'+i),key='m-'+e.id;
             if(!type)return;
             const data={name:e.name,kind:e.kind,body:e.note,area:e.area,star:old.stars.some(x=>x.entry_id===e.id)};
-            if(type==='people')p.people[key]??={...data,places:e.addr?{[key]:true}:{}};
-            if(type==='places'||e.addr)p.places[key]??={...data,address:e.addr,lng:e.lng,lat:e.lat};
+            const located=!!(e.addr||coords(e));
+            if(type==='people')p.people[key]??={...data,places:located?{[key]:true}:{}};
+            if(type==='places'||located)p.places[key]??={...data,address:e.addr,lng:e.lng,lat:e.lat};
           });
           old.bookings.forEach((r,i)=>{
             const target=get('book'+i),key='m-'+r.entry_id,k='b-'+r.id;

@@ -12,8 +12,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos地图">
-<script src="/common.js?v=20261220"></script>
-<script src="/sync.js?v=20261221"></script>
+<meta name="cos-plan-client" content="1">
+<script src="/common.js?v=20270101plan"></script>
+<script src="/sync.js?v=20270101plan"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
 :root{
@@ -512,6 +513,9 @@ html.dark body .plan-ended,html.dark body .plan-ended :is(.row,.k,.t,.s,.pname,.
 (function(){
 'use strict';
 const $=function(id){return document.getElementById(id);};
+if(window.CalSpace?.preview){
+  location.replace('/calendar/index.html#route');return;
+}
 const Cal=window.Cal;
 // 笔记只在 App 内开放（2026-12-14）：网页端不露出任何「笔记」入口
 const NOTE_IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());

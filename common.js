@@ -17,7 +17,11 @@
   const LAST_ACC_KEY = trialPrefix+'plan_calendar_last_account_v1';
   const IDLE_TS_KEY = trialPrefix+'plan_calendar_idle_ts_v1';
   const HINT_KEY = trialPrefix+'plan_calendar_hint_v1';
-  const preview=trial||['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&!!document.querySelector('meta[name="cos-preview"]');
+  // 仅标记过的兼容页面可以启用新版。开发环境用回环标志独立演练。
+  const planRelease=location.origin==='https://cnvn.top';
+  const loopback=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  const rollout=!trial&&!!document.querySelector('meta[name="cos-plan-client"][content="1"]')&&(planRelease||loopback&&!!document.querySelector('meta[name="cos-rollout"]'));
+  const preview=trial||rollout||loopback&&!!document.querySelector('meta[name="cos-preview"]');
   function activeOwner(){
     if(trial)return '';
     const a=JSON.parse(localStorage.getItem(ACC_KEY)||'null');
@@ -25,13 +29,15 @@
   }
   const spaceOwner=preview?activeOwner():'';
   const prefix=trial?trialPrefix:preview?'cos-plan/'+(spaceOwner?'account/'+encodeURIComponent(spaceOwner):'guest')+'/':'';
-  global.CalSpace=Object.freeze({preview,trial,prefix,owner:spaceOwner});
+  global.CalSpace=Object.freeze({preview,trial,rollout,prefix,owner:spaceOwner});
   if(preview){
-    window.addEventListener('storage',e=>{
-      if((e.key===ACC_KEY||e.key===null)&&activeOwner()!==spaceOwner){
+    function checkSpace(){
+      if(activeOwner()!==spaceOwner){
         document.documentElement.hidden=true;location.reload();
       }
-    });
+    }
+    window.addEventListener('storage',e=>{if(e.key===ACC_KEY||e.key===null)checkSpace()});
+    window.addEventListener('pageshow',e=>{if(e.persisted)checkSpace()});
   }
   const PRIVACY_LOCK_KEY = prefix+'plan_calendar_privacy_lock_v1';
   // 全站偏好设置（三页共用 + 以后新页面直接接入；不属于业务数据，退出登录清数据时保留）
@@ -531,7 +537,7 @@
   function clearLocalDataKeys() {
     if(preview){
       if(!spaceOwner||activeOwner()!==spaceOwner||localStorage.getItem(prefix+'plan_calendar_pending_v1')||localStorage.getItem(prefix+'cos_calendar_recovery_v1'))throw Error('仍有待同步内容，请先同步或选择保留数据退出。');
-      for(const k of Object.keys(localStorage))if(k.startsWith(prefix+'plan_calendar_'))localStorage.removeItem(k);
+      for(const k of Object.keys(localStorage))if(k.startsWith(prefix+'plan_calendar_')&&k!==prefix+'plan_calendar_migration_v1')localStorage.removeItem(k);
       return;
     }
     try {

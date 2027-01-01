@@ -12,7 +12,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="笔记">
-<script src="/common.js?v=20261220"></script>
+<meta name="cos-plan-client" content="1">
+<script src="/common.js?v=20270101plan"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
 :root{
@@ -171,6 +172,9 @@ input:focus,textarea:focus{border-color:var(--brand2)}
 (function(){
   'use strict';
   var $ = function(id){ return document.getElementById(id); };
+if(window.CalSpace?.preview){
+  location.replace('/calendar/index.html#notes');return;
+}
   var LS_KEY = 'notes_v1';               // 本地整包缓存（断网可写）
   var MEDIA_DIR = 'notes-media';
   var notes = [];                        // [{id, title, body, refs, media, created, updated, _dirty}]

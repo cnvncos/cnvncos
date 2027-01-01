@@ -12,8 +12,20 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="cos小工具">
-<script src="/common.js?v=20261220"></script>
-<script src="/sync.js?v=20261221"></script>
+<script>
+if(new URLSearchParams(location.search).get('plan')==='trial'){
+  const flag=document.createElement('meta');
+  flag.name='cos-plan-trial';document.head.append(flag);
+  const policy=document.createElement('meta');
+  policy.httpEquiv='Content-Security-Policy';
+  policy.content="connect-src 'self' https://*.amap.com; object-src 'none'; base-uri 'none'; form-action 'none'";
+  document.head.append(policy);
+  document.documentElement.classList.add('planTrial');
+}
+</script>
+<meta name="cos-plan-client" content="1">
+<script src="/common.js?v=20270101plan"></script>
+<script src="/sync.js?v=20270101plan"></script>
 <script src="/pwa.js?v=20261215" defer></script>
 <style>
 :root{
@@ -125,6 +137,17 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 </style>
 </head>
 <body>
+<div id="planTrialNotice" hidden style="background:#fff2da;color:#663c10;text-align:center;padding:8px 12px;font:14px/1.5 sans-serif">画饼计划试用版 · 仅限示例资料，保存在本机，清理网页数据会丢失　<a style="color:inherit" href="/">返回正式版</a></div>
+<script>
+if(document.documentElement.classList.contains('planTrial')){
+  document.getElementById('planTrialNotice').hidden=false;
+  if(!window.CalSpace?.trial||!window.CalPlan?.enabled||!CalPlan.validateSnapshot){
+    location.replace(location.pathname+'?plan=unavailable');
+    document.body.textContent='试用资源未加载完整，请稍后刷新。';
+    window.stop();
+  }
+}
+</script>
 <div class="wrap">
   <header>
     <div class="brand"><span class="logo">cos</span><span>cos小工具</span></div>
@@ -354,7 +377,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 
   function afterAuth(){
     const a=Cal.getAcc();
-    $('userChip').hidden=!a; $('loginBtn').hidden=!!a; $('accBtn').hidden=!a;
+    $('userChip').hidden=!a; $('loginBtn').hidden=!!a||!!window.CalSpace?.trial; $('accBtn').hidden=!a;
     if(a) $('uname').textContent=a.username||a.account;
     if(a && Cal.guardAccountSwitch) Cal.guardAccountSwitch(a.uid);
     refreshAdmin();
@@ -527,8 +550,18 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
       const nt=$(MAP.note.card);
       if(nt){ nt.hidden=true; nt.removeAttribute('href'); const lk=nt.querySelector('.lock'); if(lk) lk.remove(); }
     }
+    if(window.CalPlan?.enabled){
+      const card=$(MAP.calendar.card);
+      if(CalSpace.trial)MAP.calendar.href+='?plan=trial';
+      card.querySelector('h3').textContent='画饼计划';
+      card.querySelector('p').textContent='排日历、看地图、找妆娘，带上笔记和准备清单。';
+      for(const name of ['mua','note']){
+        const old=$(MAP[name].card);old.hidden=true;old.removeAttribute('href');
+        delete MAP[name];
+      }
+    }
     const ids=Object.keys(MAP).filter(function(id){ return id!=='note' || isApp(); });
-    const pubs=await Promise.all(ids.map(toolIsPublic));   // 并行问，别串行等网络
+    const pubs=window.CalPlan?.enabled&&!CalSpace.rollout&&!Cal.loggedIn()?ids.map(id=>id==='calendar'):await Promise.all(ids.map(toolIsPublic));   // 并行问，别串行等网络
     let shown=0, failed=false;
     for (let i=0;i<ids.length;i++){
       const id=ids[i];
@@ -597,7 +630,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
   // 旧逻辑只弹框不清参数，登录成功后地址栏仍留 ?login=1，每次刷新都再弹一次。
   // 现在弹完立即用 replaceState 抹掉参数（不刷新、不影响其他参数/hash），已登录时直接不弹。
   try{
-    if(new URLSearchParams(location.search).get('login')==='1' && !Cal.getAcc()) $('loginBtn').click();
+    if(!window.CalSpace?.trial&&new URLSearchParams(location.search).get('login')==='1' && !Cal.getAcc()) $('loginBtn').click();
   }catch(e){}
   try{
     const u=new URL(location.href);
